@@ -2,13 +2,16 @@ import { createHash } from "node:crypto";
 import type { z } from "zod";
 import type { Db } from "@/lib/data/provider";
 import { parseReply, providerSchema } from "./json";
-import { Busy, PROVIDERS, type Message, type Provider, type Quality } from "./providers";
+import { Busy, PROVIDERS, type ChatMessage, type ChatProvider, type ChatReply, type Message, type Provider, type Quality, type ToolSpec } from "./providers";
 
 const ATTEMPTS = 3;
 /** Hosting stops a request at 60 seconds, so nothing new starts after this. */
 const BUDGET_MS = 40_000;
 const LONGEST_WAIT_MS = 8_000;
 const TIMEOUT_MS: Record<Quality, number> = { fast: 15_000, smart: 40_000 };
+
+/** A person is watching a chat, so switch provider sooner. Normal replies take 1 to 3 seconds. */
+const CHAT_TIMEOUT_MS = 8_000;
 
 export class AiUnavailable extends Error {}
 
@@ -27,7 +30,7 @@ export type Task<T> = {
 };
 
 /** Waits out one short traffic jam. A longer one is left to the next provider. */
-async function patiently(ask: () => Promise<string>) {
+async function patiently<T>(ask: () => Promise<T>) {
   try {
     return await ask();
   } catch (error) {
@@ -35,6 +38,33 @@ async function patiently(ask: () => Promise<string>) {
     await new Promise((resolve) => setTimeout(resolve, error.waitMs));
     return ask();
   }
+}
+
+function withKeys<P extends { available(): boolean }>(providers: P[]) {
+  const usable = providers.filter((p) => p.available());
+  if (usable.length === 0) throw new AiUnavailable("This AI feature needs a key. Add GEMINI_API_KEY or GROQ_API_KEY to web/.env.local, then try again.");
+  return usable;
+}
+
+/** One turn of a chat that may use tools. Falls back to the next provider in the middle of a chat if needed. */
+export async function converse(db: Db, request: { system: string; messages: ChatMessage[]; tools: ToolSpec[] }, providers: ChatProvider[] = PROVIDERS): Promise<ChatReply> {
+  const input_hash = createHash("sha256").update(JSON.stringify(request)).digest("hex");
+  for (const provider of withKeys(providers)) {
+    const started = Date.now();
+    const record = (output: unknown, ok: boolean) => db.insert("ai_generations", [{
+      kind: "copilot", provider: provider.name, model: provider.model("fast"), input_hash, output, latency_ms: Date.now() - started, ok,
+    }]);
+    try {
+      const reply = await patiently(() => provider.chat({ ...request, signal: AbortSignal.timeout(CHAT_TIMEOUT_MS) }));
+      if (!reply.text && reply.calls.length === 0) throw new Error("The reply was empty");
+      await record({ text: reply.text, calls: reply.calls.map(({ name, args }) => ({ name, args })) }, true);
+      return reply;
+    } catch (error) {
+      console.error(`${provider.name} failed on copilot`, error);
+      await record(null, false);
+    }
+  }
+  throw new AiUnavailable("The AI is busy right now. Wait a minute, then ask again.");
 }
 
 /**
@@ -58,10 +88,7 @@ export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] =
     if (reused.ok) return reused.value;
   }
 
-  const usable = providers.filter((p) => p.available());
-  if (usable.length === 0) {
-    throw new AiUnavailable("AI writing needs a key. Add GEMINI_API_KEY or GROQ_API_KEY to web/.env.local, then try again.");
-  }
+  const usable = withKeys(providers);
 
   const begun = Date.now();
   for (const provider of usable) {

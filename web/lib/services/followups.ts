@@ -140,6 +140,16 @@ export async function leadFollowups(db: Db, lead: Lead): Promise<SequenceView[]>
 
 const QUIET_DAYS = 3;
 
+/** Open leads we can reach that have had no contact for a few days and have no follow-ups drafted or running. */
+export function quietLeads(leads: ScoredLead[], sequences: Sequence[], optOuts: { lead_id: string }[], now: Date) {
+  const busy = new Set(sequences.filter((s) => s.status === "draft" || s.status === "active").map((s) => s.lead_id));
+  const silent = new Set(optOuts.map((a) => a.lead_id));
+  const cutoff = new Date(now.getTime() - QUIET_DAYS * DAY_MS).toISOString();
+  return leads.filter((l) =>
+    l.status !== "won" && l.status !== "lost" && !busy.has(l.id) && !silent.has(l.id)
+    && (l.phone || (l.email && !l.do_not_email)) && (!l.last_contacted_at || l.last_contacted_at < cutoff));
+}
+
 /** Everything the follow-ups page shows, including who has gone quiet. */
 export async function followupBoard(db: Db, now = new Date()) {
   const [leads, sequences, messages, optOuts] = await Promise.all([
@@ -154,12 +164,7 @@ export async function followupBoard(db: Db, now = new Date()) {
     const lead = leadById.get(s.lead_id);
     return lead ? [{ ...s, lead, messages: byStep(bySequence.get(s.id) ?? []) }] : [];
   });
-  const busy = new Set(sequences.filter((s) => s.status === "draft" || s.status === "active").map((s) => s.lead_id));
-  const silent = new Set(optOuts.map((a) => a.lead_id));
-  const cutoff = new Date(now.getTime() - QUIET_DAYS * DAY_MS).toISOString();
-  const quiet: ScoredLead[] = leads.filter((l) =>
-    l.status !== "won" && l.status !== "lost" && !busy.has(l.id) && !silent.has(l.id)
-    && (l.phone || (l.email && !l.do_not_email)) && (!l.last_contacted_at || l.last_contacted_at < cutoff));
+  const quiet = quietLeads(leads, sequences, optOuts, now);
   return {
     drafts: views.filter((s) => s.status === "draft"),
     running: views.filter((s) => s.status === "active"),

@@ -16,6 +16,8 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
     last_contacted_at: null, converted_at: null, is_demo: false,
   }),
   lead_scores: () => ({ contributions: [], reason: null, next_best_action: null }),
+  insights: () => ({}),
+  copilot_messages: () => ({ content: "", tool_calls: [] }),
   ai_generations: () => ({ run_id: null, agent: null, output: null, attempts: 1, latency_ms: 0 }),
   scoring_rules: () => ({ daily_cap: null, half_life_days: 14, active: true }),
   lead_activities: () => ({ channel: null, body: "", detail: {}, is_demo: false, occurred_at: new Date().toISOString() }),

@@ -8,7 +8,7 @@ import { ScoringUnavailable } from "@/lib/ml/client";
 
 const fail = (status: number, error: string) => NextResponse.json({ error }, { status });
 
-/** Wraps a route: signs the user in, and turns known problems into clear messages. A null result means not found. */
+/** Wraps a route: signs the user in, and turns known problems into clear messages. A null result means not found, and a Response is passed on as it is. */
 export function route<P = unknown>(handler: (context: Context, request: Request, params: P) => Promise<unknown>) {
   return async (request: Request, { params }: { params: Promise<P> }) => {
     try {
@@ -17,6 +17,7 @@ export function route<P = unknown>(handler: (context: Context, request: Request,
       const business = await session.store.find();
       if (!business) return fail(409, "Set up your business profile first.");
       const result = await handler({ ...session, business, db: session.store.db(business.id) }, request, await params);
+      if (result instanceof Response) return result;
       return result === null ? fail(404, "That record no longer exists.") : NextResponse.json(result);
     } catch (error) {
       if (error instanceof z.ZodError) return fail(400, error.issues[0].message);

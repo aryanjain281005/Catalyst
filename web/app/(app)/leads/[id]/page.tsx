@@ -8,6 +8,7 @@ import { DraftButton } from "@/components/followups/draft-button";
 import { SequenceCard } from "@/components/followups/sequence-card";
 import { ExplainButton, NoteForm, ScoreButton, StageSelect } from "@/components/leads/lead-actions";
 import { BandTag, ScoreDiscs } from "@/components/leads/score";
+import { buttonVariants } from "@/components/ui/button";
 import { requireContext } from "@/lib/context";
 import type { ActivityType } from "@/lib/data/types";
 import { ago, label, money, when } from "@/lib/format";
@@ -45,7 +46,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         <Link href="/leads" className="text-sm text-muted-foreground underline-offset-4 hover:underline">All leads</Link>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3"><h1 className="text-4xl">{lead.name}</h1><BandTag band={lead.band} /></div>
-          <StageSelect id={lead.id} status={lead.status} />
+          <div className="flex items-center gap-3"><Link href={`/copilot?lead=${lead.id}`} className={buttonVariants({ variant: "outline" })}>Ask Copilot</Link><StageSelect id={lead.id} status={lead.status} /></div>
         </div>
         <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3 xl:grid-cols-6">
           {facts.map(([name, value]) => (

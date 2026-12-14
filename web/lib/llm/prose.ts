@@ -28,6 +28,9 @@ export function proseProblem(text: string, { prices, samples = "" }: ProseRules)
   return null;
 }
 
+/** Every number in a text, with commas removed. */
+export const numbers = (text: string) => (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => Number(n.replaceAll(",", "")));
+
 /** What every writing prompt starts with. */
 export const brandVoice = (business: Business) => [
   `The business is ${business.name}, a small business in ${business.city}.`,

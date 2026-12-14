@@ -45,11 +45,22 @@ Last updated: 2026-12-14
 - Writing checks also reject invented evidence ("data shows") and delivery promises
 - 108 web tests. Real campaign runs tried with Gemini and Groq, in a production build
 
+### Phase 5
+- Dashboard: this week against last, 30 days of leads or revenue, funnel with its weakest step, lead sources, score spread, campaign profit, reach per platform and follow-up results
+- Weekly AI summary with three points. Each cites a fact from our records, and code rejects any number that isn't in it
+- Growth Copilot: a chat that calls six tools over our own records. It finds leads, reads results, drafts follow-ups and plans campaigns
+- Every tool call shows in the chat with its inputs, its result and how long it took
+- The Copilot can't schedule, send or launch. It shows a card, and a person clicks the button
+- Code checks each answer for invented numbers, false "I sent it" claims, guessed gender and length. A bad answer goes back once, and if it fails again the chat points to the cards instead
+- Tools leave out leads' surnames, phone numbers and emails. The AI still sees anything typed into the chat or written in a lead's notes
+- Chats are saved and can be reopened. Their cards show the current state, so an old chat never offers a button that no longer applies
+- 134 web tests. Real chats tried with Gemini and Groq, in a production build, on desktop and at phone width
+
 ## In progress
 - Nothing
 
 ## Next
-- Phase 5: analytics dashboard with weekly AI insights, and the Growth Copilot
+- Phase 6: polish, recorded AI output for running without a key, README, deployment, documentation and screenshots
 
 ## Not verified yet
 - Signing up on the live database, and loading the sample business into a real account. This needs a person to create an account and open the confirmation email. The screens inside the app have only been tested in demo mode for the same reason.
@@ -68,6 +79,9 @@ Last updated: 2026-12-14
 - Posts go out, in demo, only while someone has the calendar open. They get no invented results, so new campaigns show none.
 - Groq's free limit is 8,000 tokens a minute, about one campaign. If Gemini is also overloaded, a step can fail and needs the "Try this step again" button.
 - Code catches invented prices, discounts, evidence and delivery times, but not every vague claim, such as "draws repeat visitors". That is why a person approves everything.
+- The Copilot shows each step as it happens, but the answer appears all at once, not word by word.
+- The Copilot remembers the last six questions in a chat, and full tool results for the last two, to stay inside the free limits.
+- The Copilot's answer check compares numbers above 10 only, and checks that a number exists in the results, not that it is used for the right thing.
 - Replies are logged by hand, because nothing is really sent.
 - The model learned from an education company's leads, not a print shop's.
 - Only 58 training rows came from social media, so the Instagram effect is weakly supported.

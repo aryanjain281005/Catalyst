@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, LayoutDashboard, Megaphone, MessagesSquare, PenLine, Store, Users } from "lucide-react";
+import { CalendarDays, LayoutDashboard, Megaphone, MessagesSquare, PenLine, Sparkles, Store, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 // Each phase adds its screens here, in the order of the loop.
 const LINKS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/copilot", label: "Copilot", icon: Sparkles },
   { href: "/leads", label: "Leads", icon: Users },
   { href: "/followups", label: "Follow-ups", icon: MessagesSquare },
   { href: "/campaigns", label: "Campaigns", icon: Megaphone },

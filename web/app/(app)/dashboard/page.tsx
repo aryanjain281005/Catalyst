@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CampaignReturns, Funnel, Scores, Sources } from "@/components/dashboard/charts";
+import { Insights } from "@/components/dashboard/insights";
+import { TrendChart } from "@/components/dashboard/trend-chart";
 import { BandTag, ScoreBars } from "@/components/leads/score";
 import { requireContext } from "@/lib/context";
 import { ago, label, money, when } from "@/lib/format";
-import { getOverview } from "@/lib/services/overview";
+import { currentInsight, getAnalytics } from "@/lib/services/analytics";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-const STAGE_COLORS: Record<string, string> = {
-  new: "bg-cyan", contacted: "bg-cyan/70", qualified: "bg-overprint/70", proposal: "bg-overprint", won: "bg-magenta", lost: "bg-border",
-};
-
 export default async function DashboardPage() {
   const { db, business } = await requireContext();
-  const data = await getOverview(db);
+  const [data, insight] = await Promise.all([getAnalytics(db), currentInsight(db)]);
 
   if (data.total === 0) {
     return (
@@ -24,37 +23,34 @@ export default async function DashboardPage() {
     );
   }
 
-  const busiest = Math.max(...data.sources.map((s) => s.count));
+  const { week, followups } = data;
+  const figures: [string, string | number, string | number][] = [
+    ["New leads", week.leads.now, week.leads.before], ["Replies", week.replies.now, week.replies.before],
+    ["Orders", week.orders.now, week.orders.before], ["Revenue", money(week.revenue.now), money(week.revenue.before)],
+  ];
+  const waiting = [
+    [followups.toApprove, "follow-up drafts to approve", "/followups"], [data.postsToApprove, "post drafts to approve", "/content"],
+    [followups.quiet, "leads gone quiet", "/followups"],
+  ].filter(([n]) => n) as [number, string, string][];
+
   return (
     <div className="grid grid-cols-1 gap-10">
       <header>
-        <h1 className="text-4xl">
-          {money(data.openValue)} is still in play
-        </h1>
-        <p className="mt-2 text-muted-foreground">
-          {data.newThisWeek} new leads in the last 7 days. {data.won} of {data.closed} closed leads became orders, worth {money(data.revenue)}.
-        </p>
+        <h1 className="text-4xl">{money(data.openValue)} is still in play</h1>
+        <p className="mt-2 text-muted-foreground">{data.openCount} open leads. {data.won} of {data.closed} closed leads became orders, worth {money(data.revenue)}.</p>
       </header>
 
-      <section aria-labelledby="pipeline">
-        <h2 id="pipeline" className="text-xl">Where {data.total} leads stand</h2>
-        <div className="mt-4 flex h-14 gap-0.5 overflow-hidden rounded-md" aria-hidden>
-          {data.stages.filter((s) => s.count).map((s) => (
-            <div key={s.status} className={STAGE_COLORS[s.status]} style={{ flexGrow: s.count }} />
-          ))}
-        </div>
-        <dl className="mt-4 grid grid-cols-3 gap-4 sm:grid-cols-6">
-          {data.stages.map((s) => (
-            <div key={s.status} className="flex flex-col-reverse">
-              <dt className="flex items-center gap-2 text-sm text-muted-foreground">
-                <span className={`size-2.5 rounded-full ${STAGE_COLORS[s.status]}`} aria-hidden />
-                {label(s.status)}
-              </dt>
-              <dd className="text-2xl font-semibold tabular-nums">{s.count}</dd>
-            </div>
+      <section aria-labelledby="week">
+        <h2 id="week" className="text-xl">The last 7 days</h2>
+        <dl className="mt-3 grid grid-cols-2 gap-6 border-y py-5 lg:grid-cols-4">
+          {figures.map(([name, now, before]) => (
+            <div key={name}><dt className="text-sm text-muted-foreground">{name}</dt><dd><span className="block text-3xl font-semibold">{now}</span><span className="text-sm text-muted-foreground">{before} the week before</span></dd></div>
           ))}
         </dl>
+        {waiting.length > 0 && <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">Waiting for you: {waiting.map(([n, text, href]) => <Link key={text} href={href} className="font-medium text-primary underline-offset-4 hover:underline">{n} {text}</Link>)}</p>}
       </section>
+
+      <Insights insight={insight} written={insight && ago(insight.created_at)} />
 
       {data.first.length > 0 && (
         <section aria-labelledby="first">
@@ -80,23 +76,24 @@ export default async function DashboardPage() {
         </section>
       )}
 
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_1.1fr]">
-        <div className="grid grid-cols-1 content-start gap-10">
-          <section aria-labelledby="sources">
-            <h2 id="sources" className="text-xl">Where leads come from</h2>
-            <ul className="mt-4 grid gap-3">
-              {data.sources.map((s) => (
-                <li key={s.source} className="grid grid-cols-[5rem_1fr_7.5rem] items-center gap-3 text-sm">
-                  <span>{label(s.source)}</span>
-                  <span className="h-5 overflow-hidden rounded-sm bg-muted" aria-hidden>
-                    <span className="block h-full bg-overprint" style={{ width: `${(s.count / busiest) * 100}%` }} />
-                  </span>
-                  <span className="text-right tabular-nums">{s.count} leads, {s.won} won</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <section aria-labelledby="posts">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <TrendChart daily={data.daily} />
+        <Funnel funnel={data.funnel} lost={data.lost} />
+        <Sources sources={data.sources} />
+        <Scores priorities={data.priorities} bands={data.bands} openCount={data.openCount} />
+        <CampaignReturns campaigns={data.campaigns} />
+        <section aria-labelledby="activity" className="rounded-lg border bg-card p-6">
+          <h2 id="activity" className="text-xl">Latest activity</h2>
+          <ul className="mt-2 divide-y">
+            {data.recent.map((a) => (
+              <li key={a.id} className="flex items-baseline justify-between gap-4 py-3 text-sm">
+                <p className="min-w-0"><span className="font-medium">{a.leadName}</span> <span className="text-muted-foreground">{a.body}</span></p>
+                <time dateTime={a.occurred_at} className="shrink-0 text-muted-foreground">{ago(a.occurred_at)}</time>
+              </li>
+            ))}
+          </ul>
+        </section>
+          <section aria-labelledby="posts" className="rounded-lg border bg-card p-6 xl:col-span-2">
             <h2 id="posts" className="text-xl">Next posts</h2>
             {data.upcoming.length === 0 ? (
               <p className="mt-3 text-sm text-muted-foreground">Nothing is scheduled.</p>
@@ -111,18 +108,6 @@ export default async function DashboardPage() {
               </ul>
             )}
           </section>
-        </div>
-        <section aria-labelledby="activity" className="rounded-lg border bg-card p-6">
-          <h2 id="activity" className="text-xl">Latest activity</h2>
-          <ul className="mt-2 divide-y">
-            {data.recent.map((a) => (
-              <li key={a.id} className="flex items-baseline justify-between gap-4 py-3 text-sm">
-                <p className="min-w-0"><span className="font-medium">{a.leadName}</span> <span className="text-muted-foreground">{a.body}</span></p>
-                <time dateTime={a.occurred_at} className="shrink-0 text-muted-foreground">{ago(a.occurred_at)}</time>
-              </li>
-            ))}
-          </ul>
-        </section>
       </div>
     </div>
   );

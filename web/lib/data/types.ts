@@ -171,6 +171,23 @@ export type SocialPost = Base & {
   created_by: CreatedBy;
 };
 
+/** Where an insight sends the owner to act on it. */
+export const INSIGHT_LINKS = ["leads", "followups", "campaigns", "content", "calendar"] as const;
+export type Insight = Base & {
+  week_start: string;
+  /** The numbered facts the text was written from, so each point can be checked. */
+  metrics: { facts: { id: string; fact: string }[] };
+  narrative: { headline: string; points: { fact: string; insight: string; action: string; go_to: (typeof INSIGHT_LINKS)[number] }[] };
+};
+
+/** One line of a Copilot chat. Each tool result has its own row, with what the model was told in content. */
+export type CopilotMessage = Base & {
+  thread_id: string;
+  role: "user" | "assistant" | "tool";
+  content: string;
+  tool_calls: { id: string; name: string; args: Record<string, unknown>; signature?: string; ok?: boolean; ms?: number; card?: unknown }[];
+};
+
 /** Every table that belongs to a business. Later phases add their tables here. */
 export type Tables = {
   segments: Segment;
@@ -185,6 +202,8 @@ export type Tables = {
   followup_messages: FollowupMessage;
   content_items: ContentItem;
   social_posts: SocialPost;
+  insights: Insight;
+  copilot_messages: CopilotMessage;
   ai_generations: AiGeneration;
 };
 export type TableName = keyof Tables;
@@ -192,7 +211,7 @@ export type TableName = keyof Tables;
 /** Parents before children, so rows can be inserted in this order. */
 export const INSERT_ORDER = [
   "segments", "campaigns", "campaign_runs", "campaign_metrics", "leads", "lead_scores", "scoring_rules", "lead_activities",
-  "sequences", "followup_messages", "content_items", "social_posts", "ai_generations",
+  "sequences", "followup_messages", "content_items", "social_posts", "insights", "copilot_messages", "ai_generations",
 ] as const satisfies readonly TableName[];
 
 export type DemoData = { [T in TableName]: Tables[T][] };

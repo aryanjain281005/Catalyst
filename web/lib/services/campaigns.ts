@@ -7,7 +7,7 @@ import {
 import { Refused } from "@/lib/errors";
 import { label, money } from "@/lib/format";
 import { generate } from "@/lib/llm";
-import { brandVoice, proseProblem, proseRules } from "@/lib/llm/prose";
+import { brandVoice, numbers, proseProblem, proseRules } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
 import { addDays, catchUp, DAY_MS, indiaDay } from "@/lib/time";
 import { listLeads, type ScoredLead } from "./leads";
@@ -87,17 +87,15 @@ export const agentSchemas = {
   }),
 };
 export type AgentOutput = { [A in Agent]: z.infer<(typeof agentSchemas)[A]> };
-type Fact = { id: string; fact: string };
+export type Fact = { id: string; fact: string };
 export type Brief = {
   key_message: string; audience: string; platforms: string[];
   findings: { fact: string; insight: string }[];
   review: { approved: boolean; summary: string; fixes: z.infer<typeof fixSchema>[]; revisions: number };
 };
 
-const numbers = (text: string) => (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => Number(n.replaceAll(",", "")));
-
 /** Each finding must point at a real fact, and may only use numbers that are in it. */
-export function checkFindings({ findings }: AgentOutput["researcher"], facts: Fact[]): string | null {
+export function checkFindings({ findings }: { findings: { fact: string; insight: string }[] }, facts: Fact[]): string | null {
   for (const { fact: id, insight } of findings) {
     const source = facts.find((f) => f.id === id);
     if (!source) return `There is no fact "${id}". Use one of: ${facts.map((f) => f.id).join(", ")}.`;
@@ -149,8 +147,9 @@ export async function gatherFacts(db: Db, leads: ScoredLead[], platforms: Campai
     }),
     ...platforms.map((p) => bestTime(p, posts).reason),
   ].filter((l): l is string => Boolean(l));
-  return lines.map((fact, i) => ({ id: `F${i + 1}`, fact }));
+  return numbered(lines);
 }
+export const numbered = (lines: string[]): Fact[] => lines.map((fact, i) => ({ id: `F${i + 1}`, fact }));
 
 // --- Running --------------------------------------------------------------
 

@@ -74,7 +74,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
 
   const data: DemoData = {
     segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], leads: [], lead_scores: [], ai_generations: [], scoring_rules: [], lead_activities: [],
-    sequences: [], followup_messages: [], content_items: [], social_posts: [],
+    sequences: [], followup_messages: [], content_items: [], social_posts: [], insights: [], copilot_messages: [],
   };
 
   data.scoring_rules = DEFAULT_SCORING_RULES.map((r) => ({ ...base(start), ...r, half_life_days: 14, active: true }));
