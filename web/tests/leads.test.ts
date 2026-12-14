@@ -107,6 +107,16 @@ describe("leads", () => {
     expect((await createLead(db, again, { anyway: true })).lead.id).not.toBe(lead.id);
   });
 
+  it("are looked up by contact, never by reading the whole list", async () => {
+    const asked: object[] = [];
+    const watched: Db = { ...db, list: (table, query) => { if (table === "leads") asked.push(query ?? {}); return db.list(table, query); } };
+    await createLead(watched, newLeadSchema.parse({ name: "Asha", phone: "9876543210" }));
+    const rows = Array.from({ length: 250 }, (_, i) => ({ name: `Lead ${i}`, phone: `98000${String(i).padStart(5, "0")}` }));
+    expect(await importLeads(watched, [...rows, rows[0], { name: "Asha", phone: "+91 98765-43210" }])).toMatchObject({ added: 250, duplicates: 2 });
+    expect(asked.length).toBeGreaterThan(0);
+    for (const query of asked) expect(query).toHaveProperty("in");
+  });
+
   it("can be edited, keep what was not changed, and are scored again when it matters", async () => {
     const { lead } = await createLead(db, newLeadSchema.parse({ name: "Asha", phone: "9876543210", source: "whatsapp" }));
     const edit = (changes: object) => editLead(db, lead.id, leadEditSchema.parse(changes));

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateDemoData } from "@/lib/data/generator";
 import { INSERT_ORDER, type LeadActivity, type ScoringRule } from "@/lib/data/types";
+import { phoneKey } from "@/lib/phone";
 import { engagement } from "@/lib/scoring";
 
 const supabase = join(__dirname, "../../supabase");
@@ -120,6 +121,19 @@ describe("database schema", () => {
 
   it("gives anonymous visitors nothing", async () => {
     await expect(as("anon", null, "select * from leads")).rejects.toThrow(/permission denied/);
+  });
+
+  it("finds a person by phone the same way the app does, without reading every lead", async () => {
+    const typed = ["+91 98765 43210", "098765-43210", "(98765) 43210", "00000 12345", "12", "---", ""];
+    for (const phone of typed) {
+      const [row] = await as<{ phone_key: string | null }>("authenticated", A, `insert into leads (business_id, name, phone) select id, 'Key', '${phone}' from businesses returning phone_key`);
+      expect(row.phone_key).toBe(phoneKey(phone));
+    }
+    await db.exec("set enable_seqscan = off");
+    const plan = JSON.stringify((await db.query(`explain select * from leads where business_id = '${A}' and phone_key in ('9876543210')`)).rows);
+    await db.exec("reset enable_seqscan; delete from leads where name = 'Key'");
+    expect(plan).toContain("phone_key");
+    expect(plan).toContain("Index");
   });
 
   it("accepts the whole demo data set, inserted as the owner", async () => {

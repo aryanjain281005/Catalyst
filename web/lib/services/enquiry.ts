@@ -4,7 +4,7 @@ import { BUYER_TYPES, type Business, type Lead, type LeadSource } from "@/lib/da
 import { TooMany } from "@/lib/errors";
 import { day, money } from "@/lib/format";
 import { indiaDay } from "@/lib/time";
-import { contactKeys, newLeadSchema } from "./leads";
+import { findKnown, newLeadSchema } from "./leads";
 
 /** How people say they found the shop, and the source we note. */
 export const FOUND = {
@@ -45,9 +45,11 @@ export async function takeEnquiry(db: Db, business: Business, e: Enquiry, now = 
     name: e.name, email: e.email, phone: e.phone, source: (e.found === "other" ? "website" : e.found) satisfies LeadSource,
     interest: product === OTHER_PRODUCT ? e.details.slice(0, 200) : product, est_value: listValue(business, product, e.quantity), buyer_type: e.buyer_type,
   });
-  const [leads, campaigns] = await Promise.all([db.list("leads"), db.list("campaigns")]);
   const hourAgo = new Date(now.getTime() - 3_600_000).toISOString();
-  if (leads.filter((l) => l.origin === "landing_page" && !l.is_demo && l.created_at >= hourAgo).length >= ENQUIRIES_PER_HOUR) throw new TooMany("This form is very busy right now. Please try again in an hour.");
+  const [recent, [known], campaigns] = await Promise.all([
+    db.list("leads", { eq: { origin: "landing_page", is_demo: false }, gte: { created_at: hourAgo }, limit: ENQUIRIES_PER_HOUR }), findKnown(db, [input]), db.list("campaigns"),
+  ]);
+  if (recent.length >= ENQUIRIES_PER_HOUR) throw new TooMany("This form is very busy right now. Please try again in an hour.");
   const campaign = e.code ? campaigns.find((c) => c.code === e.code && c.status !== "draft") : undefined;
 
   const said = [
@@ -56,8 +58,6 @@ export async function takeEnquiry(db: Db, business: Business, e: Enquiry, now = 
   ].filter(Boolean).join(", ");
   const body = `${said}.${e.details ? `\n"${e.details}"` : ""}`;
 
-  const keys = contactKeys(input);
-  const known = leads.find((l) => contactKeys(l).some((k) => keys.includes(k)));
   if (known) {
     // Nothing they typed may change what the shop already has on this person. Anyone could type that number.
     await db.insert("lead_activities", [{ lead_id: known.id, type: "quote_requested", channel: "website", body: `Filled in your enquiry form again: ${body}`, occurred_at: now.toISOString() }]);

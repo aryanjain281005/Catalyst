@@ -4,6 +4,7 @@ import type { Business, CopilotMessage } from "@/lib/data/types";
 import { Refused } from "@/lib/errors";
 import { when } from "@/lib/format";
 import { AiUnavailable, converse } from "@/lib/llm";
+import { finishBy } from "@/lib/llm/clock";
 import { unsupported } from "@/lib/llm/numbers";
 import type { ChatMessage, ChatProvider, Provider } from "@/lib/llm/providers";
 import { listSegments } from "@/lib/services/campaigns";
@@ -12,6 +13,8 @@ import { ref, runTool, showCard, TOOL_SPECS, toolLabel, type Card, type StoredCa
 const MAX_ROUNDS = 6;
 /** Hosting stops a request at 60 seconds, so no new round starts after this. */
 const BUDGET_MS = 40_000;
+/** Everything, including the drafts a tool writes, ends before this. Hosting stops a request at 60 seconds. */
+const LONGEST_MS = 52_000;
 /** Older turns are remembered as text only, to stay inside the free token limits. */
 const FULL_TURNS = 2;
 const REMEMBERED_TURNS = 6;
@@ -152,11 +155,11 @@ export async function* askCopilot(
         failure = "This took more steps than I can do at once. What I found so far is above. Ask me to carry on from there.";
         break;
       }
-      const reply = await converse(db, {
+      const reply = await finishBy(began + LONGEST_MS, () => converse(db, {
         system, messages, tools: TOOL_SPECS, about: [message, lead?.name ?? "", round],
         // A recording may only take over a whole chat, never finish one that began live.
         playback: !business.is_demo ? "never" : recorded ? "first" : round === 0 ? "fallback" : "never",
-      }, chat);
+      }, chat));
       recorded = reply.recorded;
       const text = plain(reply.text);
       if (reply.calls.length === 0) {
@@ -177,7 +180,7 @@ export async function* askCopilot(
         const step: Step = { id: call.id, name: call.name, args: call.args, label: toolLabel(call.name, call.args), ok: null, ms: 0, result: "", card: null };
         yield { type: "step", step };
         const started = Date.now();
-        const { ok, tell, card } = await runTool({ db, business, now, said, providers: writers }, call.name, call.args);
+        const { ok, tell, card } = await finishBy(began + LONGEST_MS, () => runTool({ db, business, now, said, providers: writers }, call.name, call.args));
         const result = JSON.stringify(tell);
         const row = await save({ role: "tool", content: result, tool_calls: [{ id: call.id, name: call.name, args: call.args, ok, ms: Date.now() - started, card }] });
         kept = true;

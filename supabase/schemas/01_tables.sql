@@ -112,6 +112,8 @@ create table public.leads (
   converted_at timestamptz,
   is_demo boolean not null default false,
   created_at timestamptz not null default now(),
+  -- The last ten digits, so the same person is found however the number was typed.
+  phone_key text generated always as (nullif(right(regexp_replace(phone, '[^0-9]', '', 'g'), 10), '')) stored,
   unique (business_id, id),
   foreign key (business_id, campaign_id) references public.campaigns (business_id, id) on delete set null (campaign_id)
 );
@@ -319,6 +321,9 @@ create index on public.campaign_metrics (business_id, campaign_id);
 create index on public.leads (business_id, status);
 create index on public.leads (business_id, created_at desc);
 create index on public.leads (business_id, campaign_id);
+create index on public.leads (business_id, phone_key);
+create index on public.leads (business_id, email);
+create index on public.leads (business_id, instagram);
 create index on public.lead_scores (business_id, lead_id, created_at desc);
 create index on public.lead_activities (business_id, lead_id, occurred_at desc);
 create index on public.lead_activities (business_id, occurred_at desc);

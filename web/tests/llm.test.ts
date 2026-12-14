@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createDemoStore, demoBusinessStore } from "@/lib/data/demo";
 import type { Db } from "@/lib/data/provider";
-import { AiUnavailable, generate } from "@/lib/llm";
+import { AiUnavailable, converse, generate } from "@/lib/llm";
+import { finishBy } from "@/lib/llm/clock";
 import { parseReply, providerSchema } from "@/lib/llm/json";
 import { Busy, type Provider, joinParts } from "@/lib/llm/providers";
 
@@ -37,22 +38,22 @@ describe("providerSchema", () => {
   });
 });
 
-describe("generate", () => {
-  let db: Db;
-  beforeEach(() => {
-    db = demoBusinessStore(createDemoStore()).db("b");
-    vi.spyOn(console, "error").mockImplementation(() => {});
+let db: Db;
+beforeEach(() => {
+  db = demoBusinessStore(createDemoStore()).db("b");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+const provider = (name: string, ...replies: (string | Error)[]) => {
+  const complete = vi.fn(async () => {
+    const next = replies.shift();
+    if (next === undefined || next instanceof Error) throw next ?? new Error("no more replies");
+    return next;
   });
-  const provider = (name: string, ...replies: (string | Error)[]) => {
-    const complete = vi.fn(async () => {
-      const next = replies.shift();
-      if (next === undefined || next instanceof Error) throw next ?? new Error("no more replies");
-      return next;
-    });
-    return { name, model: () => `${name}-model`, available: () => true, complete } satisfies Provider;
-  };
-  const task = { kind: "test", schema, system: "s", prompt: "p" };
+  return { name, model: () => `${name}-model`, available: () => true, complete } satisfies Provider;
+};
+const task = { kind: "test", schema, system: "s", prompt: "p" };
 
+describe("generate", () => {
   it("sends a bad reply back with the reason", async () => {
     const a = provider("a", "nope", good);
     expect((await generate(db, task, [a])).value).toEqual(JSON.parse(good));
@@ -92,6 +93,65 @@ describe("generate", () => {
   it("gives a clear error when there is no key or nothing works", async () => {
     await expect(generate(db, task, [])).rejects.toThrow(/GEMINI_API_KEY or GROQ_API_KEY/);
     await expect(generate(db, task, [provider("a", new Error("down"))])).rejects.toBeInstanceOf(AiUnavailable);
+  });
+});
+
+describe("the time limit", () => {
+  beforeEach(() => { vi.useFakeTimers({ now: new Date("2026-12-14T06:30:00Z") }); });
+  afterEach(() => { vi.useRealTimers(); });
+  /** Answers after `seconds`, and ignores being told to stop, as a stuck connection can. */
+  const slow = (name: string, seconds: number, reply: string | Error) => {
+    const asked: number[] = [];
+    const answer = async () => {
+      asked.push(Date.now());
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      if (reply instanceof Error) throw reply;
+      return reply;
+    };
+    return { asked, name, model: () => name, available: () => true, complete: answer, chat: async () => ({ text: await answer(), calls: [] }) };
+  };
+  /** Runs the work on the fake clock, and says how it ended and how many seconds it took. */
+  const timed = async (work: () => Promise<unknown>) => {
+    const began = Date.now();
+    let done: { result: unknown; seconds: number } | null = null;
+    void work().catch((e) => e).then((result) => { done = { result, seconds: (Date.now() - began) / 1000 }; });
+    for (let i = 0; i < 240 && !done; i++) await vi.advanceTimersByTimeAsync(500);
+    return done! as { result: unknown; seconds: number };
+  };
+  const jam = new Busy("503", 8_000);
+
+  it.each([
+    ["never answers", () => [slow("a", 999, good), slow("b", 999, good), slow("c", 999, good)]],
+    ["answers badly and slowly", () => [slow("a", 13, "{}"), slow("b", 13, "{}"), slow("c", 13, "{}")]],
+    ["is busy and slow to say so", () => [slow("a", 14, jam), slow("b", 14, jam), slow("c", 14, jam)]],
+  ])("refuses within 45 seconds when every provider %s", async (_, providers) => {
+    const { result, seconds } = await timed(() => generate(db, task, providers()));
+    expect(result).toBeInstanceOf(AiUnavailable);
+    expect(seconds).toBeLessThanOrEqual(45);
+    expect(seconds).toBeGreaterThan(20);
+  });
+
+  it("still gets an answer from the last provider, and starts nothing with under 3 seconds left", async () => {
+    const last = slow("c", 2, good);
+    expect((await timed(() => generate(db, task, [slow("a", 999, good), slow("b", 999, good), last]))).result).toMatchObject({ recorded: false });
+    const late = slow("c", 1, good);
+    const began = Date.now();
+    await timed(() => generate(db, { ...task, prompt: "other" }, [slow("a", 12, "{}"), slow("b", 12, "{}"), late]));
+    for (const at of late.asked) expect(at - began).toBeLessThanOrEqual(35_000);
+  });
+
+  it("ends a chat turn within 30 seconds", async () => {
+    const ask = () => converse(db, { system: "", messages: [], tools: [], about: ["x"] }, [slow("a", 7, jam), slow("b", 7, jam), slow("c", 7, jam)]);
+    const { result, seconds } = await timed(ask);
+    expect(result).toBeInstanceOf(AiUnavailable);
+    expect(seconds).toBeLessThanOrEqual(30);
+  });
+
+  it("shares what is left of a request between all its calls", async () => {
+    const end = Date.now() + 20_000;
+    const write = (prompt: string) => generate(db, { ...task, prompt }, [slow(prompt, 999, good), slow(prompt, 999, good)]).catch((e) => e);
+    const { seconds } = await timed(() => finishBy(end, async () => { await write("one"); await write("two"); }));
+    expect(seconds).toBeLessThanOrEqual(20);
   });
 });
 

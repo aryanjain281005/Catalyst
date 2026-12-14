@@ -90,6 +90,8 @@ export type Lead = Base & {
   name: string;
   email: string | null;
   phone: string | null;
+  /** Its last ten digits, to find the same person again. Filled in by the database, never by us. */
+  phone_key?: string | null;
   /** Their username, without the @. */
   instagram: string | null;
   source: LeadSource;

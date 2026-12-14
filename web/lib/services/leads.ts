@@ -6,6 +6,7 @@ import { fetchFitScores, ScoringUnavailable } from "@/lib/ml/client";
 import { generate } from "@/lib/llm";
 import { unsupported } from "@/lib/llm/numbers";
 import { ago, label, money } from "@/lib/format";
+import { phoneKey } from "@/lib/phone";
 import { band, engagement, priority, type Band, type Engagement } from "@/lib/scoring";
 import { recordedScore } from "@/lib/data/generator/recorded-scores";
 import { describeFact, describeOwn, mentionsSiteBehaviour } from "@/lib/scoring/describe";
@@ -157,8 +158,23 @@ async function addLeads(db: Db, input: NewLead[], origin: Lead["origin"]) {
 }
 
 /** A contact that only one person would have. Phones match on their last ten digits. */
-export const contactKeys = (l: Pick<Lead, "email" | "phone" | "instagram">) =>
-  [l.email?.toLowerCase(), l.phone?.replace(/\D/g, "").slice(-10), l.instagram && `@${l.instagram}`].filter((k): k is string => Boolean(k));
+type Contact = Pick<Lead, "email" | "phone" | "instagram">;
+export const contactKeys = (l: Contact) =>
+  [l.email, phoneKey(l.phone), l.instagram && `@${l.instagram}`].filter((k): k is string => Boolean(k));
+
+/** Leads who share an email, phone number or username with any of these people. Looks them up by index instead of reading every lead. */
+export async function findKnown(db: Db, people: Contact[]) {
+  const ask = async (key: "email" | "phone_key" | "instagram", values: (string | null)[]) => {
+    const wanted = [...new Set(values.filter((v): v is string => Boolean(v)))];
+    const found: Lead[] = [];
+    // The values travel in the address of the request, which can't be endless.
+    for (let i = 0; i < wanted.length; i += 100) found.push(...await db.list("leads", { in: { [key]: wanted.slice(i, i + 100) } }));
+    return found;
+  };
+  const found = await Promise.all([ask("email", people.map((p) => p.email)), ask("phone_key", people.map((p) => phoneKey(p.phone))), ask("instagram", people.map((p) => p.instagram))]);
+  // Whoever was added first is the original.
+  return [...new Map(found.flat().map((l) => [l.id, l])).values()].sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
 
 async function checkCampaign(db: Db, id: string | null) {
   if (id && !(await db.get("campaigns", id))) throw new Refused("That campaign no longer exists. Choose another one.");
@@ -168,8 +184,7 @@ async function checkCampaign(db: Db, id: string | null) {
 export async function createLead(db: Db, input: NewLead, { anyway = false, origin = "form", note = "" }: { anyway?: boolean; origin?: "form" | "chat"; note?: string } = {}) {
   await checkCampaign(db, input.campaign_id);
   if (!anyway) {
-    const keys = contactKeys(input);
-    const same = (await db.list("leads")).find((l) => contactKeys(l).some((k) => keys.includes(k)));
+    const [same] = await findKnown(db, [input]);
     if (same) throw new Duplicate(same);
   }
   const { leads, scored } = await addLeads(db, [input], origin);
@@ -181,12 +196,10 @@ export const MAX_IMPORT = 2000;
 
 /** Adds valid rows, and reports the rest by row number instead of failing the whole file. */
 export async function importLeads(db: Db, rows: unknown[]) {
-  const [existing, campaigns] = await Promise.all([db.list("leads"), db.list("campaigns")]);
+  const campaigns = await db.list("campaigns");
   const campaignOf = new Map(campaigns.flatMap((c) => [[c.name.toLowerCase(), c.id], [c.code.toLowerCase(), c.id]]));
-  const seen = new Set(existing.flatMap(contactKeys));
-  const good: NewLead[] = [];
+  const valid: NewLead[] = [];
   const problems: { row: number; message: string }[] = [];
-  let duplicates = 0;
   rows.forEach((raw, i) => {
     const { campaign, ...row } = (raw ?? {}) as { campaign?: unknown };
     const named = typeof campaign === "string" ? campaign.trim() : "";
@@ -200,16 +213,17 @@ export async function importLeads(db: Db, rows: unknown[]) {
       problems.push({ row: i + 1, message: parsed.error.issues[0].message });
       return;
     }
-    const keys = contactKeys(parsed.data);
-    if (keys.some((k) => seen.has(k))) {
-      duplicates++;
-      return;
-    }
+    valid.push(parsed.data);
+  });
+  const seen = new Set((await findKnown(db, valid)).flatMap(contactKeys));
+  const good = valid.filter((lead) => {
+    const keys = contactKeys(lead);
+    if (keys.some((k) => seen.has(k))) return false;
     keys.forEach((k) => seen.add(k));
-    good.push(parsed.data);
+    return true;
   });
   const result = good.length ? await addLeads(db, good, "import") : { scored: true };
-  return { added: good.length, duplicates, problems, scored: result.scored };
+  return { added: good.length, duplicates: valid.length - good.length, problems, scored: result.scored };
 }
 
 export const EDITABLE = ["name", "email", "phone", "instagram", "source", "interest", "est_value", "buyer_type", "language", "campaign_id", "visits", "time_on_site", "pages_per_visit", "do_not_email"] as const satisfies (keyof NewLead)[];

@@ -2,18 +2,19 @@ import { createHash } from "node:crypto";
 import type { z } from "zod";
 import type { Db } from "@/lib/data/provider";
 import type { Rejection } from "@/lib/data/types";
+import { startClock } from "./clock";
 import { parseReply, providerSchema } from "./json";
 import { findRecordings, NO_KEY, NOT_RECORDED, record as tape, recordingKey } from "./recorded";
-import { Busy, PROVIDERS, type ChatMessage, type ChatProvider, type ChatReply, type Message, type Provider, type ToolSpec } from "./providers";
+import { PROVIDERS, type ChatMessage, type ChatProvider, type ChatReply, type Message, type Provider, type ToolSpec } from "./providers";
 
 const ATTEMPTS = 3;
-/** Hosting stops a request at 60 seconds, so nothing new starts after this. */
+/** Hosting stops a request at 60 seconds. One task, with every retry and provider, ends before this. */
 const BUDGET_MS = 40_000;
-const LONGEST_WAIT_MS = 8_000;
 const TIMEOUT_MS = 15_000;
 
 /** A person is watching a chat, so switch provider sooner. Normal replies take 1 to 3 seconds. */
 const CHAT_TIMEOUT_MS = 8_000;
+const CHAT_BUDGET_MS = 28_000;
 
 export class AiUnavailable extends Error {}
 
@@ -35,17 +36,6 @@ export type Task<T> = {
 };
 
 const caught = (rejections: Rejection[]) => rejections.filter((r) => r.kind === "rule").length;
-
-/** Waits out one short traffic jam. A longer one is left to the next provider. */
-async function patiently<T>(ask: () => Promise<T>) {
-  try {
-    return await ask();
-  } catch (error) {
-    if (!(error instanceof Busy) || error.waitMs > LONGEST_WAIT_MS) throw error;
-    await new Promise((resolve) => setTimeout(resolve, error.waitMs));
-    return ask();
-  }
-}
 
 function withKeys<P extends { available(): boolean }>(providers: P[], sample: boolean) {
   const usable = providers.filter((p) => p.available());
@@ -80,13 +70,16 @@ export async function converse(
   };
   const early = playback === "first" || !providers.some((p) => p.available()) ? await play() : null;
   if (early) return early;
-  for (const provider of withKeys(providers, playback !== "never")) {
+  const usable = withKeys(providers, playback !== "never");
+  const clock = startClock(CHAT_BUDGET_MS);
+  for (const provider of usable) {
+    if (!clock.hasTime()) break;
     const started = Date.now();
     const record = (output: unknown, ok: boolean) => db.insert("ai_generations", [{
       kind: "copilot", provider: provider.name, model: provider.model(), input_hash, output, latency_ms: Date.now() - started, ok,
     }]);
     try {
-      const reply = await patiently(() => provider.chat({ ...request, signal: AbortSignal.timeout(CHAT_TIMEOUT_MS) }));
+      const reply = await clock.ask((signal) => provider.chat({ ...request, signal }), CHAT_TIMEOUT_MS);
       if (!reply.text && reply.calls.length === 0) throw new Error("The reply was empty");
       const [row] = await record({ text: reply.text, calls: reply.calls.map(({ name, args }) => ({ name, args })) }, true);
       const entry = tape({ key, provider: provider.name, model: provider.model(), latency_ms: Date.now() - started, output: { text: reply.text, calls: reply.calls.map(({ id, name, args }) => ({ id, name, args })) }, rejections: [] });
@@ -142,9 +135,9 @@ export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] =
   if (early) return early;
   const usable = withKeys(providers, sample);
 
-  const begun = Date.now();
+  const clock = startClock(BUDGET_MS);
   for (const provider of usable) {
-    if (Date.now() - begun > BUDGET_MS) break;
+    if (!clock.hasTime()) break;
     const started = Date.now();
     const messages: Message[] = [{ role: "user", text: prompt }];
     const rejections: Rejection[] = [];
@@ -156,9 +149,9 @@ export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] =
       }]);
     let attempt = 0;
     try {
-      while (attempt < ATTEMPTS && Date.now() - begun < BUDGET_MS) {
+      while (attempt < ATTEMPTS && clock.hasTime()) {
         attempt++;
-        const text = await patiently(() => provider.complete({ system, messages, schema: jsonSchema, signal: AbortSignal.timeout(TIMEOUT_MS) }));
+        const text = await clock.ask((signal) => provider.complete({ system, messages, schema: jsonSchema, signal }), TIMEOUT_MS);
         const result = accept(text);
         if (result.ok) {
           await record(attempt, result.value, true);

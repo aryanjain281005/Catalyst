@@ -1,4 +1,5 @@
 import { engagement } from "@/lib/scoring";
+import { phoneKey } from "@/lib/phone";
 import { generateDemoData, IMPOSTER } from "./generator";
 import type { BusinessStore, Db, Query } from "./provider";
 import { INSERT_ORDER, type Business, type DemoData, type TableName, type Tables } from "./types";
@@ -33,11 +34,19 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
   }),
 };
 
+/** Columns the database works out from others. */
+function complete<T extends TableName>(table: T, row: Tables[T]) {
+  if (table === "leads") (row as Tables["leads"]).phone_key = phoneKey((row as Tables["leads"]).phone);
+  return row;
+}
+
 export function createDemoStore(now = new Date()): Store {
   const id = "00000000-0000-4000-8000-000000000001";
+  const data = generateDemoData({ businessId: id, now });
+  for (const lead of data.leads) complete("leads", lead);
   return {
     business: { ...structuredClone(IMPOSTER), public_slug: "imposter", id, created_at: now.toISOString() },
-    data: generateDemoData({ businessId: id, now }),
+    data,
   };
 }
 
@@ -107,26 +116,26 @@ function demoDb({ business, data }: Store): Db {
       return structuredClone(find(table, id) ?? null);
     },
     async insert<T extends TableName>(table: T, rows: Partial<Tables[T]>[]) {
-      const created = rows.map((row) => ({
+      const created = rows.map((row) => complete(table, {
         id: crypto.randomUUID(),
         created_at: new Date().toISOString(),
         ...DEFAULTS[table](),
         ...row,
         business_id: business.id,
-      })) as Tables[T][];
+      } as unknown as Tables[T]));
       rowsOf(table).push(...structuredClone(created));
       return created;
     },
     async update(table, id, patch) {
       const row = find(table, id);
       if (!row) throw new Error(`Could not update ${table}: not found`);
-      Object.assign(row, structuredClone(patch));
+      complete(table, Object.assign(row, structuredClone(patch)));
       return structuredClone(row);
     },
     async claim(table, id, expected, patch) {
       const row = find(table, id);
       if (!row || entries(expected).some(([k, v]) => row[k] !== v)) return null;
-      Object.assign(row, structuredClone(patch));
+      complete(table, Object.assign(row, structuredClone(patch)));
       return structuredClone(row);
     },
     async remove(table, id) {

@@ -109,13 +109,16 @@ Last updated: 2026-12-14
 - Instagram. Paste a chat reads Instagram conversations, and usernames are hidden from the AI like phone numbers. A username alone is enough to save a lead, spot a duplicate and send a follow-up: one button copies the message and opens their chat. The Meta webhook is a stub that is off by default: it checks signatures and reads messages but saves nothing. docs/INSTAGRAM.md lists what is missing. It has only been tested with made-up messages, never a real Meta app.
 - README, documentation, plan, submission text and architecture drawing now describe what the code does. Still to fill in once the AI recordings are done: the number of live answers and their response times, the 8 screenshots and the PDF.
 
+### Growth plan (docs/GROWTH-PLAN.md is kept out of the repository)
+- S1, time limit. One AI task could run for about 77 seconds, because a busy provider added a wait and a second full try. Now each try gets only the time that is left, nothing starts with under 3 seconds left, and a provider that ignores the stop signal is dropped. Tested with stuck, slow and busy providers: `generate()` ends within 45 seconds and a chat turn within 30. Everything the Copilot does for one question shares 52 seconds
+- S1, duplicates. `leads.phone_key` holds the last ten digits, filled in by the database. Adding, importing and the enquiry form now look people up by index instead of reading every lead. The warning with "add anyway" is unchanged
+
 ## In progress
-- Growth plan, step S0 (make the project public and live). Done on 14 Dec 2026: production build and scoring tests pass, no secrets in the unpushed commits, and `main` passes its 271 tests and the smoke test. Blocked: the smoke test on `stricter-ai-checks` stops at the weekly summary, because its recordings wait for the free AI limit. Not done: merge, push, deploy
+- Growth plan, step S0 (make the project public and live). Done on 14 Dec 2026: production build and scoring tests pass, no secrets in the unpushed commits, and `main` passes its 271 tests and the smoke test. Blocked: the smoke test on `stricter-ai-checks` stops at the weekly summary, because its recordings wait for the free AI limit. `main` (Catalyst, up to enquiry forms) was pushed to GitHub on 14 Dec 2026. Not done: merge and push this branch, deploy
 - Every feature in the improvement plan is built. Left: AI recordings for the new features (waiting on free daily limits), then the documentation, screenshots and PDF
 - Branch `stricter-ai-checks`: 16 tests of the recorded demo fail until the old AI recordings are made again. The stricter checks refuse some of them, for good reason: wrong counts, stalling and invented hours. The free AI limits were used up on 14 Dec 2026. `npm run record-ai -- --stale` in `web` redoes only those. `main` keeps the last version where the demo plays everything
 
 ## Next
-- Push the redesign to https://github.com/aryanjain281005/Catalyst
 - Deploy, then add the live link to the README and the submission form
 
 ## Not verified yet
