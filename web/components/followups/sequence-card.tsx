@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/client-api";
 import type { FollowupMessage } from "@/lib/data/types";
-import { ago, label, when } from "@/lib/format";
+import { ago, label, langOf, when } from "@/lib/format";
 import { mailtoLink, whatsappLink } from "@/lib/outreach";
 import type { Channel, SequenceView } from "@/lib/services/followups";
 import { isSent, isWaiting } from "@/lib/status";
@@ -90,7 +90,7 @@ function Message({ message: m, lead, last }: { message: FollowupMessage; lead: S
         {mode === "edit" ? (
           <EditForm message={m} onDone={() => setMode("view")} />
         ) : (
-          <div className="mt-2 max-w-prose rounded-lg rounded-tl-none bg-card px-4 py-3">
+          <div lang={langOf(m.body)} className="mt-2 max-w-prose rounded-lg rounded-tl-none bg-card px-4 py-3">
             {m.subject && <p className="mb-2 font-semibold">{m.subject}</p>}
             <p className="break-words whitespace-pre-line">{m.body}</p>
           </div>

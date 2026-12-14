@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/client-api";
 import type { ContentItem, SocialPost } from "@/lib/data/types";
-import { label, when } from "@/lib/format";
+import { label, langOf, when } from "@/lib/format";
 
 const KIND: Record<ContentItem["type"], string> = { social: "Social", email: "Email", blog: "Blog post", ad: "Ad" };
 
@@ -35,14 +35,14 @@ export function ContentCard({ item, posts, campaign, name, seed }: Props) {
     <article className="sheet mb-4 break-inside-avoid overflow-hidden">
       {social && (
         <Poster seed={seed ?? item.id} className="flex min-h-44 flex-col justify-between gap-8 p-5">
-          <h3 className="max-w-[80%] text-4xl leading-[0.9]">{item.title}</h3>
+          <h3 lang={langOf(item.title)} className="max-w-[80%] text-4xl leading-[0.9] lang-hi:leading-tight">{item.title}</h3>
           <p className="w-fit rounded-sm bg-white px-2 py-0.5 text-sm font-semibold text-key">{KIND[item.type]}{campaign && ` for ${campaign}`}</p>
         </Poster>
       )}
       <div className="p-5">
       {social ? item.recorded && <RecordedTag className="mb-2" /> : <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3>{item.title}</h3>
+          <h3 lang={langOf(item.title)}>{item.title}</h3>
           <p className="text-sm text-muted-foreground">{KIND[item.type]}{campaign && ` for ${campaign}`}</p>
           {item.recorded && <RecordedTag className="mt-1.5" />}
         </div>
@@ -54,7 +54,7 @@ export function ContentCard({ item, posts, campaign, name, seed }: Props) {
             <li key={p.id}>
               <button type="button" onClick={() => setPost(p)} className="grid w-full gap-1.5 py-3 text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
                 <span className="flex flex-wrap items-center gap-3"><PlatformTag platform={p.platform} /><PostStatus status={p.status} />{p.scheduled_at && <span className="text-xs text-muted-foreground">{when(p.scheduled_at)}</span>}</span>
-                <span className="line-clamp-2 text-sm">{p.caption} <span className="text-cyan-ink">{p.hashtags.join(" ")}</span></span>
+                <span lang={langOf(p.caption)} className="line-clamp-2 text-sm">{p.caption} <span className="text-cyan-ink">{p.hashtags.join(" ")}</span></span>
               </button>
             </li>
           ))}
@@ -72,7 +72,7 @@ export function ContentCard({ item, posts, campaign, name, seed }: Props) {
         </form>
       ) : (
         <div className="mt-4 max-w-prose text-sm">
-          <div className={long && !open ? "line-clamp-5" : "grid gap-3"}>
+          <div lang={langOf(item.body)} className={long && !open ? "line-clamp-5" : "grid gap-3"}>
             {item.body.split(/\n+/).filter(Boolean).map((line, i) => line.startsWith("## ") ? <h4 key={i} className="pt-1 text-base font-semibold">{line.slice(3)}</h4> : <p key={i}>{line}</p>)}
           </div>
           {long && <button type="button" onClick={() => setOpen(!open)} className="mt-2 font-medium text-primary hover:underline">{open ? "Show less" : "Read all"}</button>}

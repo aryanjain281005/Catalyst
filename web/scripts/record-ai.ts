@@ -61,7 +61,7 @@ async function main() {
   const posts = (await db.list("social_posts", { eq: { status: "scheduled" }, order: { by: "scheduled_at" } })).slice(0, 4);
   const jobs: [string, (s: Shop) => Promise<unknown>, Date?][] = [
     ...open.map((l): [string, (s: Shop) => Promise<unknown>] => [`explain ${l.name}`, (s) => explainLead(s.db, s.business, l.id, s.now)]),
-    ...open.filter((l) => !busy.has(l.id)).slice(0, 8).map((l): [string, (s: Shop) => Promise<unknown>] => [`followups ${l.name}`, (s) =>
+    ...open.filter((l, i, all) => !busy.has(l.id) && (l.language || all.filter((x) => !busy.has(x.id)).indexOf(l) < 8)).map((l): [string, (s: Shop) => Promise<unknown>] => [`followups ${l.name}`, (s) =>
       draftFollowups(s.db, s.business, { lead_id: l.id, goal: GOAL[l.status], channels: ["whatsapp", "email"], count: 3 }, s.now)]),
     ...QUARTERS.map((now): [string, (s: Shop) => Promise<unknown>, Date] => [`insights ${now.toISOString().slice(11, 16)}`, (s) => writeInsight(s.db, s.business, s.now), now]),
     ["campaign form", async (s) => {

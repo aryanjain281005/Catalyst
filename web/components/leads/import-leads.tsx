@@ -76,7 +76,7 @@ export function ImportLeads() {
                     <TableHeader><TableRow>{ready.columns.map((c) => <TableHead key={c}>{HEADINGS[c] ?? label(c)}</TableHead>)}</TableRow></TableHeader>
                     <TableBody>
                       {ready.rows.slice(0, 4).map((row, i) => (
-                        <TableRow key={i}>{ready.columns.map((c) => <TableCell key={c}>{c === "do_not_email" ? (row[c] ? "Yes" : "No") : (c === "source" || c === "buyer_type") && row[c] ? label(String(row[c])) : String(row[c] ?? "")}</TableCell>)}</TableRow>
+                        <TableRow key={i}>{ready.columns.map((c) => <TableCell key={c}>{c === "do_not_email" ? (row[c] ? "Yes" : "No") : (c === "source" || c === "buyer_type" || c === "language") && row[c] ? label(String(row[c])) : String(row[c] ?? "")}</TableCell>)}</TableRow>
                       ))}
                     </TableBody>
                   </Table>

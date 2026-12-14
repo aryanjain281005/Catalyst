@@ -12,6 +12,10 @@ export type LeadSource = (typeof LEAD_SOURCES)[number];
 export const BUYER_TYPES = ["individual", "student_club", "business", "event_organiser"] as const;
 export type BuyerType = (typeof BUYER_TYPES)[number];
 
+/** What customers are written to in. Hinglish is Hindi in Latin letters. */
+export const LANGUAGES = ["english", "hindi", "hinglish"] as const;
+export type Language = (typeof LANGUAGES)[number];
+
 export type LeadOrigin = "landing_page" | "form" | "chat" | "import";
 export type CreatedBy = "user" | "ai" | "demo";
 export const PLATFORMS = ["instagram", "facebook", "linkedin", "x"] as const;
@@ -36,6 +40,7 @@ export type Business = {
   audience: string;
   tone: string;
   voice_examples: string;
+  language: Language;
   is_demo: boolean;
   /** The address of its public enquiry form: /f/<public_slug>. */
   public_slug: string;
@@ -89,6 +94,8 @@ export type Lead = Base & {
   interest: string;
   est_value: number;
   buyer_type: BuyerType | null;
+  /** Null means the same as the business. */
+  language: Language | null;
   /** Website numbers are null when nobody measured them. Null is not zero. */
   visits: number | null;
   time_on_site: number | null;

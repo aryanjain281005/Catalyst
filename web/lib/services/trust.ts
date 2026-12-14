@@ -11,11 +11,12 @@ export const taskName = (kind: string, agent: string | null) => (agent ? `Campai
 
 /** What a refusal was about. The first match wins, and the order goes from most to least serious. */
 const TYPES: [string, RegExp][] = [
-  ["Prices nobody set", /not one of the given prices/],
+  ["Prices nobody set", /not one of the given prices|a price in words/],
   ["Discounts or free offers", /discount or something free/],
   ["Promised times", /delivery time|promises an answer later/],
   ["Claims without proof", /claims evidence|said you sent|watching what people did|no website data/],
   ["Details that don't exist", /is not in (the chat|any|that fact|the facts)|There is no (fact|phone|email)|not on the product list|uses the number/],
+  ["Wrong language", /not in Hindi|in English\.|Devanagari|Hindi script/],
   ["Guessed gender", /they\/them/],
   ["Placeholders and links", /placeholder|contains a link/],
 ];

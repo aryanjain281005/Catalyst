@@ -13,7 +13,7 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
   campaign_metrics: () => ({ impressions: 0, clicks: 0, spend: 0 }),
   leads: () => ({
     campaign_id: null, email: null, phone: null, source: "website", origin: "form", status: "new",
-    interest: "", est_value: 0, buyer_type: null, visits: null, time_on_site: null, pages_per_visit: null, do_not_email: false,
+    interest: "", est_value: 0, buyer_type: null, language: null, visits: null, time_on_site: null, pages_per_visit: null, do_not_email: false,
     last_contacted_at: null, converted_at: null, is_demo: false,
   }),
   lead_scores: () => ({ basis: "website_and_source", contributions: [], reason: null, next_best_action: null, recorded: false }),

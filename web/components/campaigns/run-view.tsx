@@ -1,5 +1,6 @@
 "use client";
 
+import { langOf } from "@/lib/format";
 import { Check, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -118,7 +119,7 @@ function Output({ agent, output }: { agent: Agent; output: unknown }) {
     return (
       <details className="text-sm">
         <summary className="cursor-pointer font-medium text-primary">{o.posts.length} posts, 1 email and 1 ad</summary>
-        <ul className="mt-3 grid gap-3">{o.posts.map((p, i) => <li key={i}><PlatformTag platform={p.platform} /><p className="mt-0.5">{p.caption}</p></li>)}<li><p className="font-medium">Email: {o.email.subject}</p><p className="whitespace-pre-line">{o.email.body}</p></li><li><p className="font-medium">Ad: {o.ad.headline}</p><p>{o.ad.body}</p></li></ul>
+        <ul className="mt-3 grid gap-3">{o.posts.map((p, i) => <li key={i}><PlatformTag platform={p.platform} /><p lang={langOf(p.caption)} className="mt-0.5">{p.caption}</p></li>)}<li lang={langOf(o.email.body)}><p className="font-medium">Email: {o.email.subject}</p><p className="whitespace-pre-line">{o.email.body}</p></li><li lang={langOf(o.ad.body)}><p className="font-medium">Ad: {o.ad.headline}</p><p>{o.ad.body}</p></li></ul>
       </details>
     );
   }

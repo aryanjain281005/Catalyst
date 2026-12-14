@@ -7,9 +7,11 @@ export const CAMPAIGN_EXAMPLE = {
 export const CONTENT_EXAMPLES = [
   { type: "social", topic: "Making a small hostel room feel like yours", platforms: ["instagram"] },
   { type: "social", topic: "Getting posters ready for a college fest without the last-minute rush", platforms: ["instagram", "linkedin"] },
+  { type: "social", topic: "Giving a friend their favourite photo as a framed poster", platforms: ["instagram"], language: "hinglish" },
   { type: "email", topic: "Turning a favourite trip photo into a framed poster", platforms: [] },
   { type: "blog", topic: "How to choose the right poster size for your wall", platforms: [] },
   { type: "ad", topic: "Custom A3 posters for students", platforms: [] },
+  { type: "ad", topic: "Framed posters for small cafes", platforms: [], language: "hindi" },
 ] as const;
 
 export const COPILOT_EXAMPLES = [

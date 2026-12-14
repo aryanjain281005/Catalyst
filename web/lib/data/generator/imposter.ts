@@ -18,5 +18,6 @@ export const IMPOSTER: BusinessInput = {
   audience: "College students decorating hostel rooms, campus clubs running events, and small cafes that want wall art.",
   tone: "Playful, direct and a little cheeky. Short sentences. Never pushy.",
   voice_examples: "Your wall called. It's bored.\nSend us the pic. We'll make it poster-worthy.",
+  language: "english",
   is_demo: true,
 };

@@ -101,6 +101,9 @@ Last updated: 2026-12-14
 - Deleting a post or a piece of content asks once more, in place. Once a person rewrites AI text, it counts as theirs
 - Settings page: change the points for each kind of activity, how fast they fade and the most per day, and see how many leads moved between hot, warm and cold. Make, change and delete the groups campaigns are written for, with a live count
 
+### Improvement plan, phase 4: new features
+- Hindi and Hinglish. The profile has a language, and a lead can have their own. Follow-ups, posts, emails, ads and the campaign writer use it, and a piece of content can use another one. The price, discount, delivery time, evidence, tracking and stalling checks now read Devanagari and Hindi in English letters, including ५ and रुपये, and text in the wrong language is sent back (62 tests). Two sample leads are written to in Hindi and Hinglish. Their recordings, and one ad and one post, are waiting for the free AI limit.
+
 ## In progress
 - Improvement plan phase 3, left to do: guard the tool result in `chat.tsx` and stop saving Copilot errors as answers, `siteUrl()` in `signUp`, a settings page for engagement points and lead groups, remove the unused `smart` model tier, confirm before deleting a post, and set `created_by` to `user` after an edit. Then phase 4, the documentation, screenshots and PDF
 - Branch `stricter-ai-checks`: 16 tests of the recorded demo fail until the old AI recordings are made again. The stricter checks refuse some of them, for good reason: wrong counts, stalling and invented hours. The free AI limits were used up on 14 Dec 2026. `npm run record-ai -- --stale` in `web` redoes only those. `main` keeps the last version where the demo plays everything

@@ -28,6 +28,9 @@ export const shortName = (name: string) => {
   return rest.length ? `${first} ${rest.at(-1)![0]}.` : first;
 };
 
-const LABELS: Record<string, string> = { whatsapp: "WhatsApp", linkedin: "LinkedIn", x: "X" };
+/** For lang="", so screen readers and browsers treat Hindi as Hindi. */
+export const langOf = (text: string) => (/\p{Script=Devanagari}/u.test(text) ? "hi" : undefined);
+
+const LABELS: Record<string, string> = { hindi: "Hindi (हिन्दी)", whatsapp: "WhatsApp", linkedin: "LinkedIn", x: "X" };
 /** "site_visit" becomes "Site visit". */
 export const label = (key: string) => LABELS[key] ?? (key[0].toUpperCase() + key.slice(1)).replaceAll("_", " ");

@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError, messageOf } from "@/lib/client-api";
-import { BUYER_TYPES, LEAD_SOURCES, type Campaign, type Lead } from "@/lib/data/types";
+import { BUYER_TYPES, LANGUAGES, LEAD_SOURCES, type Campaign, type Lead } from "@/lib/data/types";
 import { label } from "@/lib/format";
 import { CHAT_EXAMPLE } from "@/lib/llm/examples";
 import type { ChatDraft } from "@/lib/services/chat-intake";
@@ -38,6 +38,7 @@ function LeadFields({ lead, campaigns, full = false }: { lead?: Partial<Lead>; c
         {field("est_value", "Order value in ₹", { type: "number", min: 0, step: "any" })}
         {choice("source", "Source", lead?.source ?? "website", LEAD_SOURCES.filter((s) => s !== "import" || lead?.source === "import").map((s) => <option key={s} value={s}>{label(s)}</option>))}
         {choice("buyer_type", "Who is buying", lead?.buyer_type ?? "", <><option value="">Not sure</option>{BUYER_TYPES.map((b) => <option key={b} value={b}>{label(b)}</option>)}</>)}
+        {choice("language", "Write to them in", lead?.language ?? "", <><option value="">Same as my business</option>{LANGUAGES.map((l) => <option key={l} value={l}>{label(l)}</option>)}</>)}
       </div>
       {campaigns.length > 0 && choice("campaign_id", "Campaign", lead?.campaign_id ?? "", <><option value="">None</option>{campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</>)}
       {full && (

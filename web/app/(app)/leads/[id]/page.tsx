@@ -41,6 +41,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
     ["Interested in", lead.interest || "Not noted"],
     ["Order value", money(lead.est_value)],
     ["Buyer", lead.buyer_type ? label(lead.buyer_type) : "Not noted"],
+    ...(lead.language ? [["Write to them in", label(lead.language)] as [string, string]] : []),
     ["Source", label(lead.source)],
     ["Campaign", campaigns.find((c) => c.id === lead.campaign_id)?.name ?? "None"],
     ["Email", lead.email ? `${lead.email}${lead.do_not_email ? " (opted out)" : ""}` : "None"],

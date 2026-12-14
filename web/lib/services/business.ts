@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { DEFAULT_SCORING_RULES, generateDemoData, IMPOSTER } from "@/lib/data/generator";
 import type { BusinessStore } from "@/lib/data/provider";
-import { INSERT_ORDER } from "@/lib/data/types";
+import { INSERT_ORDER, LANGUAGES } from "@/lib/data/types";
 
 const text = (max: number) => z.string().trim().max(max, `Keep this under ${max} characters`);
 
@@ -14,6 +14,7 @@ export const businessSchema = z.object({
   audience: text(600).min(1, "Describe who buys from you"),
   tone: text(300).min(1, "Describe how your brand sounds"),
   voice_examples: text(1500),
+  language: z.enum(LANGUAGES, "Choose a language").default("english"),
   products: z
     .array(z.object({
       name: text(80).min(1, "Name every product or remove the row"),

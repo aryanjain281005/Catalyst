@@ -1,6 +1,6 @@
 import { Poster } from "@/components/app/poster";
 import type { Platform, SocialPost } from "@/lib/data/types";
-import { label } from "@/lib/format";
+import { label, langOf } from "@/lib/format";
 import { isPosted } from "@/lib/status";
 
 const DOT: Record<Platform, string> = { instagram: "bg-magenta", facebook: "bg-cyan", linkedin: "bg-overprint", x: "bg-foreground" };
@@ -21,13 +21,15 @@ export function PostStatus({ status }: { status: SocialPost["status"] }) {
 
 /** Roughly how a post looks on each platform. Our own drawing, not the real interface. */
 export function PostPreview({ platform, caption, hashtags, name }: { platform: Platform; caption: string; hashtags: string[]; name: string }) {
-  const handle = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const handle = name.toLowerCase().replace(/[^a-z0-9]/g, "") || name;
+  const lang = langOf(caption);
+  const headline = caption.split(/(?<=[.!?।])\s/)[0];
   const tags = hashtags.length > 0 && <span className="text-cyan-ink">{hashtags.join(" ")}</span>;
   const avatar = <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-overprint text-sm font-bold text-white" aria-hidden>{name[0]}</span>;
   // The headline on the sample artwork is the caption's first sentence.
   const art = (ratio: string) => (
-    <div aria-hidden><Poster seed={caption.split(/(?<=[.!?])\s/)[0]} className={`flex ${ratio} p-6`}>
-      <span className="line-clamp-5 h-fit max-w-[90%] pb-1 text-5xl leading-[0.9] font-extrabold [font-stretch:62%]">{caption.split(/(?<=[.!?])\s/)[0]}</span>
+    <div aria-hidden><Poster seed={headline} className={`flex ${ratio} p-6`}>
+      <span lang={lang} className="line-clamp-5 h-fit max-w-[90%] pb-1 text-5xl leading-[0.9] font-extrabold [font-stretch:62%] lang-hi:text-4xl lang-hi:leading-tight">{headline}</span>
     </Poster></div>
   );
   return (
@@ -40,11 +42,11 @@ export function PostPreview({ platform, caption, hashtags, name }: { platform: P
         </div>
       </div>
       {platform === "instagram" ? (
-        <>{art("aspect-square")}<p className="p-3 break-words whitespace-pre-line"><strong>{handle}</strong> {caption} {tags}</p></>
+        <>{art("aspect-square")}<p lang={lang} className="p-3 break-words whitespace-pre-line"><strong>{handle}</strong> {caption} {tags}</p></>
       ) : platform === "x" ? (
-        <p className="px-3 pb-4 text-base break-words whitespace-pre-line">{caption} {tags}</p>
+        <p lang={lang} className="px-3 pb-4 text-base break-words whitespace-pre-line">{caption} {tags}</p>
       ) : (
-        <><p className="px-3 pb-3 break-words whitespace-pre-line">{caption} {tags}</p>{art("aspect-video")}</>
+        <><p lang={lang} className="px-3 pb-3 break-words whitespace-pre-line">{caption} {tags}</p>{art("aspect-video")}</>
       )}
     </div>
   );

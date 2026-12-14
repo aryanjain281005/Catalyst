@@ -9,13 +9,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { Business } from "@/lib/data/types";
+import { NativeSelect } from "@/components/ui/native-select";
+import { LANGUAGES, type Business, type Language } from "@/lib/data/types";
+import { label } from "@/lib/format";
 
 type Values = {
-  name: string; website: string; city: string; audience: string; tone: string; voice_examples: string;
+  name: string; website: string; city: string; audience: string; tone: string; voice_examples: string; language: Language;
   products: { name: string; price: string; unit: string }[];
 };
-type TextField = Exclude<keyof Values, "products">;
+type TextField = Exclude<keyof Values, "products" | "language">;
 const EMPTY_PRODUCT = { name: "", price: "", unit: "" };
 
 export function ProfileForm({ business, next, submitLabel }: { business?: Business; next?: string; submitLabel: string }) {
@@ -24,7 +26,7 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [values, setValues] = useState<Values>({
     name: business?.name ?? "", website: business?.website ?? "", city: business?.city ?? "",
-    audience: business?.audience ?? "", tone: business?.tone ?? "", voice_examples: business?.voice_examples ?? "",
+    audience: business?.audience ?? "", tone: business?.tone ?? "", voice_examples: business?.voice_examples ?? "", language: business?.language ?? "english",
     products: business?.products.map((p) => ({ ...p, price: String(p.price) })) ?? [EMPTY_PRODUCT],
   });
   const set = (patch: Partial<Values>) => setValues((v) => ({ ...v, ...patch }));
@@ -107,6 +109,15 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
         <Label htmlFor="audience">Who buys from you</Label>
         <Textarea {...field("audience")} rows={3} />
         {error("audience")}
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="language">Language you write to customers in</Label>
+        <NativeSelect id="language" name="language" value={values.language} className="w-full sm:w-64" aria-describedby="language-help"
+          onChange={(e) => set({ language: e.target.value as Language })}>
+          {LANGUAGES.map((l) => <option key={l} value={l}>{label(l)}</option>)}
+        </NativeSelect>
+        <p id="language-help" className="text-sm text-muted-foreground">The AI writes follow-ups, posts and campaigns in it. Hinglish is Hindi in English letters. You can pick another language for a single lead.</p>
+        {error("language")}
       </div>
       <div className="grid gap-2">
         <Label htmlFor="tone">How your brand sounds</Label>

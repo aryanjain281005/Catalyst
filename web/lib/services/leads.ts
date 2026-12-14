@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Db } from "@/lib/data/provider";
-import { BUYER_TYPES, LEAD_SOURCES, LEAD_STATUSES, type Business, type FitModel, type Lead, type LeadActivity, type LeadScore, type LeadStatus } from "@/lib/data/types";
+import { BUYER_TYPES, LANGUAGES, LEAD_SOURCES, LEAD_STATUSES, type Business, type FitModel, type Lead, type LeadActivity, type LeadScore, type LeadStatus } from "@/lib/data/types";
 import { Duplicate, Refused } from "@/lib/errors";
 import { fetchFitScores, ScoringUnavailable } from "@/lib/ml/client";
 import { generate } from "@/lib/llm";
@@ -132,6 +132,7 @@ export const newLeadSchema = z
     campaign_id: z.preprocess((v) => v || null, z.uuid("Choose a campaign").nullable()),
     est_value: amount(1e9),
     buyer_type: z.preprocess((v) => v || null, z.enum(BUYER_TYPES, "Choose who is buying").nullable()),
+    language: z.preprocess((v) => v || null, z.enum(LANGUAGES, "Choose a language").nullable()),
     visits: measured(100_000).pipe(z.number().int("Visits must be a whole number").nullable()),
     time_on_site: measured(10_000_000).transform((v) => (v === null ? null : Math.round(v))),
     pages_per_visit: measured(1000),
@@ -206,7 +207,7 @@ export async function importLeads(db: Db, rows: unknown[]) {
   return { added: good.length, duplicates, problems, scored: result.scored };
 }
 
-export const EDITABLE = ["name", "email", "phone", "source", "interest", "est_value", "buyer_type", "campaign_id", "visits", "time_on_site", "pages_per_visit", "do_not_email"] as const satisfies (keyof NewLead)[];
+export const EDITABLE = ["name", "email", "phone", "source", "interest", "est_value", "buyer_type", "language", "campaign_id", "visits", "time_on_site", "pages_per_visit", "do_not_email"] as const satisfies (keyof NewLead)[];
 export const leadEditSchema = z.strictObject({
   ...Object.fromEntries(EDITABLE.map((k) => [k, z.unknown().optional()])) as Record<(typeof EDITABLE)[number], z.ZodOptional<z.ZodUnknown>>,
   status: z.enum(LEAD_STATUSES, "Choose a valid stage").optional(),

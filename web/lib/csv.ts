@@ -39,6 +39,7 @@ export const IMPORT_FIELDS = {
   est_value: ["value", "estimated value", "est value", "amount", "budget"],
   campaign: ["campaign", "campaign name", "campaign code"],
   buyer_type: ["buyer type", "buyer", "customer type", "type of customer"],
+  language: ["language", "preferred language"],
   visits: ["visits", "total visits", "totalvisits"],
   time_on_site: ["time on site", "time on site seconds", "total time spent on website"],
   pages_per_visit: ["pages per visit", "page views per visit"],
@@ -49,6 +50,8 @@ export type ImportField = keyof typeof IMPORT_FIELDS;
 const tidy = (s: string) => s.trim().toLowerCase().replace(/[_\-\s]+/g, " ");
 const SOURCE_NAMES: Record<string, string> = { "direct traffic": "website", direct: "website", web: "website", ig: "instagram", reference: "referral", friend: "referral", "organic search": "google", search: "google", "whats app": "whatsapp" };
 const SOURCES = ["instagram", "website", "whatsapp", "referral", "google"];
+
+const LANGUAGE_NAMES: Record<string, string> = { english: "english", hindi: "hindi", "हिन्दी": "hindi", "हिंदी": "hindi", hinglish: "hinglish" };
 
 /** The first match wins, so "student club event" is a club. */
 const BUYERS: [RegExp, string][] = [[/club|student|college|society/, "student_club"], [/event|organi[sz]er/, "event_organiser"], [/business|company|cafe|office|shop|firm/, "business"], [/individual|person|self|home/, "individual"]];
@@ -76,6 +79,7 @@ export function readLeads(text: string): { columns: ImportField[]; rows: Record<
         const source = SOURCE_NAMES[name] ?? name;
         row.source = SOURCES.includes(source) ? source : "import";
       } else if (field === "buyer_type") row.buyer_type = BUYERS.find(([pattern]) => pattern.test(tidy(value)))?.[1] ?? null;
+      else if (field === "language") row.language = LANGUAGE_NAMES[tidy(value)] ?? null;
       else if (field === "do_not_email") row.do_not_email = ["yes", "true", "1", "y"].includes(value.toLowerCase());
       else if (["est_value", "visits", "time_on_site", "pages_per_visit"].includes(field)) row[field] = number(value);
       else row[field] = value;

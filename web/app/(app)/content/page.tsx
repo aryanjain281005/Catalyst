@@ -24,7 +24,7 @@ export default async function ContentPage({ searchParams }: PageProps<"/content"
         <p className="mt-2 max-w-prose text-muted-foreground">Posts, emails, blogs and ads in your brand voice. Everything starts as a draft for you to check.</p>
       </header>
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-10">
-        <div className="lg:sticky lg:top-8 lg:h-fit"><GenerateContent campaigns={campaigns} /></div>
+        <div className="lg:sticky lg:top-8 lg:h-fit"><GenerateContent campaigns={campaigns} language={business.language} /></div>
         <section aria-label="Saved content" className="grid grid-cols-1 content-start gap-4">
           <nav aria-label="Content type" className="flex gap-6 overflow-x-auto border-b-2">
             {["all", ...CONTENT_TYPES].map((t) => (

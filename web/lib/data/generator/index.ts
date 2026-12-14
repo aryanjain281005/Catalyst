@@ -8,6 +8,8 @@ import { FIRST_NAMES, LAST_NAMES, POSTS } from "./text";
 export { IMPOSTER } from "./imposter";
 
 const LEAD_COUNT = 168;
+/** Two leads who are written to in their own language, so the demo shows it. */
+const SPEAKS: Record<string, Lead["language"]> = { "Jaya Kapoor": "hindi", "Riya Mishra": "hinglish" };
 const DAYS = 30;
 const SEED = 20261214;
 
@@ -184,7 +186,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
       source: src.source, origin: pick(src.origins), status: "new",
       interest: interest.name,
       est_value: Math.round(between(interest.value[0], interest.value[1])),
-      buyer_type: null,
+      buyer_type: null, language: SPEAKS[name] ?? null,
       ...(measured ? { visits, time_on_site: timeOnSite, pages_per_visit: pages } : { visits: null, time_on_site: null, pages_per_visit: null }),
       do_not_email: false, last_contacted_at: null, converted_at: null, is_demo: true,
     };

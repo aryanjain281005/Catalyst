@@ -19,6 +19,8 @@ create table public.businesses (
   audience text not null default '',
   tone text not null default '',
   voice_examples text not null default '',
+  -- What customers are written to in. Hinglish is Hindi in Latin letters.
+  language text not null default 'english' check (language in ('english', 'hindi', 'hinglish')),
   is_demo boolean not null default false,
   -- The address of the public enquiry form. The app writes a readable one.
   public_slug text not null unique default 'shop-' || substr(md5(random()::text), 1, 10) check (public_slug ~ '^[a-z0-9][a-z0-9-]{1,59}$'),
@@ -96,6 +98,8 @@ create table public.leads (
   est_value numeric(12, 2) not null default 0 check (est_value >= 0),
   -- Null when nobody noted who is buying.
   buyer_type text check (buyer_type in ('individual', 'student_club', 'business', 'event_organiser')),
+  -- Null means the same language as the business.
+  language text check (language in ('english', 'hindi', 'hinglish')),
   -- Website numbers are null when nobody measured them, which is not the same as zero.
   visits int check (visits >= 0),
   time_on_site int check (time_on_site >= 0),
