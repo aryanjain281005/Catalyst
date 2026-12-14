@@ -55,7 +55,7 @@ describe("generate", () => {
 
   it("sends a bad reply back with the reason", async () => {
     const a = provider("a", "nope", good);
-    expect(await generate(db, task, [a])).toEqual(JSON.parse(good));
+    expect((await generate(db, task, [a])).value).toEqual(JSON.parse(good));
     const second = (a.complete.mock.calls as unknown as [{ messages: { text: string }[] }][])[1][0];
     expect(second.messages.at(-1)!.text).toContain("no JSON");
   });
@@ -63,14 +63,14 @@ describe("generate", () => {
   it("moves to the next provider after an error or three bad replies", async () => {
     const down = provider("down", new Error("HTTP 429"));
     const bad = provider("bad", "{}", "{}", "{}");
-    expect(await generate(db, task, [down, bad, provider("ok", good)])).toEqual(JSON.parse(good));
+    expect((await generate(db, task, [down, bad, provider("ok", good)])).value).toEqual(JSON.parse(good));
     const log = await db.list("ai_generations");
     expect(log.map((g) => [g.provider, g.ok])).toEqual([["down", false], ["bad", false], ["ok", true]]);
   });
 
   it("waits out a short jam, but not a long one", async () => {
     const jam = provider("jam", new Busy("503", 1), good);
-    expect(await generate(db, task, [jam])).toEqual(JSON.parse(good));
+    expect((await generate(db, task, [jam])).value).toEqual(JSON.parse(good));
     const stuck = provider("stuck", new Busy("429", 60_000), good);
     const next = provider("next", good);
     await generate(db, { ...task, prompt: "other" }, [stuck, next]);
@@ -86,7 +86,7 @@ describe("generate", () => {
 
   it("applies extra checks", async () => {
     const a = provider("a", good, JSON.stringify({ title: "Bye", tags: ["a"] }));
-    expect(await generate(db, { ...task, check: (v) => (v.title === "Hello" ? "Do not say hello" : null) }, [a])).toMatchObject({ title: "Bye" });
+    expect((await generate(db, { ...task, check: (v) => (v.title === "Hello" ? "Do not say hello" : null) }, [a])).value).toMatchObject({ title: "Bye" });
   });
 
   it("gives a clear error when there is no key or nothing works", async () => {

@@ -18,7 +18,7 @@ const ROLE: Record<Agent, { name: string; job: string; busy: string; ink: string
   reviewer: { name: "Reviewer", job: "Checks it against the brief, and can send it back once", busy: "Checking the draft", ink: "bg-yellow text-key" },
 };
 
-type Step = Pick<AiGeneration, "id" | "agent" | "model" | "latency_ms" | "attempts" | "output">;
+type Step = Pick<AiGeneration, "id" | "agent" | "provider" | "model" | "latency_ms" | "attempts" | "output">;
 
 export function RunProgress({ run, steps }: { run: CampaignRun; steps: Step[] }) {
   const router = useRouter();
@@ -56,7 +56,7 @@ export function RunProgress({ run, steps }: { run: CampaignRun; steps: Step[] })
         const again = steps.slice(0, i).some((x) => x.agent === agent);
         return (
           <Row key={s.id} last={done && i === steps.length - 1} icon={<Check className="size-4" />} tone={ROLE[agent].ink} title={`${ROLE[agent].name}${again ? ", second round" : ""}`}
-            note={<>{`${s.model.split("/").at(-1)}, ${(s.latency_ms / 1000).toFixed(1)} s${s.attempts > 1 ? `, corrected ${s.attempts - 1 === 1 ? "once" : `${s.attempts - 1} times`}` : ""}`}<RecordedTag className="ml-2" /></>}>
+            note={<>{`${s.model.split("/").at(-1)}, ${(s.latency_ms / 1000).toFixed(1)} s${s.attempts > 1 ? `, corrected ${s.attempts - 1 === 1 ? "once" : `${s.attempts - 1} times`}` : ""}`}{s.provider === "recorded" && <RecordedTag className="ml-2" />}</>}>
             <Output agent={agent} output={s.output} />
           </Row>
         );

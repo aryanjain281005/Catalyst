@@ -85,11 +85,45 @@ describe("without a recording", () => {
     await expect(draftFollowups(s.db, s.business, { lead_id: lead.id, goal: "Something new", channels: ["whatsapp"], count: 1 }, s.now)).rejects.toThrow(AiUnavailable);
   });
 
-  it("is never used once a live database is set up", async () => {
-    vi.stubEnv("APP_MODE", "");
-    vi.stubEnv("SUPABASE_URL", "https://x.test");
-    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "x");
+  it("is never used for a real business", async () => {
     const s = await shop(TIMES[0]);
     await expect(generate(s.db, { kind: "weekly_insights", about: [], schema: z.any(), system: "", prompt: "" })).rejects.toThrow(/needs a key/);
+    const own = { ...s.business, is_demo: false };
+    await expect(createContent(s.db, own, contentRequestSchema.parse(CONTENT_EXAMPLES[0]), s.now)).rejects.toThrow(/needs a key/);
+    expect((await chat({ ...s, business: own }, COPILOT_EXAMPLES[0])).answer).toMatch(/needs a key/);
+  });
+});
+
+describe("when every provider fails", () => {
+  beforeEach(() => { vi.stubEnv("GEMINI_API_KEY", "x"); vi.stubEnv("GROQ_API_KEY", "x"); });
+
+  it("plays the recording for the sample business, and labels everything made from it", async () => {
+    const s = await shop(TIMES[0]);
+    const [lead] = (await listLeads(s.db, s.now)).filter((l) => l.status === "proposal");
+    await explainLead(s.db, s.business, lead.id, s.now);
+    expect((await s.db.list("lead_scores", { eq: { lead_id: lead.id } }))[0]).toMatchObject({ recorded: true, reason: expect.any(String) });
+    expect(await createContent(s.db, s.business, contentRequestSchema.parse(CONTENT_EXAMPLES[0]), s.now)).toMatchObject({ recorded: true });
+    expect(await writeInsight(s.db, s.business, s.now)).toMatchObject({ recorded: true });
+    expect((await chat(s, COPILOT_EXAMPLES[0])).answer).not.toMatch(broken);
+    expect((await s.db.list("copilot_messages", { eq: { role: "assistant" } })).every((m) => m.recorded)).toBe(true);
+    expect((await s.db.list("content_items")).filter((c) => c.created_by === "demo").every((c) => !c.recorded)).toBe(true);
+  });
+
+  it("still says the AI is busy when there is no recording, or the business is real", async () => {
+    const s = await shop(TIMES[0]);
+    await expect(createContent(s.db, s.business, contentRequestSchema.parse({ type: "ad", topic: "Something new" }), s.now)).rejects.toThrow(/couldn't write this just now/);
+    const own = { ...s.business, is_demo: false };
+    await expect(createContent(s.db, own, contentRequestSchema.parse(CONTENT_EXAMPLES[0]), s.now)).rejects.toThrow(/couldn't write this just now/);
+    expect((await chat({ ...s, business: own }, COPILOT_EXAMPLES[0])).answer).toMatch(/busy/);
+  });
+
+  it("asks again live next time instead of keeping the recording", async () => {
+    const s = await shop(TIMES[0]);
+    const [lead] = (await listLeads(s.db, s.now)).filter((l) => l.status === "proposal");
+    await explainLead(s.db, s.business, lead.id, s.now);
+    const fetched = vi.fn(() => { throw new Error("down"); });
+    vi.stubGlobal("fetch", fetched);
+    await explainLead(s.db, s.business, lead.id, s.now);
+    expect(fetched).toHaveBeenCalled();
   });
 });

@@ -82,8 +82,8 @@ export async function draftFollowups(db: Db, business: Business, input: z.infer<
   const open = await openSequences(db, lead.id);
   if (open.some((s) => s.status === "active")) throw new Refused(`${lead.name} already has follow-ups running. Stop those first.`);
 
-  const { messages } = await generate(db, {
-    kind: "followup_sequence",
+  const { value: { messages }, recorded } = await generate(db, {
+    sample: business.is_demo, kind: "followup_sequence",
     about: [lead.name, input.goal, input.count],
     fresh: true,
     schema: replySchema,
@@ -117,7 +117,7 @@ export async function draftFollowups(db: Db, business: Business, input: z.infer<
   const [sequence] = await db.insert("sequences", [{ lead_id: lead.id, campaign_id: lead.campaign_id, goal: input.goal }]);
   await db.insert("followup_messages", messages.map((m, i) => ({
     sequence_id: sequence.id, lead_id: lead.id, step: i + 1, channel: m.channel, subject: m.channel === "email" ? m.subject : null,
-    body: m.body, scheduled_at: times[i], created_by: "ai" as const,
+    body: m.body, scheduled_at: times[i], created_by: "ai" as const, recorded,
   })));
   return sequence;
 }
@@ -243,7 +243,7 @@ export async function changeMessage(db: Db, id: string, change: z.infer<typeof m
   }
   if (Date.parse(change.scheduled_at) <= now.getTime()) throw new Refused("Choose a time in the future.");
   return db.update("followup_messages", id, {
-    body: change.body, scheduled_at: change.scheduled_at,
+    body: change.body, scheduled_at: change.scheduled_at, ...(change.body !== message.body && { recorded: false }),
     subject: message.channel === "email" ? change.subject : null,
     ...(message.status === "approved" && { status: "scheduled" as const }),
   });

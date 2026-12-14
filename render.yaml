@@ -12,3 +12,6 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
+      # Render makes this up once. Copy it to ML_SERVICE_KEY on Vercel.
+      - key: ML_SERVICE_KEY
+        generateValue: true

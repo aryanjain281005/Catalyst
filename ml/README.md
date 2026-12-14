@@ -18,6 +18,10 @@ uv venv --python 3.12 && uv pip install -r requirements.txt
 | `GET /model-info` | Model version, features and how it was trained |
 | `POST /score` | Scores up to 1,000 leads. Returns `fit_score` (0 to 100) and the SHAP value of each feature |
 
+Set `ML_SERVICE_KEY` to let in only callers that send the same value in an `X-Service-Key` header. `/health` stays open. On Render the service refuses to start without it.
+
+Each score has a `basis`. Leads with all three website numbers use the full model. The rest use a model that knows only the source and the email opt-out.
+
 ## Train it again
 
 1. Download the [Lead Scoring dataset](https://www.kaggle.com/datasets/amritachatterjee09/lead-scoring-dataset) from Kaggle and save the CSV as `ml/data/raw/Lead Scoring.csv`. Its licence is not stated, so it is not in this repository. Please don't redistribute it.

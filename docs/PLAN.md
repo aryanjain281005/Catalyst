@@ -232,7 +232,7 @@ Ideas only. We write our own code. Twenty (mostly AGPL-3.0, some files under a c
 
 ### Demo mode
 
-`npm run demo` starts the app on in-memory data with no Supabase account. It also starts by itself when no Supabase settings are present. The same generator fills a real account through "Use the sample business" during onboarding, as the signed-in user, so no service key is ever needed. Without an LLM key, AI buttons show saved outputs from our real runs, labelled "recorded output", or ask for a key. Nothing is presented as live when it is not.
+`npm run demo` starts the app on in-memory data with no Supabase account. Without it, missing Supabase settings stop the server with a clear message. The same generator fills a real account through "Use the sample business" during onboarding, as the signed-in user, so no service key is ever needed. Without an LLM key, AI buttons show saved outputs from our real runs, labelled "recorded output", or ask for a key. Nothing is presented as live when it is not.
 
 ## 8. Time-boxed plan
 

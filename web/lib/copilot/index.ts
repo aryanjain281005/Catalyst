@@ -24,8 +24,8 @@ export const askSchema = z.object({
 export type Ask = z.output<typeof askSchema>;
 
 export type Step = { id: string; label: string; name: string; args: Record<string, unknown>; ok: boolean | null; ms: number; result: string; card: Card | null };
-export type Turn = { id: string; question: string; steps: Step[]; answer: string };
-export type CopilotEvent = { type: "step"; step: Step } | { type: "answer"; text: string };
+export type Turn = { id: string; question: string; steps: Step[]; answer: string; recorded: boolean };
+export type CopilotEvent = { type: "step"; step: Step } | { type: "answer"; text: string; recorded: boolean };
 
 // --- Reading chats --------------------------------------------------------
 
@@ -36,9 +36,9 @@ export async function getThread(db: Db, thread_id: string): Promise<Turn[]> {
   const turns: Turn[] = [];
   for (const row of await rowsOf(db, thread_id)) {
     const turn = turns.at(-1);
-    if (row.role === "user") turns.push({ id: row.id, question: row.content, steps: [], answer: "" });
+    if (row.role === "user") turns.push({ id: row.id, question: row.content, steps: [], answer: "", recorded: false });
     else if (turn && row.role === "tool") turn.steps.push(await toStep(db, row));
-    else if (turn && row.tool_calls.length === 0) turn.answer = row.content;
+    else if (turn && row.tool_calls.length === 0) Object.assign(turn, { answer: row.content, recorded: row.recorded });
   }
   return turns;
 }
@@ -127,6 +127,7 @@ export async function* askCopilot(
   const system = await instructions(db, business, lead_id, now);
   const said = messages.flatMap((m) => (m.role === "user" ? [m.text] : [])).join("\n");
   let corrected = false;
+  let recorded = false;
   let answer = "";
   try {
     for (let round = 0; !answer; round++) {
@@ -135,7 +136,12 @@ export async function* askCopilot(
         answer = "This took more steps than I can do at once. What I found so far is above. Ask me to carry on from there.";
         break;
       }
-      const reply = await converse(db, { system, messages, tools: TOOL_SPECS, about: [message, lead?.name ?? "", round] }, chat);
+      const reply = await converse(db, {
+        system, messages, tools: TOOL_SPECS, about: [message, lead?.name ?? "", round],
+        // A recording may only take over a whole chat, never finish one that began live.
+        playback: !business.is_demo ? "never" : recorded ? "first" : round === 0 ? "fallback" : "never",
+      }, chat);
+      recorded = reply.recorded;
       const text = plain(reply.text);
       if (reply.calls.length === 0) {
         const problem = checkAnswer(text, [system, said, ...messages.flatMap((m) => (m.role === "tool" ? [m.result] : []))]);
@@ -148,7 +154,7 @@ export async function* askCopilot(
         break;
       }
       messages.push({ role: "assistant", text, calls: reply.calls });
-      await save({ role: "assistant", content: text, tool_calls: reply.calls });
+      await save({ role: "assistant", content: text, tool_calls: reply.calls, recorded });
       for (const call of reply.calls) {
         const step: Step = { id: call.id, name: call.name, args: call.args, label: toolLabel(call.name, call.args), ok: null, ms: 0, result: "", card: null };
         yield { type: "step", step };
@@ -165,6 +171,6 @@ export async function* askCopilot(
     answer = error instanceof AiUnavailable ? error.message : "Something went wrong on our side. Anything shown above was saved.";
     if (!(error instanceof AiUnavailable)) console.error(error);
   }
-  await save({ role: "assistant", content: answer });
-  yield { type: "answer", text: answer };
+  await save({ role: "assistant", content: answer, recorded });
+  yield { type: "answer", text: answer, recorded };
 }

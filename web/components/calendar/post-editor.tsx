@@ -33,6 +33,7 @@ function Editor({ post, name, onClose }: { post: SocialPost; name: string; onClo
   const [tags, setTags] = useState(post.hashtags.join(" "));
   const [time, setTime] = useState(post.scheduled_at ? toIndiaInput(post.scheduled_at) : "");
   const [ideas, setIdeas] = useState<string[]>([]);
+  const [recorded, setRecorded] = useState(false);
   const [error, setError] = useState("");
   const [pending, run] = useAction();
   const [thinking, think] = useTransition();
@@ -52,7 +53,9 @@ function Editor({ post, name, onClose }: { post: SocialPost; name: string; onClo
   const suggest = (tweak: keyof typeof TWEAKS) => think(async () => {
     setError("");
     try {
-      setIdeas((await api<{ captions: string[] }>(`/api/posts/${post.id}/suggest`, "POST", { caption, tweak })).captions);
+      const reply = await api<{ captions: string[]; recorded: boolean }>(`/api/posts/${post.id}/suggest`, "POST", { caption, tweak });
+      setIdeas(reply.captions);
+      setRecorded(reply.recorded);
     } catch (e) {
       setError(messageOf(e));
     }
@@ -89,7 +92,7 @@ function Editor({ post, name, onClose }: { post: SocialPost; name: string; onClo
                 </div>
                 {thinking && <p className="text-sm text-muted-foreground" role="status">Writing three options…</p>}
                 {!thinking && ideas.length > 0 && (
-                  <><RecordedTag className="justify-self-start" /><ul className="grid gap-2">
+                  <>{recorded && <RecordedTag className="justify-self-start" />}<ul className="grid gap-2">
                     {ideas.map((idea) => (
                       <li key={idea}><button type="button" onClick={() => { setCaption(idea); setIdeas([]); }} className="w-full rounded-md bg-accent px-3 py-2 text-left text-sm outline-none hover:ring-2 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring"><span className="block">{idea}</span><span className="mt-1 block text-xs font-medium text-primary">Use this one</span></button></li>
                     ))}

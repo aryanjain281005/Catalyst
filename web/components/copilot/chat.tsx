@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUp, Check, LoaderCircle, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Poster } from "@/components/app/poster";
@@ -48,7 +49,7 @@ export function Chat({ thread, turns, suggestions, lead }: Props) {
     const thread_id = thread ?? crypto.randomUUID();
     setError("");
     setDraft("");
-    setLive({ id, thread: thread_id, question, steps: [], answer: "", busy: true });
+    setLive({ id, thread: thread_id, question, steps: [], answer: "", recorded: false, busy: true });
     const change = (f: (t: Turn) => Partial<Turn>) => setLive((t) => (t?.id === id ? { ...t, ...f(t) } : t));
     try {
       const response = await fetch("/api/copilot", {
@@ -56,7 +57,7 @@ export function Chat({ thread, turns, suggestions, lead }: Props) {
       });
       if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? "Something went wrong. Try again.");
       for await (const e of events(response)) {
-        if (e.type === "answer") change(() => ({ answer: e.text }));
+        if (e.type === "answer") change(() => ({ answer: e.text, recorded: e.recorded }));
         else change((t) => ({ steps: t.steps.some((s) => s.id === e.step.id) ? t.steps.map((s) => (s.id === e.step.id ? e.step : s)) : [...t.steps, e.step] }));
       }
       setLive((t) => (t?.id === id ? { ...t, busy: false } : t));
@@ -83,6 +84,7 @@ export function Chat({ thread, turns, suggestions, lead }: Props) {
                 </button></li>
               ))}
             </ul>
+            {suggestions.length === 0 && <p className="mt-3 max-w-prose text-muted-foreground">Without an AI key, this demo has no recorded answers about {lead?.name ?? "this"}. <Link href="/copilot" className="font-semibold text-primary underline-offset-4 hover:underline">Try the general questions</Link></p>}
           </div>
         )}
         {shown.map((t) => (
@@ -90,7 +92,7 @@ export function Chat({ thread, turns, suggestions, lead }: Props) {
             <h2 className="max-w-full text-3xl break-words sm:text-4xl">{t.question}</h2>
             {t.steps.map((s) => <StepView key={s.id} step={s} />)}
             <div aria-live="polite">
-              {t.answer ? <><p className="max-w-prose text-lg leading-relaxed whitespace-pre-line">{t.answer}</p>{t.answer !== NOT_RECORDED && <RecordedTag className="mt-2" />}</>
+              {t.answer ? <><p className="max-w-prose text-lg leading-relaxed whitespace-pre-line">{t.answer}</p>{t.recorded && t.answer !== NOT_RECORDED && <RecordedTag className="mt-2" />}</>
                 : t.id === live?.id && t.steps.every((s) => s.ok !== null) ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" aria-hidden /> Thinking…</p>
                   : t.id !== live?.id && <p className="text-sm text-muted-foreground">This answer was cut off. Ask again to carry on.</p>}
             </div>

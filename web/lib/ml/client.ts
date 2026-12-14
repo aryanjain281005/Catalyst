@@ -36,7 +36,7 @@ export async function fetchFitScores(leads: LeadFacts[]): Promise<FitResult[]> {
     try {
       const response = await fetch(`${url}/score`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(process.env.ML_SERVICE_KEY && { "x-service-key": process.env.ML_SERVICE_KEY }) },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(50_000),
       });

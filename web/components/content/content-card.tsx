@@ -38,11 +38,11 @@ export function ContentCard({ item, posts, campaign, name, seed }: Props) {
         </Poster>
       )}
       <div className="p-5">
-      {social ? item.created_by === "ai" && <RecordedTag className="mb-2" /> : <header className="flex flex-wrap items-start justify-between gap-3">
+      {social ? item.recorded && <RecordedTag className="mb-2" /> : <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3>{item.title}</h3>
           <p className="text-sm text-muted-foreground">{KIND[item.type]}{campaign && ` for ${campaign}`}</p>
-          {item.created_by === "ai" && <RecordedTag className="mt-1.5" />}
+          {item.recorded && <RecordedTag className="mt-1.5" />}
         </div>
         <span className={`rounded-sm px-2 py-0.5 text-xs font-medium ${item.status === "draft" ? "bg-yellow text-key" : "bg-accent text-accent-foreground"}`}>{item.status === "draft" ? "Draft" : "Approved"}</span>
       </header>}

@@ -4,7 +4,7 @@ import { Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { useRecorded } from "@/components/app/recorded";
+import { usePlayback } from "@/components/app/recorded";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -23,7 +23,7 @@ export function GenerateContent({ campaigns }: { campaigns: { id: string; name: 
   const [pending, start] = useTransition();
   const [topic, setTopic] = useState("");
   const [platforms, setPlatforms] = useState<string[]>(["instagram"]);
-  const recorded = useRecorded();
+  const { sample, keyless } = usePlayback();
   return (
     <form className="grid h-fit gap-4 sheet p-5" onSubmit={(e) => {
       e.preventDefault();
@@ -54,9 +54,9 @@ export function GenerateContent({ campaigns }: { campaigns: { id: string; name: 
       <div className="grid gap-2">
         <Label htmlFor="topic">What is it about?</Label>
         <Textarea id="topic" name="topic" value={topic} onChange={(e) => setTopic(e.target.value)} rows={3} required minLength={3} maxLength={400} placeholder="Making a small hostel room feel like yours" />
-        {recorded && (
+        {sample && (
           <div className="text-sm">
-            <p className="text-muted-foreground">Topics with a recorded answer:</p>
+            <p className="text-muted-foreground">{keyless ? "Topics with a recorded answer:" : "Or start with one of these:"}</p>
             <ul className="mt-1 grid gap-1">{CONTENT_EXAMPLES.filter((x) => x.type === type).map((x) => <li key={x.topic}><button type="button" onClick={() => { setTopic(x.topic); setPlatforms([...x.platforms]); }} className="text-left font-semibold text-primary underline-offset-4 hover:underline">{x.topic}</button></li>)}</ul>
           </div>
         )}

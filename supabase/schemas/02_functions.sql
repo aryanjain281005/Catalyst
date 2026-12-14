@@ -19,3 +19,22 @@ end;
 $$;
 
 revoke all on function private.sync_profile() from public, anon, authenticated;
+
+-- Guests get their own copy of the sample business. It is deleted after two days,
+-- together with everything in it.
+create or replace function private.delete_old_guests()
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  deleted int;
+begin
+  delete from auth.users where is_anonymous and created_at < now() - interval '48 hours';
+  get diagnostics deleted = row_count;
+  return deleted;
+end;
+$$;
+
+revoke all on function private.delete_old_guests() from public, anon, authenticated;

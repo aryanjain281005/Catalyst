@@ -20,7 +20,7 @@ export default async function RunPage({ params }: PageProps<"/campaigns/runs/[id
         <h1 className="mt-3">{run.current_step === "done" ? "Campaign built" : "Building your campaign"}</h1>
         <p className="mt-2 max-w-prose text-muted-foreground">{run.input.goal}. For {segment?.name ?? "a deleted segment"}, {run.input.days} days on {run.input.platforms.map(label).join(", ")}, with {money(run.input.budget)}.</p>
       </header>
-      <RunProgress run={run} steps={steps.map(({ id, agent, model, latency_ms, attempts, output }) => ({ id, agent, model, latency_ms, attempts, output }))} />
+      <RunProgress run={run} steps={steps.map(({ id, agent, provider, model, latency_ms, attempts, output }) => ({ id, agent, provider, model, latency_ms, attempts, output }))} />
     </div>
   );
 }

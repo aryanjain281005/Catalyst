@@ -80,7 +80,7 @@ describe("copilot", () => {
   it("writes drafts only, and can't schedule them itself", async () => {
     const [a, b] = await quiet();
     const events = await ask("Write to both and schedule it", model(call("draft_followups", { lead_ids: [ref(a.id), ref(b.id)], goal: "Get a reply" }), call("schedule_followups"), say("Two drafts are ready to approve.")));
-    expect(events.at(-1)).toEqual({ type: "answer", text: "Two drafts are ready to approve." });
+    expect(events.at(-1)).toEqual({ type: "answer", text: "Two drafts are ready to approve.", recorded: false });
     for (const lead of [a, b]) {
       expect(await db.list("sequences", { eq: { lead_id: lead.id } })).toMatchObject([{ status: "draft" }]);
       expect((await db.list("followup_messages", { eq: { lead_id: lead.id } })).map((x) => x.status)).toEqual(["draft", "draft"]);

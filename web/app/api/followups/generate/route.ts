@@ -3,4 +3,4 @@ import { draftFollowups, draftSchema } from "@/lib/services/followups";
 
 export const maxDuration = 60;
 
-export const POST = route(async ({ db, business }, request) => draftFollowups(db, business, draftSchema.parse(await request.json())));
+export const POST = route(async ({ db, business }, request) => draftFollowups(db, business, draftSchema.parse(await request.json())), { ai: true });

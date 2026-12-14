@@ -31,7 +31,7 @@ async function build(dir: "migrations" | "schemas", files = read(dir)) {
   await db.exec(`
     create role anon; create role authenticated;
     create schema auth;
-    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
+    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}', is_anonymous boolean not null default false, created_at timestamptz default now());
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
@@ -131,6 +131,22 @@ describe("database schema", () => {
       expect(n).toBeGreaterThanOrEqual(data[table].length);
       expect(await as("authenticated", B, `select 1 from ${table} where business_id = '${id}'`)).toEqual([]);
     }
+  });
+
+  it("deletes guests and everything they own after two days, and nobody else", async () => {
+    const guest = (n: number) => `00000000-0000-4000-8000-0000000000${n}`;
+    await db.exec(`
+      insert into auth.users (id, is_anonymous, created_at) values ('${guest(11)}', true, now() - interval '49 hours'), ('${guest(12)}', true, now() - interval '47 hours');
+      insert into auth.users (id, created_at) values ('${guest(13)}', now() - interval '90 days');
+    `);
+    for (const n of [11, 12, 13]) {
+      await as("authenticated", guest(n), `insert into businesses (name) values ('Guest ${n}')`);
+      await as("authenticated", guest(n), `insert into leads (business_id, name) select id, 'Lead' from businesses`);
+    }
+    expect((await db.query("select private.delete_old_guests() as n")).rows).toEqual([{ n: 1 }]);
+    expect((await db.query("select b.name, count(l.id)::int as leads from businesses b join leads l on l.business_id = b.id where b.name like 'Guest%' group by 1 order by 1")).rows)
+      .toEqual([{ name: "Guest 12", leads: 1 }, { name: "Guest 13", leads: 1 }]);
+    await expect(as("authenticated", A, "select private.delete_old_guests()")).rejects.toThrow(/permission denied/);
   });
 
   it("turns on row level security for every table", async () => {

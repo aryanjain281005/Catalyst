@@ -168,8 +168,8 @@ export const currentInsight = async (db: Db, now = new Date()) => (await db.list
 /** Writes this week's summary, or replaces it when asked again. */
 export async function writeInsight(db: Db, business: Business, now = new Date(), providers?: Provider[]): Promise<Insight> {
   const facts = analyticsFacts(await getAnalytics(db, now));
-  const narrative = await generate(db, {
-    kind: "weekly_insights", fresh: true, schema: narrativeSchema,
+  const { value: narrative, recorded } = await generate(db, {
+    kind: "weekly_insights", sample: business.is_demo, fresh: true, schema: narrativeSchema,
     system: [
       `You are the growth analyst for ${business.name}, a small business. Write to the owner in plain English about this week.`,
       "Pick the three facts most worth acting on now. Prefer money at risk, a clear change from last week, or something that works and could be repeated.",
@@ -182,7 +182,7 @@ export async function writeInsight(db: Db, business: Business, now = new Date(),
     prompt: JSON.stringify({ facts }, null, 1),
     check: (v) => checkNarrative(v, facts),
   }, providers);
-  const row = { week_start: weekStart(now), metrics: { facts }, narrative, created_at: now.toISOString() };
+  const row = { week_start: weekStart(now), metrics: { facts }, narrative, recorded, created_at: now.toISOString() };
   const existing = await currentInsight(db, now);
   return existing ? db.update("insights", existing.id, row) : (await db.insert("insights", [row]))[0];
 }

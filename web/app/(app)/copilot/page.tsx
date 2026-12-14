@@ -5,10 +5,10 @@ import { Chat } from "@/components/copilot/chat";
 import { buttonVariants } from "@/components/ui/button";
 import { requireContext } from "@/lib/context";
 import { getThread, listThreads } from "@/lib/copilot";
+import { canAnswer } from "@/lib/llm/recorded";
 import { COPILOT_EXAMPLES, LEAD_EXAMPLES } from "@/lib/llm/examples";
 
 export const metadata: Metadata = { title: "Copilot" };
-
 
 const uuid = (value: unknown) => (z.uuid().safeParse(value).success ? (value as string) : null);
 
@@ -25,7 +25,7 @@ export default async function CopilotPage({ searchParams }: PageProps<"/copilot"
           <h1>Growth Copilot</h1>
           {turns.length > 0 && <Link href="/copilot" className={buttonVariants({ variant: "outline" })}>New chat</Link>}
         </header>
-        <Chat thread={thread} turns={turns} suggestions={[...(lead ? LEAD_EXAMPLES : COPILOT_EXAMPLES)]} lead={lead && { id: lead.id, name: lead.name }} />
+        <Chat thread={thread} turns={turns} suggestions={(lead ? LEAD_EXAMPLES : COPILOT_EXAMPLES).filter((q) => canAnswer("copilot", q, lead?.name, 0))} lead={lead && { id: lead.id, name: lead.name }} />
       </div>
       {threads.length > 0 && (
         <nav aria-label="Recent chats" className="order-first xl:order-none xl:pt-2">

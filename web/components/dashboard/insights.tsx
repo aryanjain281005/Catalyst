@@ -3,7 +3,7 @@
 import { Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useAction } from "@/components/app/use-action";
-import { RecordedTag, useRecorded } from "@/components/app/recorded";
+import { RecordedTag } from "@/components/app/recorded";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/client-api";
 import type { Insight } from "@/lib/data/types";
@@ -16,7 +16,6 @@ const art = <span className="halftone absolute right-0 bottom-0 aspect-square h-
 
 export function Insights({ insight, written }: { insight: Insight | null; written: string | null }) {
   const [pending, run] = useAction();
-  const recorded = useRecorded();
   const write = (
     <Button className={insight ? "bg-white/12 text-white hover:bg-white/25" : "bg-yellow text-key hover:bg-white"} size="lg" disabled={pending} onClick={() => run(async () => {
       await api("/api/insights/generate", "POST");
@@ -50,7 +49,7 @@ export function Insights({ insight, written }: { insight: Insight | null; writte
           </li>
         ))}
       </ul>
-      <p className="relative mt-8 flex flex-wrap items-center gap-2 text-sm text-white/85"><RecordedTag /> Written by AI {recorded ? "in an earlier run on the same numbers" : written}. Code checked every number against your records.</p>
+      <p className="relative mt-8 flex flex-wrap items-center gap-2 text-sm text-white/85">{insight.recorded && <RecordedTag />} Written by AI {insight.recorded ? "in an earlier run on the same numbers" : written}. Code checked every number against your records.</p>
     </section>
   );
 }

@@ -113,6 +113,8 @@ create table public.lead_scores (
   contributions jsonb not null default '[]',
   reason text,
   next_best_action text,
+  -- True when AI text is a saved answer from an earlier run, not a live one.
+  recorded boolean not null default false,
   created_at timestamptz not null default now(),
   foreign key (business_id, lead_id) references public.leads (business_id, id) on delete cascade
 );
@@ -168,6 +170,7 @@ create table public.followup_messages (
   scheduled_at timestamptz,
   status text not null default 'draft' check (status in ('draft', 'approved', 'scheduled', 'sent_mock', 'replied', 'cancelled')),
   created_by text not null default 'user' check (created_by in ('user', 'ai', 'demo')),
+  recorded boolean not null default false,
   created_at timestamptz not null default now(),
   unique (sequence_id, step),
   foreign key (business_id, sequence_id) references public.sequences (business_id, id) on delete cascade,
@@ -183,6 +186,7 @@ create table public.content_items (
   body text not null default '',
   status text not null default 'draft' check (status in ('draft', 'approved')),
   created_by text not null default 'user' check (created_by in ('user', 'ai', 'demo')),
+  recorded boolean not null default false,
   created_at timestamptz not null default now(),
   unique (business_id, id),
   foreign key (business_id, campaign_id) references public.campaigns (business_id, id) on delete set null (campaign_id)
@@ -201,6 +205,7 @@ create table public.social_posts (
   status text not null default 'draft' check (status in ('draft', 'approved', 'scheduled', 'posted_mock')),
   metrics jsonb not null default '{}',
   created_by text not null default 'user' check (created_by in ('user', 'ai', 'demo')),
+  recorded boolean not null default false,
   created_at timestamptz not null default now(),
   foreign key (business_id, content_item_id) references public.content_items (business_id, id) on delete set null (content_item_id),
   foreign key (business_id, campaign_id) references public.campaigns (business_id, id) on delete set null (campaign_id)
@@ -212,6 +217,7 @@ create table public.insights (
   week_start date not null,
   metrics jsonb not null default '{}',
   narrative jsonb not null default '{}',
+  recorded boolean not null default false,
   created_at timestamptz not null default now(),
   unique (business_id, week_start)
 );
@@ -223,6 +229,7 @@ create table public.copilot_messages (
   role text not null check (role in ('user', 'assistant', 'tool')),
   content text not null default '',
   tool_calls jsonb not null default '[]',
+  recorded boolean not null default false,
   created_at timestamptz not null default now()
 );
 

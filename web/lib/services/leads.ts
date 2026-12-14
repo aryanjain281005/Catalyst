@@ -198,8 +198,8 @@ export async function explainLead(db: Db, business: Business, id: string, now = 
   if (!detail) return null;
   const { score } = detail;
   if (!score) throw new ScoringUnavailable("This lead has no score yet");
-  const result = await generate(db, {
-    kind: "lead_explanation",
+  const { value, recorded } = await generate(db, {
+    kind: "lead_explanation", sample: business.is_demo,
     about: [detail.lead.name],
     schema: explanationSchema,
     system: [
@@ -219,8 +219,8 @@ export async function explainLead(db: Db, business: Business, id: string, now = 
     },
     prompt: `Facts about the lead:\n${JSON.stringify(leadFacts(detail, now), null, 2)}`,
   });
-  await db.update("lead_scores", score.id, result);
-  return result;
+  await db.update("lead_scores", score.id, { ...value, recorded });
+  return value;
 }
 
 /** Open leads to act on first. */

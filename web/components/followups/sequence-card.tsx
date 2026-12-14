@@ -39,7 +39,7 @@ export function SequenceCard({ sequence, showLead = true }: { sequence: Sequence
         <div className="min-w-0">
           {showLead && <h3 className="text-2xl"><Link href={`/leads/${sequence.lead.id}`} className="underline-offset-4 hover:underline">{sequence.lead.name}</Link></h3>}
           <p className="text-sm text-muted-foreground">{sequence.goal}{showLead && sequence.lead.interest && `, about ${sequence.lead.interest}`}</p>
-          {sequence.messages.some((m) => m.created_by === "ai") && <RecordedTag className="mt-1.5" />}
+          {sequence.messages.some((m) => m.recorded) && <RecordedTag className="mt-1.5" />}
         </div>
         {sequence.status === "draft" && (
           <div className="flex gap-2">

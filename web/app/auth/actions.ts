@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isDemoMode } from "@/lib/env";
+import { allowGuest } from "@/lib/limits";
 import { supabaseBusinessStore } from "@/lib/data/supabase";
 import { createSampleBusiness } from "@/lib/services/business";
 import { createClient } from "@/lib/supabase/server";
@@ -53,6 +54,8 @@ export async function startGuestDemo(): Promise<{ error: string } | void> {
   const client = await createClient();
   const { data } = await client.auth.getUser();
   if (!data.user) {
+    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+    if (!allowGuest(ip)) return { error: "Many demos were just opened from your network. Try again in an hour, or create an account." };
     const { error } = await client.auth.signInAnonymously({ options: { data: { full_name: "Guest" } } });
     if (error) {
       console.error("Guest sign-in failed", error);

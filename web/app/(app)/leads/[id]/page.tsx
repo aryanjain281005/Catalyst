@@ -13,6 +13,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { requireContext } from "@/lib/context";
 import type { ActivityType } from "@/lib/data/types";
 import { ago, label, money, when } from "@/lib/format";
+import { canAnswer } from "@/lib/llm/recorded";
 import { describeFact } from "@/lib/scoring/describe";
 import { leadFollowups } from "@/lib/services/followups";
 import { getLead } from "@/lib/services/leads";
@@ -31,6 +32,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const { lead, score, engaged, activities } = detail;
   const sequences = await leadFollowups(db, lead);
   const current = sequences.find((s) => s.status === "active") ?? sequences.find((s) => s.status === "draft");
+  const explainable = canAnswer("lead_explanation", null, lead.name);
   const strongest = Math.max(1, ...(score?.contributions.map((c) => Math.abs(c.impact)) ?? []));
   const facts: [string, string][] = [
     ["Interested in", lead.interest || "Not noted"],
@@ -59,9 +61,11 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
                 <>
                   <h2 id="scores" className="text-3xl">{score.next_best_action}</h2>
                   <p className="mt-3">{score.reason}</p>
-                  <p className="mt-3 mb-5 text-sm text-muted-foreground"><RecordedTag className="mr-2" />Written by AI from the facts on this page.</p>
-                  <ExplainButton id={lead.id} again />
+                  <p className="mt-3 mb-5 text-sm text-muted-foreground">{score.recorded && <RecordedTag className="mr-2" />}Written by AI from the facts on this page.</p>
+                  {explainable && <ExplainButton id={lead.id} again />}
                 </>
+              ) : !explainable ? (
+                <p id="scores" className="text-lg">Without an AI key, this demo has recorded explanations for the leads near the top of the list. The scores and reasons below work for every lead.</p>
               ) : (
                 <><p id="scores" className="mb-5 text-lg">AI can put the score into plain English and suggest one next step.</p><ExplainButton id={lead.id} again={false} /></>
               )}

@@ -52,6 +52,8 @@ async function main() {
     const s = await shop(now);
     for (const l of (await listLeads(s.db, now)).filter((l) => l.status !== "won" && l.status !== "lost").slice(0, 10)) if (!tops.has(l.id)) tops.set(l.id, l);
   }
+  // And the top 30 at noon, so most leads a visitor opens can be explained.
+  for (const l of (await listLeads(db, NOON)).filter((l) => l.status !== "won" && l.status !== "lost").slice(0, 30)) if (!tops.has(l.id)) tops.set(l.id, l);
   const open = [...tops.values()];
   const busy = new Set((await db.list("sequences", { eq: { status: "active" } })).map((q) => q.lead_id));
   const posts = (await db.list("social_posts", { eq: { status: "scheduled" }, order: { by: "scheduled_at" } })).slice(0, 4);
@@ -74,7 +76,7 @@ async function main() {
       const card = (await s.db.list("copilot_messages")).flatMap((m) => m.tool_calls).map((c) => c.card as { type?: string; proposal?: unknown } | undefined).find((c) => c?.type === "campaign");
       if (card) await campaign(s, card.proposal);
     }]),
-    ...open.slice(0, 3).flatMap((l) => LEAD_EXAMPLES.map((q): [string, (s: Shop) => Promise<unknown>] => [`copilot ${q} ${l.name}`, async (s) => console.log("   ", await chat(s, q, l.id))])),
+    ...open.slice(0, 6).flatMap((l) => LEAD_EXAMPLES.map((q): [string, (s: Shop) => Promise<unknown>] => [`copilot ${q} ${l.name}`, async (s) => console.log("   ", await chat(s, q, l.id))])),
   ];
 
   /** True when a saved summary already fits the numbers at this hour. */

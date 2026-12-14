@@ -124,7 +124,7 @@ describe("campaign run", () => {
 describe("best time", () => {
   const past = (hour: string, reach: number): SocialPost => ({
     id: "", business_id: "", created_at: "", content_item_id: null, campaign_id: null, platform: "instagram", caption: "", hashtags: [],
-    scheduled_at: new Date(`2026-12-01T${hour}:30:00+05:30`).toISOString(), time_reason: null, status: "posted_mock", metrics: { reach }, created_by: "demo",
+    scheduled_at: new Date(`2026-12-01T${hour}:30:00+05:30`).toISOString(), time_reason: null, status: "posted_mock", metrics: { reach }, created_by: "demo", recorded: false,
   });
   it("picks the hour that reached most, and needs two posts to trust it", () => {
     expect(bestTime("instagram", [past("19", 900), past("19", 1100), past("10", 400), past("21", 1200)])).toMatchObject({ hour: 19, minute: 30, reason: expect.stringContaining("1,000") });
@@ -178,7 +178,7 @@ describe("posts and content", () => {
   it("offers caption ideas that fit the platform", async () => {
     const p = await upcoming();
     const result = await suggestCaptions(db, business, p.id, { caption: "x", tweak: "shorter" }, [says({ captions: ["Now 90% off", "b"] }, { captions: ["a", "b"] })]);
-    expect(result).toEqual({ captions: ["a", "b"] });
+    expect(result).toEqual({ captions: ["a", "b"], recorded: false });
   });
 
   it("lists a month in Indian time", async () => {

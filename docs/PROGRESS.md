@@ -84,6 +84,7 @@ Last updated: 2026-12-14
 ### Improvement plan, phase 1: critical fixes
 - Fit no longer treats unknown website data as zero. Website numbers can be empty in the database, and a lead without them is scored by a second model that uses only the lead source (held-out ROC-AUC 0.642, in `ml/reports/metrics.json`). The lead page says what each score is based on, and code rejects AI text about website behaviour nobody measured. Leads added by hand in the keyless demo get this model's real recorded score. 174 web tests and 23 scoring service tests
 - Renamed the product to Catalyst everywhere, matching the repository
+- Ready to deploy, not deployed yet. A live site refuses to start without its Supabase settings. If every AI provider fails, the sample business plays a recorded answer and labels it. Recorded examples now cover more leads and six Copilot questions, and the app only offers examples that work. Guest demos and AI calls are limited, guests are deleted after 48 hours, and the scoring service needs a shared key when hosted. `npm run smoke` plays the whole tour in a real browser, against the local demo or a live address
 
 ## In progress
 - Nothing

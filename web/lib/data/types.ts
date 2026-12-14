@@ -17,6 +17,8 @@ export type ActivityChannel = "email" | "whatsapp" | "linkedin" | "instagram" | 
 
 export type Product = { name: string; price: number; unit: string };
 
+/** Text written by AI can be a recording: a real answer from an earlier run on the sample business. */
+type Writing = { recorded: boolean };
 type Base = { id: string; business_id: string; created_at: string };
 
 export type Business = {
@@ -94,7 +96,7 @@ export type FitBasis = (typeof FIT_BASES)[number];
 /** A SHAP value in log-odds: above zero raised the score, below zero lowered it. */
 export type Contribution = { feature: FitFeature; impact: number };
 
-export type LeadScore = Base & {
+export type LeadScore = Base & Writing & {
   lead_id: string;
   fit_score: number;
   model_version: string;
@@ -142,7 +144,7 @@ export type Sequence = Base & {
   status: "draft" | "active" | "completed" | "cancelled";
 };
 
-export type FollowupMessage = Base & {
+export type FollowupMessage = Base & Writing & {
   sequence_id: string;
   lead_id: string;
   step: number;
@@ -154,7 +156,7 @@ export type FollowupMessage = Base & {
   created_by: CreatedBy;
 };
 
-export type ContentItem = Base & {
+export type ContentItem = Base & Writing & {
   campaign_id: string | null;
   type: "social" | "email" | "blog" | "ad";
   title: string;
@@ -163,7 +165,7 @@ export type ContentItem = Base & {
   created_by: CreatedBy;
 };
 
-export type SocialPost = Base & {
+export type SocialPost = Base & Writing & {
   content_item_id: string | null;
   campaign_id: string | null;
   platform: Platform;
@@ -178,7 +180,7 @@ export type SocialPost = Base & {
 
 /** Where an insight sends the owner to act on it. */
 export const INSIGHT_LINKS = ["leads", "followups", "campaigns", "content", "calendar"] as const;
-export type Insight = Base & {
+export type Insight = Base & Writing & {
   week_start: string;
   /** The numbered facts the text was written from, so each point can be checked. */
   metrics: { facts: { id: string; fact: string }[] };
@@ -186,7 +188,7 @@ export type Insight = Base & {
 };
 
 /** One line of a Copilot chat. Each tool result has its own row, with what the model was told in content. */
-export type CopilotMessage = Base & {
+export type CopilotMessage = Base & Writing & {
   thread_id: string;
   role: "user" | "assistant" | "tool";
   content: string;

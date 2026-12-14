@@ -3,13 +3,13 @@ import { ViewTransition } from "react";
 import { signOut } from "@/app/auth/actions";
 import { Logo } from "@/components/app/logo";
 import { Rail, TabBar } from "@/components/app/nav";
-import { RecordedProvider } from "@/components/app/recorded";
+import { PlaybackProvider } from "@/components/app/recorded";
 import { requireContext } from "@/lib/context";
-import { isRecordedMode } from "@/lib/llm/recorded";
+import { isKeyless } from "@/lib/llm/recorded";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { mode, user, business } = await requireContext();
-  const recorded = isRecordedMode();
+  const keyless = isKeyless();
   const signOutForm = mode === "live" && <form action={signOut}><button className="mt-2 underline underline-offset-4">Sign out</button></form>;
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[4.5rem_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)]">
@@ -27,14 +27,14 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         {business.is_demo && (
           <p className="bg-tint px-4 py-2 text-sm text-muted-foreground sm:px-6 lg:px-10">
             <strong className="text-foreground">Demo data.</strong> {business.name}&rsquo;s leads, orders and results are invented, and nothing is really sent.
-            {recorded && " AI text is played back from recorded runs, because no AI key is set."}
+            {keyless && " AI text is played back from recorded runs, because no AI key is set."}
             {mode === "demo" && <span className="max-sm:hidden"> Changes reset when the app restarts.</span>}
           </p>
         )}
         <main className="mx-auto max-w-[84rem] px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
-          <RecordedProvider value={recorded}>
+          <PlaybackProvider value={{ sample: business.is_demo, keyless }}>
             <ViewTransition update={{ page: "page", default: "none" }} default="none"><div>{children}</div></ViewTransition>
-          </RecordedProvider>
+          </PlaybackProvider>
         </main>
       </div>
       <TabBar footer={mode === "live" && <div className="mt-4 text-sm">{user.name}{signOutForm}</div>} />

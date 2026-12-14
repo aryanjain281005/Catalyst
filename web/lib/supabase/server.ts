@@ -1,11 +1,13 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { supabaseEnv } from "@/lib/env";
 
 /** A Supabase client acting as the signed-in user, for pages, actions and routes. */
 export async function createClient() {
   const store = await cookies();
-  return createServerClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
+  const { url, key } = supabaseEnv();
+  return createServerClient(url, key, {
     cookies: {
       getAll: () => store.getAll(),
       setAll(list) {

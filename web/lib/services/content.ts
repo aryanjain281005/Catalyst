@@ -32,19 +32,19 @@ export async function createContent(db: Db, business: Business, request: z.outpu
 
   if (request.type !== "social") {
     const { max, ask } = LONG[request.type];
-    const piece = await generate(db, {
-      kind: `content_${request.type}`, about, fresh: true, system: system(ask), prompt,
+    const { value: piece, recorded } = await generate(db, {
+      sample: business.is_demo, kind: `content_${request.type}`, about, fresh: true, system: system(ask), prompt,
       schema: z.object({ title: z.string().min(1).max(120), body: z.string().min(1).max(max) }),
       check: ({ title, body }) => {
         const problem = proseProblem(`${title} ${body}`, proseRules(business));
         return problem && `The text ${problem}`;
       },
     }, providers);
-    return (await db.insert("content_items", [{ ...piece, type: request.type, campaign_id, created_by: "ai" }]))[0];
+    return (await db.insert("content_items", [{ ...piece, type: request.type, campaign_id, created_by: "ai", recorded }]))[0];
   }
 
-  const idea = await generate(db, {
-    kind: "content_social", about, fresh: true, prompt: `${prompt}\nPlatforms: ${platforms.join(", ")}`,
+  const { value: idea, recorded } = await generate(db, {
+    sample: business.is_demo, kind: "content_social", about, fresh: true, prompt: `${prompt}\nPlatforms: ${platforms.join(", ")}`,
     system: system(`Write one post idea, adapted to each platform listed: exactly one version per platform. Make each read as if written for that platform.\n${PLATFORM_GUIDE}`),
     schema: z.object({ title: z.string().min(1).max(60).describe("Internal name for the idea"), versions: z.array(variantSchema).min(1).max(4) }),
     check: ({ versions }) => {
@@ -56,10 +56,10 @@ export async function createContent(db: Db, business: Business, request: z.outpu
       return null;
     },
   }, providers);
-  const [item] = await db.insert("content_items", [{ type: "social", title: idea.title, body: idea.versions[0].caption, campaign_id, created_by: "ai" }]);
+  const [item] = await db.insert("content_items", [{ type: "social", title: idea.title, body: idea.versions[0].caption, campaign_id, created_by: "ai", recorded }]);
   const planned = planPosts(idea.versions.map((v) => ({ ...v, day: 0 })), await db.list("social_posts"), now);
   await db.insert("social_posts", planned.map(({ platform, caption, hashtags, scheduled_at, time_reason }) => ({
-    platform, caption, hashtags, scheduled_at, time_reason, content_item_id: item.id, campaign_id, created_by: "ai" as const,
+    platform, caption, hashtags, scheduled_at, time_reason, content_item_id: item.id, campaign_id, created_by: "ai" as const, recorded,
   })));
   return item;
 }
@@ -84,7 +84,8 @@ export const contentActionSchema = z.discriminatedUnion("action", [
 ]);
 
 export async function changeContent(db: Db, id: string, change: z.infer<typeof contentActionSchema>) {
-  if (!(await db.get("content_items", id))) return null;
+  const item = await db.get("content_items", id);
+  if (!item) return null;
   if (change.action === "delete") {
     // An idea takes its waiting posts with it. Posts that already went out stay in the history.
     const posts = await db.list("social_posts", { eq: { content_item_id: id } });
@@ -93,5 +94,7 @@ export async function changeContent(db: Db, id: string, change: z.infer<typeof c
     return { deleted: true };
   }
   // Editing approved text puts it back to draft, so nothing goes out unread.
-  return db.update("content_items", id, change.action === "approve" ? { status: "approved" } : { title: change.title, body: change.body, status: "draft" });
+  return db.update("content_items", id, change.action === "approve" ? { status: "approved" } : {
+    title: change.title, body: change.body, status: "draft", ...(change.body !== item.body && { recorded: false }),
+  });
 }

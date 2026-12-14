@@ -85,3 +85,13 @@ def test_bad_input_is_rejected(bad):
 
 def test_empty_batch_is_rejected():
     assert client.post("/score", json={"leads": []}).status_code == 422
+
+
+def test_only_callers_with_the_service_key_get_in(monkeypatch):
+    monkeypatch.setenv("ML_SERVICE_KEY", "a-test-key")
+    body = {"leads": [lead()]}
+    assert client.get("/health").status_code == 200
+    for headers in ({}, {"X-Service-Key": "wrong"}, {"X-Service-Key": ""}):
+        assert client.post("/score", json=body, headers=headers).status_code == 401
+        assert client.get("/model-info", headers=headers).status_code == 401
+    assert client.post("/score", json=body, headers={"X-Service-Key": "a-test-key"}).status_code == 200

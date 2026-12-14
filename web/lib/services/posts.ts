@@ -116,7 +116,7 @@ export async function changePost(db: Db, id: string, change: z.infer<typeof post
   const time = { scheduled_at: change.scheduled_at, ...(moved && { time_reason: null }) };
   if (change.action === "move") return db.update("social_posts", id, time);
   if (change.approve && captionLength({ ...post, ...change }) > CAPTION_LIMIT.x && post.platform === "x") throw new Refused("X allows 280 characters, hashtags included. Shorten this first.");
-  return db.update("social_posts", id, { ...time, caption: change.caption, hashtags: change.hashtags, ...(change.approve && { status: "scheduled" as const }) });
+  return db.update("social_posts", id, { ...time, caption: change.caption, hashtags: change.hashtags, ...(change.caption !== post.caption && { recorded: false }), ...(change.approve && { status: "scheduled" as const }) });
 }
 
 // --- Caption help ---------------------------------------------------------
@@ -127,8 +127,8 @@ export const suggestSchema = z.object({ caption: z.string().trim().min(1, "Write
 export async function suggestCaptions(db: Db, business: Business, id: string, { caption, tweak }: z.infer<typeof suggestSchema>, providers?: Provider[]) {
   const post = await db.get("social_posts", id);
   if (!post) return null;
-  const { captions } = await generate(db, {
-    kind: "caption_suggestions",
+  const { value: { captions }, recorded } = await generate(db, {
+    sample: business.is_demo, kind: "caption_suggestions",
     about: [post.platform, tweak, caption],
     fresh: true,
     schema: z.object({ captions: z.array(z.string().min(1).max(1500)).min(2).max(3) }),
@@ -142,6 +142,6 @@ export async function suggestCaptions(db: Db, business: Business, id: string, { 
       return null;
     },
   }, providers);
-  return { captions };
+  return { captions, recorded };
 }
 

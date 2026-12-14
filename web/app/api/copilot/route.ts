@@ -21,4 +21,4 @@ export const POST = route(async ({ db, business }, request) => {
       controller.close();
     },
   }), { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" } });
-});
+}, { ai: true });

@@ -223,7 +223,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
     lead.board_position = positions[lead.status] = (positions[lead.status] ?? 0) + 1;
     data.leads.push(lead);
     const recorded = recordedScore(lead);
-    if (recorded) data.lead_scores.push({ ...base(created), lead_id: leadId, ...recorded, reason: null, next_best_action: null });
+    if (recorded) data.lead_scores.push({ ...base(created), lead_id: leadId, ...recorded, reason: null, next_best_action: null, recorded: false });
   }
   random = seeded(SEED + 1);
 
@@ -248,7 +248,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
       data.followup_messages.push({
         ...base(created), sequence_id: sequence.id, lead_id: lead.id, step: s + 1, channel,
         subject: channel === "email" ? `Your ${product}` : null, body, scheduled_at: at,
-        status: sent ? "sent_mock" : state === "draft" ? "draft" : "scheduled", created_by: "demo",
+        status: sent ? "sent_mock" : state === "draft" ? "draft" : "scheduled", created_by: "demo", recorded: false,
       });
       if (!sent) return;
       lead.last_contacted_at = at;
@@ -268,7 +268,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
     const campaignId = post.campaign === null ? null : data.campaigns[post.campaign].id;
     const item = {
       ...base(created), campaign_id: campaignId, type: "social" as const, title: post.title, body: post.caption,
-      status: "approved" as const, created_by: "demo" as const,
+      status: "approved" as const, created_by: "demo" as const, recorded: false,
     };
     data.content_items.push(item);
     const platforms: Platform[] = i % 3 === 0 ? ["instagram", "facebook"] : i % 3 === 1 ? ["instagram"] : ["instagram", "linkedin"];
@@ -286,7 +286,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
         metrics: posted
           ? { reach: reached, likes, comments: Math.round(likes * between(0.05, 0.16)), clicks: Math.round(reached * between(0.008, 0.025)) }
           : {},
-        created_by: "demo",
+        created_by: "demo", recorded: false,
       });
     });
   });

@@ -6,13 +6,16 @@ knows the source, so nobody is marked down for a website they never visited.
 
 from __future__ import annotations
 
+import hmac
 import json
+import os
 from pathlib import Path
 from typing import Annotated, Literal
 
 import numpy as np
 import xgboost as xgb
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, ConfigDict, Field
 
 from features import APP_SOURCES, GROUPS, SOURCE_ONLY_GROUPS, has_website_data, source_only, to_matrix
@@ -25,6 +28,17 @@ SOURCE_MODEL = xgb.Booster(model_file=ML / "artifacts/source-model.json")
 Basis = Literal["website_and_source", "source_only"]
 
 app = FastAPI(title="Catalyst Fit score", version=INFO["model_version"])
+
+
+if os.environ.get("RENDER") and not os.environ.get("ML_SERVICE_KEY"):
+    raise RuntimeError("Set ML_SERVICE_KEY, so only our web app can use this service.")
+
+
+def check_key(sent: Annotated[str | None, Depends(APIKeyHeader(name="X-Service-Key", auto_error=False))]) -> None:
+    """Lets only the web app in. Without ML_SERVICE_KEY, as on your own computer, anyone who can reach the service may use it."""
+    expected = os.environ.get("ML_SERVICE_KEY")
+    if expected and not hmac.compare_digest((sent or "").encode(), expected.encode()):
+        raise HTTPException(401, "The X-Service-Key header is missing or wrong.")
 
 
 class LeadFacts(BaseModel):
@@ -64,7 +78,7 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/model-info")
+@app.get("/model-info", dependencies=[Depends(check_key)])
 def model_info() -> dict:
     return INFO
 
@@ -79,7 +93,7 @@ def predict(model: xgb.Booster, x: np.ndarray, groups: dict[str, list[int]]) -> 
     return results
 
 
-@app.post("/score")
+@app.post("/score", dependencies=[Depends(check_key)])
 def score(request: ScoreRequest) -> ScoreResponse:
     rows = [lead.model_dump() | {"source": APP_SOURCES[lead.source]} for lead in request.leads]
     full = np.array([has_website_data(row) for row in rows])
