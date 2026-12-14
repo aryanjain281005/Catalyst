@@ -114,13 +114,22 @@ export type Lead = Base & {
   is_demo: boolean;
   /** The chat file that added this lead, if one did. */
   chat_import_id?: string | null;
+  lost_reason?: LostReason | null;
 };
+
+export const LOST_REASONS = ["price", "timing", "went_elsewhere", "no_reply", "spec_mismatch", "other"] as const;
+export type LostReason = (typeof LOST_REASONS)[number];
 
 export type ChatChannel = "whatsapp" | "instagram";
 /** One chat file the owner imported. */
 export type ChatImport = Base & { file_name: string; chats: number; messages: number; date_from: string | null; date_to: string | null; errors: string[] };
 /** One chat with one lead on one channel. The title is the name the owner saved the contact under. */
-export type Conversation = Base & { lead_id: string; channel: ChatChannel; title: string; first_at: string | null; last_at: string | null; last_in_at: string | null };
+export type Conversation = Base & { lead_id: string; channel: ChatChannel; title: string; first_at: string | null; last_at: string | null; last_in_at: string | null;
+  /** When messages came that the chat reader hasn't read. A time ahead means it waits until then. */
+  unread_since: string | null;
+  /** The reader has seen every message saved up to here. */
+  read_until: string | null;
+};
 export type ChatMessage = Base & {
   conversation_id: string;
   import_id: string | null;
@@ -135,6 +144,33 @@ export type ChatMessage = Base & {
   /** False for pasted text without times. */
   time_known: boolean;
   dedupe_key: string;
+};
+
+export const ANSWER_TOPICS = ["delivery", "pricing_policy", "payment", "customisation", "location", "other"] as const;
+export type AnswerTopic = (typeof ANSWER_TOPICS)[number];
+/** What a chat can tell us. Dates were worked out by code from the words beside them. */
+export type Fact =
+  | { type: "requirement"; wants: string; product: string | null; quantity: number | null; size: string | null; needed_words: string | null; needed_by: string | null }
+  | { type: "price_quoted"; amount: number; for_what: string }
+  | { type: "order_confirmed" }
+  | { type: "advance_paid"; amount: number | null }
+  | { type: "delivered" }
+  | { type: "occasion"; what: string; date_words: string | null; date: string | null }
+  | { type: "lost_signal"; reason: LostReason }
+  | { type: "complaint"; about: string }
+  | { type: "open_question"; question: string }
+  | { type: "owner_answer"; topic: AnswerTopic; answer: string };
+export type FactType = Fact["type"];
+export type Extraction = Base & {
+  conversation_id: string; lead_id: string; message_id: string | null;
+  type: FactType; fact: Fact;
+  /** The words it comes from, exactly as they were written. */
+  quote: string;
+  said_at: string;
+  /** "auto" needed no decision. */
+  status: "proposed" | "accepted" | "edited" | "rejected" | "auto";
+  recorded: boolean;
+  decided_at: string | null;
 };
 
 /** Everything one chat changes. Saved in one step, or not at all. */
@@ -322,6 +358,7 @@ export type Tables = {
   leads: Lead;
   conversations: Conversation;
   messages: ChatMessage;
+  extractions: Extraction;
   lead_scores: LeadScore;
   fit_models: FitModel;
   scoring_rules: ScoringRule;
@@ -339,7 +376,7 @@ export type TableName = keyof Tables;
 
 /** Parents before children, so rows can be inserted in this order. */
 export const INSERT_ORDER = [
-  "segments", "campaigns", "campaign_runs", "campaign_metrics", "chat_imports", "leads", "conversations", "messages", "lead_scores", "fit_models", "scoring_rules", "lead_activities",
+  "segments", "campaigns", "campaign_runs", "campaign_metrics", "chat_imports", "leads", "conversations", "messages", "extractions", "lead_scores", "fit_models", "scoring_rules", "lead_activities",
   "sequences", "message_tests", "followup_messages", "content_items", "social_posts", "insights", "copilot_messages", "ai_generations",
 ] as const satisfies readonly TableName[];
 

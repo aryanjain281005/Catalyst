@@ -106,7 +106,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
   const start = new Date(now.getTime() - DAYS * DAY_MS);
 
   const data: DemoData = {
-    segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], chat_imports: [], leads: [], conversations: [], messages: [], lead_scores: [], fit_models: [], ai_generations: [], scoring_rules: [], lead_activities: [],
+    segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], chat_imports: [], leads: [], conversations: [], messages: [], extractions: [], lead_scores: [], fit_models: [], ai_generations: [], scoring_rules: [], lead_activities: [],
     sequences: [], message_tests: [], followup_messages: [], content_items: [], social_posts: [], insights: [], copilot_messages: [],
   };
 
@@ -367,6 +367,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
     const talk = {
       ...base(new Date(rows[0].sent_at)), lead_id: lead.id, channel: "whatsapp" as const, title: lead.name,
       first_at: rows[0].sent_at, last_at: rows.at(-1)!.sent_at, last_in_at: rows.findLast((m) => m.direction === "in")?.sent_at ?? null,
+      unread_since: rows.some((m) => m.direction === "in" && m.kind === "text") ? rows.at(-1)!.sent_at : null, read_until: null,
     };
     data.conversations.push(talk);
     data.messages.push(...rows.map((m, n) => ({ ...base(new Date(m.sent_at)), conversation_id: talk.id, import_id: null, ...m, original: null, time_known: true, dedupe_key: `demo-${n}` })));

@@ -1,9 +1,9 @@
 import { engagement } from "@/lib/scoring";
 import { phoneKey } from "@/lib/phone";
-import { indiaDay } from "@/lib/time";
+import { DAY_MS, indiaDay } from "@/lib/time";
 import { generateDemoData, IMPOSTER } from "./generator";
 import type { BusinessStore, Db, Query } from "./provider";
-import { INSERT_ORDER, type Business, type Conversation, type DemoData, type TableName, type Tables } from "./types";
+import { INSERT_ORDER, type Business, type ChatMessage, type Conversation, type DemoData, type TableName, type Tables } from "./types";
 
 type Store = { business: Business; data: DemoData };
 
@@ -19,8 +19,9 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
     last_contacted_at: null, converted_at: null, is_demo: false,
   }),
   chat_imports: () => ({ chats: 1, messages: 0, date_from: null, date_to: null, errors: [] }),
-  conversations: () => ({ channel: "whatsapp", first_at: null, last_at: null, last_in_at: null }),
+  conversations: () => ({ channel: "whatsapp", first_at: null, last_at: null, last_in_at: null, unread_since: null, read_until: null }),
   messages: () => ({ import_id: null, sender_label: "", original: null, kind: "text", time_known: true }),
+  extractions: () => ({ message_id: null, status: "proposed", recorded: false, decided_at: null }),
   lead_scores: () => ({ basis: "website_and_source", contributions: [], reason: null, next_best_action: null, recorded: false }),
   fit_models: () => ({}),
   insights: () => ({ recorded: false }),
@@ -79,8 +80,8 @@ export function demoBusinessStore(store: Store): BusinessStore {
 
 /** What the database does to rows that point at a removed one, see the foreign keys in supabase/schemas/01_tables.sql. */
 const ON_REMOVE: { [T in TableName]?: { gone?: TableName[]; emptied?: TableName[]; key: string } } = {
-  leads: { key: "lead_id", gone: ["lead_scores", "lead_activities", "sequences", "followup_messages", "conversations"] },
-  conversations: { key: "conversation_id", gone: ["messages"] },
+  leads: { key: "lead_id", gone: ["lead_scores", "lead_activities", "sequences", "followup_messages", "conversations", "extractions"] },
+  conversations: { key: "conversation_id", gone: ["messages", "extractions"] },
   sequences: { key: "sequence_id", gone: ["followup_messages"] },
   message_tests: { key: "test_id", emptied: ["followup_messages"] },
   campaigns: { key: "campaign_id", gone: ["campaign_metrics"], emptied: ["campaign_runs", "leads", "sequences", "content_items", "social_posts"] },
@@ -92,6 +93,11 @@ const ON_REMOVE: { [T in TableName]?: { gone?: TableName[]; emptied?: TableName[
 function demoDb({ business, data }: Store): Db {
   const rowsOf = <T extends TableName>(table: T) => data[table] as Tables[T][];
   const find = <T extends TableName>(table: T, id: string) => rowsOf(table).find((r) => r.id === id);
+  const drop = (gone: (m: ChatMessage) => boolean) => {
+    const ids = new Set(data.messages.filter(gone).map((m) => m.id));
+    data.messages = data.messages.filter((m) => !ids.has(m.id));
+    for (const e of data.extractions) if (e.message_id && ids.has(e.message_id)) e.message_id = null;
+  };
   /** When a chat began, ended, and when the customer last wrote. */
   const measure = (talk: Conversation) => {
     const own = data.messages.filter((m) => m.conversation_id === talk.id);
@@ -183,7 +189,7 @@ function demoDb({ business, data }: Store): Db {
       }
       const same = (m: { direction: string; body: string }) => `${m.direction}\n${m.body}`;
       const timed = new Set(plan.messages.filter((m) => m.time_known).map(same));
-      data.messages = data.messages.filter((m) => m.conversation_id !== talk.id || m.time_known || !timed.has(same(m)));
+      drop((m) => m.conversation_id === talk.id && !m.time_known && timed.has(same(m)));
       const there = data.messages.filter((m) => m.conversation_id === talk.id);
       const keys = new Set(there.map((m) => m.dedupe_key));
       const said = new Set(there.filter((m) => m.time_known).map(same));
@@ -192,6 +198,7 @@ function demoDb({ business, data }: Store): Db {
         if (plan.import) await this.insert("chat_imports", [{ ...plan.import, messages: fresh.length, date_from: plan.first_at, date_to: plan.last_at }]);
         await this.insert("messages", fresh.map((m) => ({ ...m, conversation_id: talk.id, import_id: file })));
         measure(talk);
+        if (Date.parse(plan.last_at) > Date.now() - 60 * DAY_MS) talk.unread_since = new Date().toISOString();
         const replied = new Set(data.lead_activities.filter((a) => a.lead_id === person && a.type === "reply_received").map((a) => indiaDay(new Date(a.occurred_at))));
         await this.insert("lead_activities", plan.replies.filter((at) => !replied.has(indiaDay(new Date(at)))).map((at) => ({
           lead_id: person, type: "reply_received" as const, channel: plan.channel, body: "Replied in the chat", detail: { import_id: file }, occurred_at: at,
@@ -211,7 +218,8 @@ function demoDb({ business, data }: Store): Db {
       if (!find("chat_imports", id)) return null;
       const gone = data.messages.filter((m) => m.import_id === id);
       const talks = data.conversations.filter((c) => gone.some((m) => m.conversation_id === c.id));
-      data.messages = data.messages.filter((m) => m.import_id !== id);
+      data.extractions = data.extractions.filter((e) => !gone.some((m) => m.id === e.message_id));
+      drop((m) => m.import_id === id);
       data.lead_activities = data.lead_activities.filter((a) => (a.detail as { import_id?: string }).import_id !== id || !talks.some((c) => c.lead_id === a.lead_id));
       for (const talk of talks) {
         if (data.messages.some((m) => m.conversation_id === talk.id)) measure(talk);

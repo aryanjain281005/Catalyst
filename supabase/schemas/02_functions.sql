@@ -54,6 +54,8 @@ begin
   if not exists (select from public.followup_messages where status = 'scheduled' and scheduled_at <= now())
     and not exists (select from public.followup_messages where status = 'sending' and claimed_at < now() - interval '10 minutes')
     and not exists (select from public.social_posts where status = 'scheduled' and scheduled_at <= now())
+    -- A minute's wait lets several imports of one chat be read together.
+    and not exists (select from public.conversations where unread_since <= now() - interval '1 minute')
   then
     return false;
   end if;
@@ -137,7 +139,9 @@ begin
     update public.conversations set
       first_at = (select min(sent_at) from public.messages where conversation_id = talk),
       last_at = (select max(sent_at) from public.messages where conversation_id = talk),
-      last_in_at = (select max(sent_at) from public.messages where conversation_id = talk and direction = 'in' and kind <> 'system' and time_known)
+      last_in_at = (select max(sent_at) from public.messages where conversation_id = talk and direction = 'in' and kind <> 'system' and time_known),
+      -- Old chats are kept, but nobody needs suggestions from them.
+      unread_since = case when (plan ->> 'last_at')::timestamptz > now() - interval '60 days' then now() else unread_since end
       where id = talk;
     -- One reply a day counts towards engagement, and never one that is already on the timeline.
     insert into public.lead_activities (business_id, lead_id, type, channel, body, detail, occurred_at)
@@ -172,6 +176,8 @@ declare
 begin
   if not exists (select from public.chat_imports where id = file) then return null; end if;
   select coalesce(array_agg(distinct conversation_id), '{}') into talks from public.messages where import_id = file;
+  -- A suggestion can't outlive the words it quotes.
+  delete from public.extractions where message_id in (select id from public.messages where import_id = file);
   delete from public.messages where import_id = file;
   get diagnostics gone_messages = row_count;
   delete from public.lead_activities a where a.detail ->> 'import_id' = file::text

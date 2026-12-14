@@ -127,6 +127,7 @@ create table public.leads (
   do_not_email boolean not null default false,
   last_contacted_at timestamptz,
   converted_at timestamptz,
+  lost_reason text check (lost_reason in ('price', 'timing', 'went_elsewhere', 'no_reply', 'spec_mismatch', 'other')),
   is_demo boolean not null default false,
   -- The chat file that added this lead, if one did.
   chat_import_id uuid,
@@ -150,6 +151,10 @@ create table public.conversations (
   last_at timestamptz,
   -- When the customer last wrote, so a follow-up is never sent on top of their reply.
   last_in_at timestamptz,
+  -- When messages came that the chat reader hasn't read. A time ahead means it waits until then.
+  unread_since timestamptz,
+  -- The reader has seen every message saved up to here.
+  read_until timestamptz,
   created_at timestamptz not null default now(),
   unique (business_id, id),
   unique (business_id, lead_id, channel),
@@ -174,9 +179,31 @@ create table public.messages (
   time_known boolean not null default true,
   dedupe_key text not null,
   created_at timestamptz not null default now(),
+  unique (business_id, id),
   unique (conversation_id, dedupe_key),
   foreign key (business_id, conversation_id) references public.conversations (business_id, id) on delete cascade,
   foreign key (business_id, import_id) references public.chat_imports (business_id, id) on delete cascade
+);
+
+-- What AI read in a chat, always with the words it comes from. A person decides about most of it.
+create table public.extractions (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  conversation_id uuid not null,
+  lead_id uuid not null,
+  -- The message that says it. Empty once that message is gone.
+  message_id uuid,
+  type text not null check (type in ('requirement', 'price_quoted', 'order_confirmed', 'advance_paid', 'delivered', 'occasion', 'lost_signal', 'complaint', 'open_question', 'owner_answer')),
+  fact jsonb not null default '{}',
+  quote text not null check (char_length(quote) between 1 and 300),
+  said_at timestamptz not null,
+  status text not null default 'proposed' check (status in ('proposed', 'accepted', 'edited', 'rejected', 'auto')),
+  recorded boolean not null default false,
+  decided_at timestamptz,
+  created_at timestamptz not null default now(),
+  foreign key (business_id, conversation_id) references public.conversations (business_id, id) on delete cascade,
+  foreign key (business_id, lead_id) references public.leads (business_id, id) on delete cascade,
+  foreign key (business_id, message_id) references public.messages (business_id, id) on delete set null (message_id)
 );
 
 create table public.lead_scores (
@@ -391,6 +418,11 @@ create index on public.conversations (business_id, channel, title);
 create index on public.messages (conversation_id, sent_at);
 create index on public.messages (business_id, conversation_id);
 create index on public.messages (business_id, import_id);
+create index on public.conversations (unread_since) where unread_since is not null;
+create index on public.extractions (business_id, status, created_at desc);
+create index on public.extractions (business_id, lead_id);
+create index on public.extractions (business_id, conversation_id);
+create index on public.extractions (business_id, message_id);
 create index on public.lead_scores (business_id, lead_id, created_at desc);
 create index on public.lead_activities (business_id, lead_id, occurred_at desc);
 create index on public.lead_activities (business_id, occurred_at desc);

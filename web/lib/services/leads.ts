@@ -262,7 +262,7 @@ export async function moveLead(db: Db, id: string, status: LeadStatus, now = new
   if (!lead) return null;
   if (lead.status === status) return lead;
   const at = now.toISOString();
-  const updated = await db.update("leads", id, { status, converted_at: status === "won" ? at : null });
+  const updated = await db.update("leads", id, { status, converted_at: status === "won" ? at : null, ...(status !== "lost" && lead.lost_reason && { lost_reason: null }) });
   await db.insert("lead_activities", [{
     lead_id: id, type: "status_changed", body: `Moved from ${lead.status} to ${status}`, detail: { from: lead.status, to: status }, occurred_at: at,
   }]);

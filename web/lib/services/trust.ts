@@ -5,7 +5,7 @@ import { allRecordings } from "@/lib/llm/recorded";
 
 const TASKS: Record<string, string> = {
   lead_explanation: "Lead explanation", followup_sequence: "Follow-ups", weekly_insights: "Weekly summary", caption_suggestions: "Caption ideas", poster_brief: "Poster brief", message_versions: "Two versions",
-  copilot: "Copilot answer", chat_intake: "Pasted chat", content_social: "Social posts", content_email: "Email", content_blog: "Blog post", content_ad: "Ad",
+  copilot: "Copilot answer", chat_intake: "Pasted chat", chat_facts: "Chat reader", content_social: "Social posts", content_email: "Email", content_blog: "Blog post", content_ad: "Ad",
 };
 export const taskName = (kind: string, agent: string | null) => (agent ? `Campaign ${agent}` : TASKS[kind] ?? label(kind));
 
@@ -15,7 +15,7 @@ const TYPES: [string, RegExp][] = [
   ["Discounts or free offers", /discount or something free/],
   ["Promised times", /delivery time|promises an answer later/],
   ["Claims without proof", /claims evidence|said you sent|watching what people did|no website data/],
-  ["Details that don't exist", /is not in (the chat|any|that fact|the facts)|There is no (fact|phone|email)|not on the product list|uses the number/],
+  ["Details that don't exist", /is not in (the chat|that message|any|that fact|the facts)|is before the message|written by the (shop|customer)|[Tt]here is no (fact|phone|email|message)|not on the product list|uses the number/],
   ["Wrong language", /not in Hindi|in English\.|Devanagari|Hindi script/],
   ["Guessed gender", /they\/them/],
   ["Placeholders and links", /placeholder|contains a link/],

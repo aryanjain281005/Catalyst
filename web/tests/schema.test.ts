@@ -220,6 +220,11 @@ describe("database schema", () => {
     expect((await fresh.query("select url, headers->>'authorization' as auth from net.calls")).rows).toEqual([{ url: "https://example.com/api/cron/run-due", auth: "Bearer s3" }]);
     await fresh.exec("update social_posts set status = 'due'");
     expect(await call()).toBe(false);
+    await fresh.exec(`insert into leads (business_id, name) select id, 'Asha' from businesses;
+      insert into conversations (business_id, lead_id, channel, title, unread_since) select business_id, id, 'whatsapp', 'Asha', now() from leads`);
+    expect(await call()).toBe(false); // The chat may still be growing.
+    await fresh.exec("update conversations set unread_since = now() - interval '2 minutes'");
+    expect(await call()).toBe(true);
     for (const role of ["anon", "authenticated"]) {
       await expect(fresh.transaction(async (tx) => { await tx.exec(`set local role ${role}`); await tx.query("select private.call_app_when_due()"); })).rejects.toThrow(/permission denied/);
     }
@@ -247,7 +252,7 @@ describe("saving a chat", () => {
     return {
       leads: await read(`select name, phone, phone_key, source, origin, status, chat_import_id is not null as imported, ${iso("last_contacted_at")}, ${iso("created_at")} from leads where name = 'Asha'`),
       log: await read(`select type, channel, body, ${iso("occurred_at")} from lead_activities where lead_id in (select id from leads where name = 'Asha') order by occurred_at, type`),
-      chats: await read(`select title, channel, ${iso("first_at")}, ${iso("last_at")}, ${iso("last_in_at")} from conversations where title = 'Asha'`),
+      chats: await read(`select title, channel, unread_since is not null as unread, ${iso("first_at")}, ${iso("last_at")}, ${iso("last_in_at")} from conversations where title = 'Asha'`),
       files: await read(`select file_name, chats, messages, ${iso("date_from")}, ${iso("date_to")} from chat_imports order by file_name`),
       messages: await read(`select direction, sender_label, body, kind, time_known, import_id is not null as imported, ${iso("sent_at")} from messages where conversation_id in (select id from conversations where title = 'Asha') order by sent_at, body`),
     };
@@ -264,7 +269,7 @@ describe("saving a chat", () => {
       return {
         leads: lead ? [{ name: lead.name, phone: lead.phone, phone_key: lead.phone_key, source: lead.source, origin: lead.origin, status: lead.status, imported: Boolean(lead.chat_import_id), last_contacted_at: at(lead.last_contacted_at), created_at: at(lead.created_at) }] : [],
         log: (lead ? await demo.list("lead_activities", { eq: { lead_id: lead.id } }) : []).sort(by("occurred_at", "type")).map((a) => ({ type: a.type, channel: a.channel, body: a.body, occurred_at: at(a.occurred_at) })),
-        chats: talks.map((c) => ({ title: c.title, channel: c.channel, first_at: at(c.first_at), last_at: at(c.last_at), last_in_at: at(c.last_in_at) })),
+        chats: talks.map((c) => ({ title: c.title, channel: c.channel, unread: Boolean(c.unread_since), first_at: at(c.first_at), last_at: at(c.last_at), last_in_at: at(c.last_in_at) })),
         files: (await demo.list("chat_imports")).filter((f) => /^\d\.txt$/.test(f.file_name)).sort(by("file_name")).map((f) => ({ file_name: f.file_name, chats: f.chats, messages: f.messages, date_from: at(f.date_from), date_to: at(f.date_to) })),
         messages: (await demo.list("messages")).filter((m) => talks.some((t) => t.id === m.conversation_id)).sort(by("sent_at", "body")).map((m) => ({ direction: m.direction, sender_label: m.sender_label, body: m.body, kind: m.kind, time_known: m.time_known, imported: Boolean(m.import_id), sent_at: at(m.sent_at) })),
       };
@@ -291,6 +296,29 @@ describe("saving a chat", () => {
       expect(await inDb()).toEqual(await inDemo());
     }
     await as("authenticated", A, "delete from leads where name = 'Asha'");
+  });
+
+  it("removes a suggestion with the words it quotes, and keeps it private", async () => {
+    const { lead_id, conversation_id } = await save(A, plan(first, 1));
+    await save(A, plan(`${first}\n22/11/26, 9:00 am - Asha: need 20 posters`, 2));
+    const business = await shop(A);
+    for (const body of ["Hi", "need 20 posters"]) {
+      await as("authenticated", A, `insert into extractions (business_id, conversation_id, lead_id, message_id, type, quote, said_at)
+        select business_id, conversation_id, '${lead_id}', id, 'requirement', body, sent_at from messages where conversation_id = '${conversation_id}' and body = '${body}'`);
+    }
+    const quotes = async (uid: string) => (await as<{ quote: string }>("authenticated", uid, "select quote from extractions order by quote")).map((r) => r.quote);
+    expect(await quotes(A)).toEqual(["Hi", "need 20 posters"]);
+    expect(await quotes(B)).toEqual([]);
+    await expect(as("anon", null, "select * from extractions")).rejects.toThrow(/permission denied/);
+    await expect(as("authenticated", B, `insert into extractions (business_id, conversation_id, lead_id, type, quote, said_at) values ('${business}', '${conversation_id}', '${lead_id}', 'complaint', 'x', now())`)).rejects.toThrow(/row-level security/);
+    await take(A, plan(first, 1).import!.id);
+    expect(await quotes(A)).toEqual(["need 20 posters"]);
+    // A message that is only replaced leaves the suggestion in place.
+    await as("authenticated", A, "delete from messages where body = 'need 20 posters'");
+    expect(await as("authenticated", A, "select message_id, business_id from extractions")).toEqual([{ message_id: null, business_id: business }]);
+    await as("authenticated", A, "delete from leads where name = 'Asha'");
+    expect(await quotes(A)).toEqual([]);
+    await as("authenticated", A, "delete from chat_imports");
   });
 
   it("saves everything or nothing", async () => {

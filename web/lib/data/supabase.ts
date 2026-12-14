@@ -51,6 +51,7 @@ export async function dueBusinesses(client: SupabaseClient, now: Date) {
     client.from("followup_messages").select("business_id").eq("status", "scheduled").lte("scheduled_at", at).order("scheduled_at").limit(PAGE),
     client.from("followup_messages").select("business_id").eq("status", "sending").limit(PAGE),
     client.from("social_posts").select("business_id").eq("status", "scheduled").lte("scheduled_at", at).order("scheduled_at").limit(PAGE),
+    client.from("conversations").select("business_id").lte("unread_since", new Date(now.getTime() - 60_000).toISOString()).order("unread_since").limit(PAGE),
   ]);
   const ids = [...new Set(rows.flatMap((r) => check(r, "find due work").map((x) => x.business_id as string)))];
   if (ids.length === 0) return [];

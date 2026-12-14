@@ -33,6 +33,11 @@ export type Task<T> = {
   fresh?: boolean;
   /** Extra rules in code. Return what is wrong, or null when the answer is fine. */
   check?: (value: T) => string | null;
+  /**
+   * For answers made of separate parts. Once the model has had a chance to correct itself, this may
+   * leave out the parts that are still wrong, with the reason for each. Null means nothing can be kept.
+   */
+  salvage?: (value: T) => { value: T; reasons: string[] } | null;
 };
 
 const caught = (rejections: Rejection[]) => rejections.filter((r) => r.kind === "rule").length;
@@ -101,7 +106,7 @@ export async function converse(
  * `recorded` is true when the answer is a saved one from an earlier run.
  */
 export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] = PROVIDERS): Promise<{ value: T; recorded: boolean }> {
-  const { kind, about = [], sample = false, schema, system, prompt, agent = null, runId = null, fresh = false, check } = task;
+  const { kind, about = [], sample = false, schema, system, prompt, agent = null, runId = null, fresh = false, check, salvage } = task;
   const accept = (text: string) => {
     const parsed = parseReply(text, schema);
     const problem = parsed.ok ? check?.(parsed.value) : null;
@@ -152,7 +157,16 @@ export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] =
       while (attempt < ATTEMPTS && clock.hasTime()) {
         attempt++;
         const text = await clock.ask((signal) => provider.complete({ system, messages, schema: jsonSchema, signal }), TIMEOUT_MS);
-        const result = accept(text);
+        let result = accept(text);
+        if (!result.ok && result.kind === "rule" && attempt > 1 && salvage) {
+          const parsed = parseReply(text, schema);
+          const kept = parsed.ok ? salvage(parsed.value) : null;
+          // What is kept must still pass every check.
+          if (kept && !check?.(kept.value)) {
+            rejections.push(...kept.reasons.map((reason) => ({ kind: "rule" as const, reason: reason.slice(0, 500) })));
+            result = { ok: true, value: kept.value };
+          }
+        }
         if (result.ok) {
           await record(attempt, result.value, true);
           tape({ key, provider: provider.name, model: provider.model(), latency_ms: Date.now() - started, output: result.value, rejections });
