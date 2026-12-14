@@ -9,7 +9,7 @@ const service = vi.fn();
 const up = async (_: string, init: RequestInit) =>
   Response.json({
     model_version: "test",
-    scores: JSON.parse(init.body as string).leads.map((l: { id: string }) => ({ id: l.id, fit_score: 50, contributions: [{ feature: "visits", impact: 0.2 }] })),
+    scores: JSON.parse(init.body as string).leads.map((l: { id: string }) => ({ id: l.id, fit_score: 50, basis: "website_and_source", contributions: [{ feature: "visits", impact: 0.2 }] })),
   });
 beforeEach(() => {
   db = demoBusinessStore(createDemoStore()).db("b");
@@ -51,9 +51,25 @@ describe("leads", () => {
     expect(await listLeads(db)).toHaveLength(before + 1);
   });
 
+  it("keep unknown website numbers unknown instead of calling them zero", () => {
+    const parse = (extra: object) => newLeadSchema.parse({ name: "Asha", phone: "9876543210", ...extra });
+    expect(parse({})).toMatchObject({ visits: null, time_on_site: null, pages_per_visit: null });
+    expect(parse({ visits: "" })).toMatchObject({ visits: null });
+    expect(parse({ visits: "0", time_on_site: "12.6", pages_per_visit: 2.5 })).toMatchObject({ visits: 0, time_on_site: 13, pages_per_visit: 2.5 });
+  });
+
+  it("added by hand get the model's source-only score, even when the service is down", async () => {
+    service.mockRejectedValue(new Error("down"));
+    const { lead, scored } = await createLead(db, newLeadSchema.parse({ name: "Asha", phone: "9876543210", source: "whatsapp" }));
+    expect(scored).toBe(true);
+    const { score } = (await getLead(db, lead.id))!;
+    expect(score!.basis).toBe("source_only");
+    expect(score!.contributions.map((c) => c.feature).toSorted()).toEqual(["do_not_email", "source"]);
+  });
+
   it("are saved even when scoring is down, and can be scored later", async () => {
     service.mockRejectedValue(new Error("down"));
-    const { lead, scored } = await createLead(db, newLeadSchema.parse({ name: "Asha", phone: "12345" }));
+    const { lead, scored } = await createLead(db, newLeadSchema.parse({ name: "Asha", phone: "12345", visits: 999, time_on_site: 1, pages_per_visit: 1 }));
     expect(scored).toBe(false);
     expect((await getLead(db, lead.id))!.lead.priority).toBeNull();
     service.mockImplementation(up);

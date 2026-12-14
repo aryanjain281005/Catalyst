@@ -1,11 +1,12 @@
 import { z } from "zod";
-import type { Lead } from "@/lib/data/types";
+import { FIT_BASES, type Lead } from "@/lib/data/types";
 
 const responseSchema = z.object({
   model_version: z.string(),
   scores: z.array(z.object({
     id: z.string(),
     fit_score: z.number().int().min(0).max(100),
+    basis: z.enum(FIT_BASES),
     contributions: z.array(z.object({
       feature: z.enum(["visits", "time_on_site", "pages_per_visit", "do_not_email", "source"]),
       impact: z.number(),

@@ -1,21 +1,28 @@
-"""Fit score service: five facts in, a score and the reasons behind it out."""
+"""Fit score service: facts about a lead in, a score and the reasons behind it out.
+
+Leads with website data use the full model. Leads without it use a model that only
+knows the source, so nobody is marked down for a website they never visited.
+"""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import numpy as np
 import xgboost as xgb
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
 
-from features import APP_SOURCES, COLUMNS, GROUPS, to_matrix
+from features import APP_SOURCES, GROUPS, SOURCE_ONLY_GROUPS, has_website_data, source_only, to_matrix
 
 ML = Path(__file__).parent.parent
 INFO = json.loads((ML / "artifacts/model-info.json").read_text())
 MODEL = xgb.Booster(model_file=ML / "artifacts/model.json")
+SOURCE_MODEL = xgb.Booster(model_file=ML / "artifacts/source-model.json")
+
+Basis = Literal["website_and_source", "source_only"]
 
 app = FastAPI(title="GrowthLoop Fit score", version=INFO["model_version"])
 
@@ -43,6 +50,7 @@ class Contribution(BaseModel):
 class Score(BaseModel):
     id: str
     fit_score: Annotated[int, Field(ge=0, le=100)]
+    basis: Basis = Field(description="Which facts the score could use")
     contributions: list[Contribution] = Field(description="Largest effect first")
 
 
@@ -61,15 +69,29 @@ def model_info() -> dict:
     return INFO
 
 
+def predict(model: xgb.Booster, x: np.ndarray, groups: dict[str, list[int]]) -> list[tuple[int, list[Contribution]]]:
+    data = xgb.DMatrix(x)
+    results = []
+    # The last SHAP column is the base value, which no group points at.
+    for p, values in zip(model.predict(data), model.predict(data, pred_contribs=True)):
+        parts = [Contribution(feature=name, impact=round(float(np.sum(values[cols])), 4)) for name, cols in groups.items()]
+        results.append((round(float(p) * 100), sorted(parts, key=lambda c: -abs(c.impact))))
+    return results
+
+
 @app.post("/score")
 def score(request: ScoreRequest) -> ScoreResponse:
     rows = [lead.model_dump() | {"source": APP_SOURCES[lead.source]} for lead in request.leads]
-    data = xgb.DMatrix(to_matrix(rows))
-    probability = MODEL.predict(data)
-    shap_values = MODEL.predict(data, pred_contribs=True)[:, : len(COLUMNS)]  # The last column is the base value.
-    scores = []
-    for lead, p, values in zip(request.leads, probability, shap_values):
-        parts = [Contribution(feature=name, impact=round(float(np.sum(values[cols])), 4)) for name, cols in GROUPS.items()]
-        parts.sort(key=lambda c: -abs(c.impact))
-        scores.append(Score(id=lead.id, fit_score=round(float(p) * 100), contributions=parts))
+    full = np.array([has_website_data(row) for row in rows])
+    x = to_matrix(rows)
+    scored: dict[int, tuple[Basis, int, list[Contribution]]] = {}
+    for basis, picked, model, groups in (
+        ("website_and_source", full, MODEL, GROUPS),
+        ("source_only", ~full, SOURCE_MODEL, SOURCE_ONLY_GROUPS),
+    ):
+        if picked.any():
+            part = x[picked] if basis == "website_and_source" else source_only(x[picked])
+            for i, (fit, reasons) in zip(np.flatnonzero(picked), predict(model, part, groups)):
+                scored[int(i)] = (basis, fit, reasons)
+    scores = [Score(id=lead.id, basis=scored[i][0], fit_score=scored[i][1], contributions=scored[i][2]) for i, lead in enumerate(request.leads)]
     return ScoreResponse(model_version=INFO["model_version"], scores=scores)

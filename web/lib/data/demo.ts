@@ -12,10 +12,10 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
   campaign_metrics: () => ({ impressions: 0, clicks: 0, spend: 0 }),
   leads: () => ({
     campaign_id: null, email: null, phone: null, source: "website", origin: "form", status: "new", board_position: 0,
-    interest: "", est_value: 0, visits: 0, time_on_site: 0, pages_per_visit: 0, do_not_email: false,
+    interest: "", est_value: 0, visits: null, time_on_site: null, pages_per_visit: null, do_not_email: false,
     last_contacted_at: null, converted_at: null, is_demo: false,
   }),
-  lead_scores: () => ({ contributions: [], reason: null, next_best_action: null }),
+  lead_scores: () => ({ basis: "website_and_source", contributions: [], reason: null, next_best_action: null }),
   insights: () => ({}),
   copilot_messages: () => ({ content: "", tool_calls: [] }),
   ai_generations: () => ({ run_id: null, agent: null, output: null, attempts: 1, latency_ms: 0 }),

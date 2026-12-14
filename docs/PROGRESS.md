@@ -79,6 +79,9 @@ Last updated: 2026-12-14
 - Fixed: sample messages wrote "a3 poster" instead of "A3 poster"
 - 161 web tests and 16 scoring service tests. New screenshots, PDF, README and icon
 
+### Improvement plan, phase 1: critical fixes
+- Fit no longer treats unknown website data as zero. Website numbers can be empty in the database, and a lead without them is scored by a second model that uses only the lead source (held-out ROC-AUC 0.642, in `ml/reports/metrics.json`). The lead page says what each score is based on, and code rejects AI text about website behaviour nobody measured. Leads added by hand in the keyless demo get this model's real recorded score. 174 web tests and 23 scoring service tests
+
 ## In progress
 - Nothing
 
@@ -115,4 +118,4 @@ Last updated: 2026-12-14
 - Without an AI key, the weekly summary plays only while the sample data is untouched. After changes it says there is no recording.
 
 ## Known bugs
-- Fit is unreliable for leads with no website data, such as most WhatsApp and Instagram leads. Blank website fields are stored as 0, which the model reads as "spent no time on the site". The same WhatsApp lead scores 24 with zeros and 70 with the fields unknown, and the reasons mention a website the lead never visited. Fix: a separate score for leads without website data
+- None known

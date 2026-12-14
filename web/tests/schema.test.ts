@@ -25,9 +25,9 @@ async function as<T = Record<string, unknown>>(role: "anon" | "authenticated", u
   });
 }
 
-beforeAll(async () => {
-  db = new PGlite();
-  // The small part of Supabase's auth schema that our SQL depends on.
+/** An empty database with the small part of Supabase's auth schema that our SQL depends on. */
+async function build(dir: "migrations" | "schemas", files = read(dir)) {
+  const db = new PGlite();
   await db.exec(`
     create role anon; create role authenticated;
     create schema auth;
@@ -36,7 +36,26 @@ beforeAll(async () => {
       $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
   `);
-  for (const sql of read("migrations")) await db.exec(sql);
+  for (const sql of files) await db.exec(sql);
+  return db;
+}
+
+/** Everything a migration could forget: columns, rules, indexes, policies, functions, triggers and grants. */
+async function shape(db: PGlite) {
+  const queries = [
+    `select table_name, column_name, data_type, is_nullable, column_default from information_schema.columns where table_schema = 'public' order by 1, 2`,
+    `select conrelid::regclass::text, pg_get_constraintdef(oid) from pg_constraint where connamespace = 'public'::regnamespace order by 1, 2`,
+    `select tablename, regexp_replace(indexdef, 'INDEX \\S+ ON', 'INDEX ON') as def from pg_indexes where schemaname = 'public' order by 1, 2`,
+    `select tablename, policyname, cmd, roles::text, qual, with_check from pg_policies order by 1, 2`,
+    `select proname, pg_get_functiondef(oid) from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace) order by 1`,
+    `select tgrelid::regclass::text, pg_get_triggerdef(oid) from pg_trigger where not tgisinternal order by 1, 2`,
+    `select table_name, grantee, privilege_type from information_schema.table_privileges where table_schema = 'public' order by 1, 2, 3`,
+  ];
+  return Promise.all(queries.map(async (q) => (await db.query(q)).rows));
+}
+
+beforeAll(async () => {
+  db = await build("migrations");
   await db.exec(`
     insert into auth.users values
       ('${A}', 'a@example.com', '{"full_name":"Owner A"}'),
@@ -49,9 +68,24 @@ beforeAll(async () => {
 });
 
 describe("database schema", () => {
-  it("has a first migration identical to the declarative schema files", () => {
-    expect(read("migrations")[0]).toBe(read("schemas").join(""));
-  });
+  it("ends up the same through the migrations as in the declarative schema files", async () => {
+    expect(await shape(db)).toEqual(await shape(await build("schemas")));
+  }, 30_000);
+
+  it("stops treating unmeasured website numbers as zero", async () => {
+    const [first, fix] = read("migrations");
+    const fresh = await build("migrations", [first]);
+    await fresh.exec(`
+      insert into auth.users values ('${A}', 'a@example.com', '{}');
+      insert into businesses (owner_id, name) values ('${A}', 'Shop');
+      insert into leads (business_id, name) select id, 'By hand' from businesses;
+      insert into leads (business_id, name, visits, time_on_site, pages_per_visit) select id, 'Tracked', 2, 90, 1.5 from businesses;
+      insert into lead_scores (business_id, lead_id, fit_score, model_version) select business_id, id, 24, 'old' from leads;
+    `);
+    await fresh.exec(fix);
+    expect((await fresh.query("select name, visits, (select count(*)::int from lead_scores s where s.lead_id = l.id) as scores from leads l order by name")).rows)
+      .toEqual([{ name: "By hand", visits: null, scores: 0 }, { name: "Tracked", visits: 2, scores: 1 }]);
+  }, 30_000);
 
   it("copies new and changed auth users into profiles", async () => {
     await db.exec(`update auth.users set email = 'new@example.com' where id = '${A}'`);

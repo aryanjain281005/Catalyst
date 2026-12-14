@@ -64,7 +64,7 @@ The full write-up is in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md), also as 
 
 | Score | Where it comes from |
 |---|---|
-| **Fit** | An XGBoost model trained on 7,392 leads from a public dataset. It reached a ROC-AUC of 0.825 on the 1,848 leads held back for testing ([metrics](ml/reports/metrics.json)). SHAP values show what moved each score |
+| **Fit** | An XGBoost model trained on 7,392 leads from a public dataset. It reached a ROC-AUC of 0.825 on the 1,848 leads held back for testing ([metrics](ml/reports/metrics.json)). SHAP values show what moved each score. Leads with no website data, such as most WhatsApp and Instagram ones, use a weaker model that knows only the source (0.642), and their page says so |
 | **Engagement** | Points for opens, clicks, replies, visits and quote requests. Each loses half its value every 14 days |
 | **Priority** | 60% Fit and 40% Engagement. This is what the lead list sorts by |
 
@@ -81,9 +81,9 @@ The training data comes from an online education company, not a print shop. Trea
 
 ## Optional extras
 
-**Score leads you add yourself.** Start the [scoring service](ml/README.md). The sample leads already carry real scores from the model.
+**Score leads with website data yourself.** Start the [scoring service](ml/README.md). The sample leads already carry real scores from the model, and so does any lead added without website data.
 
-**Use your own database.** Create a free [Supabase](https://supabase.com) project, run [the migration](supabase/migrations/20261214000000_init.sql) in its SQL editor, fill in the two Supabase values in `web/.env.local`, and run `npm run dev` in `web`.
+**Use your own database.** Create a free [Supabase](https://supabase.com) project, run the files in [supabase/migrations](supabase/migrations) in order in its SQL editor, fill in the two Supabase values in `web/.env.local`, and run `npm run dev` in `web`.
 
 **Put it online.** See [docs/DEPLOY.md](docs/DEPLOY.md).
 

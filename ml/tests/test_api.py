@@ -53,8 +53,29 @@ def test_opting_out_never_raises_the_score():
     assert score(do_not_email=True)["fit_score"] <= score()["fit_score"]
 
 
-def test_missing_numbers_are_accepted():
-    assert 0 <= score(visits=None, time_on_site=None, pages_per_visit=None)["fit_score"] <= 100
+NO_SITE = {"visits": None, "time_on_site": None, "pages_per_visit": None}
+
+
+@pytest.mark.parametrize("source", list(APP_SOURCES))
+def test_leads_without_website_data_use_the_source_only_model(source):
+    result = score(source=source, **NO_SITE)
+    assert result["basis"] == "source_only"
+    assert {c["feature"] for c in result["contributions"]} == {"source", "do_not_email"}
+    assert score(source=source, do_not_email=True, **NO_SITE)["fit_score"] <= result["fit_score"]
+
+
+def test_partly_known_website_data_is_not_guessed_at():
+    assert score()["basis"] == "website_and_source"
+    for missing in NO_SITE:
+        assert score(**{missing: None})["basis"] == "source_only"
+
+
+def test_mixed_batches_keep_their_order_and_match_single_scores():
+    leads = [lead(id=str(i), source="whatsapp" if i % 3 else "google", **(NO_SITE if i % 2 else {})) for i in range(40)]
+    batch = client.post("/score", json={"leads": leads}).json()["scores"]
+    assert [s["id"] for s in batch] == [l["id"] for l in leads]
+    for sent, got in zip(leads, batch):
+        assert got == client.post("/score", json={"leads": [sent]}).json()["scores"][0]
 
 
 @pytest.mark.parametrize("bad", [{"visits": -1}, {"source": "carrier pigeon"}, {"surprise": 1}])

@@ -84,6 +84,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
               <p className="mt-1 text-sm text-muted-foreground">How much this lead resembles ones that bought, according to the trained model.</p>
               {score && (
                 <>
+                  {score.basis === "source_only" && <p className="mt-3 text-sm font-semibold">Based on lead source only. We have no website data for this lead.</p>}
                   <ul className="mt-4 grid gap-4">
                     {score.contributions.map((c) => {
                       const width = (Math.abs(c.impact) / strongest) * 50;

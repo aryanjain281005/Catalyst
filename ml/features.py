@@ -1,4 +1,4 @@
-"""The five features the live model uses, and how the training data maps onto them.
+"""The features the two live models use, and how the training data maps onto them.
 
 Only facts known when a lead arrives are allowed. Anything that happens later
 (opens, replies, staff notes) belongs to the Engagement score in the web app.
@@ -44,6 +44,19 @@ COLUMNS = NUMERIC + ["do_not_email"] + [f"source={s}" for s in SOURCES]
 # The four numbers and flags explain themselves; the source columns explain together.
 GROUPS = {name: [COLUMNS.index(name)] for name in NUMERIC + ["do_not_email"]}
 GROUPS["source"] = [COLUMNS.index(f"source={s}") for s in SOURCES]
+
+# A lead from a chat or a phone call has no website data. "Unknown" is not the same
+# as "spent no time", so those leads get a model that never looks at the website.
+SOURCE_ONLY = [c for c in COLUMNS if c not in NUMERIC]
+SOURCE_ONLY_GROUPS = {"do_not_email": [SOURCE_ONLY.index("do_not_email")], "source": [SOURCE_ONLY.index(f"source={s}") for s in SOURCES]}
+
+
+def has_website_data(row: dict) -> bool:
+    return all(row.get(name) is not None for name in NUMERIC)
+
+
+def source_only(x: np.ndarray) -> np.ndarray:
+    return x[:, [COLUMNS.index(c) for c in SOURCE_ONLY]]
 
 
 def to_matrix(rows: list[dict]) -> np.ndarray:

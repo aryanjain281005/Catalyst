@@ -153,6 +153,8 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
       c === data.campaigns[1] ? interest.name === "Bulk event posters"
         : c === data.campaigns[2] ? interest.name === "Framed poster"
           : src.source === "instagram");
+    // Someone who wrote on WhatsApp or Instagram has no website numbers, unless they also browsed the site.
+    const measured = src.source === "whatsapp" ? visits > 1 : src.source === "instagram" ? visits > 3 : true;
     const leadId = uuid();
     const lead: Lead = {
       id: leadId, business_id: businessId, created_at: created.toISOString(),
@@ -163,7 +165,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
       source: src.source, origin: pick(src.origins), status: "new", board_position: 0,
       interest: interest.name,
       est_value: Math.round(between(interest.value[0], interest.value[1])),
-      visits, time_on_site: timeOnSite, pages_per_visit: pages,
+      ...(measured ? { visits, time_on_site: timeOnSite, pages_per_visit: pages } : { visits: null, time_on_site: null, pages_per_visit: null }),
       do_not_email: false, last_contacted_at: null, converted_at: null, is_demo: true,
     };
 
@@ -194,7 +196,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
         move("contacted", new Date(clock + 60_000));
         if (random() < 0.35 + warmth * 0.6) log("message_opened", direct, later(0.5, 20), "Opened the first reply");
         if (random() < warmth * 0.7) log("link_clicked", direct, later(0.1, 2), "Opened the poster catalogue");
-        if (random() < warmth * 0.7) log("site_visit", "website", later(1, 24), `Came back to look at ${interest.name}`);
+        if (random() < warmth * 0.7) log("site_visit", "website", later(1, 24), `Looked at ${interest.name} on the site`);
         if (random() < warmth * 1.05) {
           if (log("reply_received", direct, later(1, 20), "Replied with a question about delivery time")) {
             move("qualified", later(0.5, 6));

@@ -77,9 +77,10 @@ export type Lead = Base & {
   board_position: number;
   interest: string;
   est_value: number;
-  visits: number;
-  time_on_site: number;
-  pages_per_visit: number;
+  /** Website numbers are null when nobody measured them. Null is not zero. */
+  visits: number | null;
+  time_on_site: number | null;
+  pages_per_visit: number | null;
   do_not_email: boolean;
   last_contacted_at: string | null;
   converted_at: string | null;
@@ -87,6 +88,9 @@ export type Lead = Base & {
 };
 
 export type FitFeature = "visits" | "time_on_site" | "pages_per_visit" | "do_not_email" | "source";
+/** What a Fit score could look at: the website numbers too, or only where the lead came from. */
+export const FIT_BASES = ["website_and_source", "source_only"] as const;
+export type FitBasis = (typeof FIT_BASES)[number];
 /** A SHAP value in log-odds: above zero raised the score, below zero lowered it. */
 export type Contribution = { feature: FitFeature; impact: number };
 
@@ -94,6 +98,7 @@ export type LeadScore = Base & {
   lead_id: string;
   fit_score: number;
   model_version: string;
+  basis: FitBasis;
   contributions: Contribution[];
   reason: string | null;
   next_best_action: string | null;

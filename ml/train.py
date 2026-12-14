@@ -33,7 +33,7 @@ from sklearn.model_selection import GridSearchCV, RepeatedStratifiedKFold, Strat
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from features import CAPS, COLUMNS, DATASET_SOURCES, GROUPS, NUMERIC, to_matrix
+from features import CAPS, COLUMNS, DATASET_SOURCES, GROUPS, NUMERIC, SOURCE_ONLY, source_only, to_matrix
 
 HERE = Path(__file__).parent
 CSV = HERE / "data/raw/Lead Scoring.csv"
@@ -160,6 +160,17 @@ def charts(y, scores: dict[str, np.ndarray], threshold: float, matrix, model, x_
     save(fig, "shap_summary.png")
 
 
+def summary_of(search: GridSearchCV, p: np.ndarray, truth: np.ndarray) -> dict:
+    return {
+        "settings": search.best_params_,
+        "cv_auc_mean": round(float(search.best_score_), 4),
+        "cv_auc_std": round(float(search.cv_results_["std_test_score"][search.best_index_]), 4),
+        "test_auc": round(float(roc_auc_score(truth, p)), 4),
+        "test_average_precision": round(float(average_precision_score(truth, p)), 4),
+        "test_brier": round(float(brier_score_loss(truth, p)), 4),
+    }
+
+
 def main() -> None:
     REPORTS.mkdir(exist_ok=True)
     ARTIFACTS.mkdir(exist_ok=True)
@@ -194,20 +205,20 @@ def main() -> None:
     top = np.argsort(-scores["XGBoost"])[: len(test) // 5]
 
     def summary(name: str) -> dict:
-        p = scores[name]
-        search = searches[name]
-        return {
-            "settings": search.best_params_,
-            "cv_auc_mean": round(float(search.best_score_), 4),
-            "cv_auc_std": round(float(search.cv_results_["std_test_score"][search.best_index_]), 4),
-            "test_auc": round(float(roc_auc_score(y[test], p)), 4),
-            "test_average_precision": round(float(average_precision_score(y[test], p)), 4),
-            "test_brier": round(float(brier_score_loss(y[test], p)), 4),
-        }
+        return summary_of(searches[name], scores[name], y[test])
+
+    # The same split and search, without any website numbers. Used for leads that have none.
+    simple = GridSearchCV(
+        boosted().set_params(monotone_constraints=tuple(MONOTONE[COLUMNS.index(c)] for c in SOURCE_ONLY)),
+        {"max_depth": [2, 3], "n_estimators": [50, 100, 200], "min_child_weight": [1, 10]}, cv=cv, scoring="roc_auc", n_jobs=-1)
+    simple.fit(source_only(x[train]), y[train])
+    simple_p = simple.predict_proba(source_only(x[test]))[:, 1]
 
     model = best.best_estimator_
-    model.get_booster().save_model(ARTIFACTS / "model.json")
-    version = "fit-" + hashlib.sha256((ARTIFACTS / "model.json").read_bytes()).hexdigest()[:8]
+    files = {"model.json": model, "source-model.json": simple.best_estimator_}
+    for name, fitted in files.items():
+        fitted.get_booster().save_model(ARTIFACTS / name)
+    version = "fit-" + hashlib.sha256(b"".join((ARTIFACTS / name).read_bytes() for name in files)).hexdigest()[:8]
     metrics = {
         "model_version": version,
         "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -222,6 +233,11 @@ def main() -> None:
         "features": NUMERIC + ["do_not_email", "source"], "caps": CAPS,
         "models": {name: summary(name) for name in searches},
         "chosen": "XGBoost",
+        "source_only": {
+            "why": "Scores leads with no website data, from source and email opt-out alone",
+            "features": ["do_not_email", "source"],
+            **summary_of(simple, simple_p, y[test]),
+        },
         "at_threshold": {
             "threshold": threshold,
             "precision": round(float(precision_score(y[test], scores["XGBoost"] >= threshold)), 4),
@@ -234,7 +250,7 @@ def main() -> None:
         "cv_auc_if_we_had_used": what_if(raw, x, y, train, best.best_params_),
     }
     (REPORTS / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
-    (ARTIFACTS / "model-info.json").write_text(json.dumps({"model_version": version, "trained_at": metrics["trained_at"], "test_auc": metrics["models"]["XGBoost"]["test_auc"]}, indent=2) + "\n")
+    (ARTIFACTS / "model-info.json").write_text(json.dumps({"model_version": version, "trained_at": metrics["trained_at"], "test_auc": metrics["models"]["XGBoost"]["test_auc"], "source_only_test_auc": metrics["source_only"]["test_auc"]}, indent=2) + "\n")
     charts(y[test], scores, threshold, matrix, model, x[test])
     print(json.dumps(metrics, indent=2))
 

@@ -125,7 +125,7 @@ We built the core loop first, then added depth. Each phase ended with a working 
 5. If anything fails, the reply goes back with the reason. After three attempts the next model takes over.
 6. The result is saved as a draft for a person to approve.
 
-**How we tested.** 177 automated tests pass: 161 for the web app and 16 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check, the campaign steps, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
+**How we tested.** 197 automated tests pass: 174 for the web app and 23 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check, the campaign steps, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
 
 ## 7. AI/ML Model Details
 
@@ -150,7 +150,9 @@ We compared logistic regression with XGBoost. Settings were chosen by cross-vali
 | Brier score (lower is better) | 0.1752 | **0.1593** |
 | Cross-validated ROC-AUC | 0.8017 ± 0.0095 | 0.8261 ± 0.0093 |
 
-At the threshold of 0.35, chosen on training data only, precision is 0.720, recall is 0.718 and F1 is 0.719. Of the fifth of test leads that scored highest, 80.2% converted, which is 2.08 times the average rate.
+**Leads with no website data.** Someone who writes on WhatsApp has never been measured on a website, and "unknown" is not the same as "spent no time there". Those leads get a second XGBoost model, trained on the same split, that sees only the lead source and the email opt-out. It is weaker, and we say so: a held-out ROC-AUC of 0.642 (cross-validated 0.664 ± 0.013). The lead page states which facts a score is based on, and code stops the AI from mentioning website behaviour that nobody measured.
+
+For the full model, at the threshold of 0.35, chosen on training data only, precision is 0.720, recall is 0.718 and F1 is 0.719. Of the fifth of test leads that scored highest, 80.2% converted, which is 2.08 times the average rate.
 
 <div class="pair">
 
@@ -178,7 +180,7 @@ At the threshold of 0.35, chosen on training data only, precision is 0.720, reca
 
 | Task | What the AI does | What code enforces |
 |---|---|---|
-| Score explanation | Turns the reasons into plain English with one next step | No guessed gender |
+| Score explanation | Turns the reasons into plain English with one next step | No guessed gender, no website behaviour we never measured |
 | Follow-ups | Writes 1 to 4 messages | Channels, length, prices, no discounts, no talk of tracking |
 | Campaign agents | Plan, research, write, review | Findings cite a numbered fact and use only its numbers |
 | Content and captions | Posts, emails, blog posts, ads, rewrites | Platform limits, prices, no invented evidence |
@@ -204,7 +206,7 @@ The Copilot has six tools: search leads, read a lead, read results, draft follow
 
 The licence is listed as unknown on Kaggle. We link to the dataset and don't include it in our repository.
 
-**Cleaning.** Source names were joined into six groups. Very large values were capped at fixed limits. Missing values are handled by the model. Columns filled in by staff, and ones that describe behaviour after a lead arrived, were left out.
+**Cleaning.** Source names were joined into six groups. Very large values were capped at fixed limits. Missing values are handled by the model during training. In use, a lead missing any website number goes to the source-only model. Columns filled in by staff, and ones that describe behaviour after a lead arrived, were left out.
 
 **Limits.** The data comes from an online education company, not a poster shop. Fit is a good way to rank leads, not a promise of how likely one is to buy. Only 58 of the rows came from social media, so the effect of Instagram is weakly supported. A business should retrain the model once it has enough closed leads of its own.
 
@@ -270,6 +272,8 @@ The same screens on a phone:
 ## 11. Challenges Faced
 
 **A tempting data leak.** The dataset has columns that staff filled in while working on a lead. Using them would have raised our ROC-AUC from 0.827 to 0.958. They hint at the answer and don't exist when a lead arrives, so we measured their effect, reported it and left them out.
+
+**A score for "unknown".** Late in the project we sent the same WhatsApp lead to the model twice. With its blank website fields stored as zero it scored 24. With them marked unknown it scored 70. Neither was true, and the reasons talked about a website the lead had never visited. We made unknown a real value in the database, trained a separate model for those leads and show which facts each score used.
 
 **AI that invents.** In our test runs, drafts cited evidence that didn't exist, reused our sample lines word for word and mentioned what people did online. Better prompts helped but were not enough. Code now checks every text and returns it with the exact reason.
 

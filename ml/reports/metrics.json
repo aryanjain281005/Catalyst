@@ -1,6 +1,6 @@
 {
-  "model_version": "fit-68479762",
-  "trained_at": "2026-12-14T08:45:31+00:00",
+  "model_version": "fit-9a033348",
+  "trained_at": "2026-12-14T11:41:17+00:00",
   "dataset": {
     "name": "Lead Scoring Dataset (X Education), kaggle.com/datasets/amritachatterjee09/lead-scoring-dataset",
     "licence": "Listed as unknown on Kaggle, so the file is not redistributed",
@@ -56,6 +56,23 @@
     }
   },
   "chosen": "XGBoost",
+  "source_only": {
+    "why": "Scores leads with no website data, from source and email opt-out alone",
+    "features": [
+      "do_not_email",
+      "source"
+    ],
+    "settings": {
+      "max_depth": 3,
+      "min_child_weight": 1,
+      "n_estimators": 200
+    },
+    "cv_auc_mean": 0.6644,
+    "cv_auc_std": 0.0127,
+    "test_auc": 0.642,
+    "test_average_precision": 0.5237,
+    "test_brier": 0.216
+  },
   "at_threshold": {
     "threshold": 0.35,
     "precision": 0.7197,

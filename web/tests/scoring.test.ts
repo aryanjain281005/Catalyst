@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SCORING_RULES, generateDemoData } from "@/lib/data/generator";
 import { band, engagement, priority } from "@/lib/scoring";
+import { mentionsSiteBehaviour } from "@/lib/scoring/describe";
 
 const now = new Date("2026-12-14T12:00:00Z");
 const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
@@ -52,6 +53,27 @@ describe("recorded demo scores", () => {
       expect(data.lead_scores).toHaveLength(data.leads.length);
     }
   });
+});
+
+describe("leads without website data", () => {
+  const data = generateDemoData({ businessId: "b", now });
+  const score = new Map(data.lead_scores.map((s) => [s.lead_id, s]));
+  const blind = data.leads.filter((l) => l.visits === null);
+
+  it("exist in the demo, and none of them shows a reason about the website", () => {
+    expect(blind.length).toBeGreaterThan(20);
+    for (const lead of data.leads) {
+      const { basis, contributions } = score.get(lead.id)!;
+      expect(basis).toBe(lead.visits === null ? "source_only" : "website_and_source");
+      if (lead.visits === null) expect(contributions.map((c) => c.feature).filter((f) => f !== "source" && f !== "do_not_email")).toEqual([]);
+    }
+  });
+  it.each([
+    "Asha spent no time on your site.", "They visited your website twice.", "Low website activity lowered the score.", "The site shows few visits.", "Viewed 3 pages per visit.",
+  ])("may not be explained with: %s", (text) => expect(mentionsSiteBehaviour(text)).toBe(true));
+  it.each([
+    "Asha found you on Instagram and asked for a quote.", "Send a WhatsApp message this morning with the price.", "They came straight to your website.", "It's time to send a quote.",
+  ])("may be explained with: %s", (text) => expect(mentionsSiteBehaviour(text)).toBe(false));
 });
 
 describe("the score drawing", () => {

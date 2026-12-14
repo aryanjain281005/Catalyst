@@ -27,7 +27,7 @@ export function AddLead() {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add a lead</DialogTitle>
-          <DialogDescription>Website numbers are optional, but they make the Fit score more accurate.</DialogDescription>
+          <DialogDescription>Add an email or a phone number so you can reach them.</DialogDescription>
         </DialogHeader>
         <form className="grid gap-4" onSubmit={(e) => {
           e.preventDefault();
@@ -57,11 +57,6 @@ export function AddLead() {
             {field("est_value", "Order value in ₹", { type: "number", min: 0 })}
           </div>
           {field("interest", "Interested in", { maxLength: 200 })}
-          <div className="grid gap-4 sm:grid-cols-3">
-            {field("visits", "Site visits", { type: "number", min: 0 })}
-            {field("time_on_site", "Seconds on site", { type: "number", min: 0 })}
-            {field("pages_per_visit", "Pages per visit", { type: "number", min: 0, step: "0.1" })}
-          </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="do_not_email" className="size-4 accent-primary" /> Doesn&rsquo;t want email</label>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button type="submit" disabled={pending} className="justify-self-end px-4">{pending ? "Adding…" : "Add lead"}</Button>
