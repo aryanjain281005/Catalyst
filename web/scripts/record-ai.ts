@@ -7,13 +7,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { askCopilot } from "@/lib/copilot";
 import { createDemoStore, demoBusinessStore } from "@/lib/data/demo";
 import type { Insight } from "@/lib/data/types";
-import { CAMPAIGN_EXAMPLE, CHAT_EXAMPLE, CONTENT_EXAMPLES, COPILOT_EXAMPLES, LEAD_EXAMPLES } from "@/lib/llm/examples";
+import { CAMPAIGN_EXAMPLE, CHAT_EXAMPLE, CONTENT_EXAMPLES, COPILOT_EXAMPLES, LEAD_EXAMPLES, TEST_EXAMPLE } from "@/lib/llm/examples";
 import { recordingKey, startTape, type Recording } from "@/lib/llm/recorded";
 import { analyticsFacts, checkNarrative, getAnalytics, writeInsight } from "@/lib/services/analytics";
 import { nextStep, startRun, startRunSchema } from "@/lib/services/campaigns";
 import { chatSchema, readChat } from "@/lib/services/chat-intake";
 import { contentRequestSchema, createContent } from "@/lib/services/content";
 import { draftFollowups } from "@/lib/services/followups";
+import { versionsSchema, writeVersions } from "@/lib/services/message-tests";
 import { writeBriefs } from "@/lib/services/posters";
 import { explainLead, listLeads } from "@/lib/services/leads";
 import { suggestCaptions, TWEAKS } from "@/lib/services/posts";
@@ -43,6 +44,8 @@ async function chat({ db, business, now }: Shop, message: string, lead_id: strin
 async function campaign({ db, business, now }: Shop, input: unknown) {
   let run = (await startRun(db, startRunSchema.parse(input)))!;
   while (run.current_step !== "done") run = (await nextStep(db, business, run.id, now))!;
+  const posts = await db.list("social_posts", { eq: { campaign_id: run.campaign_id! } });
+  if (!posts.every((p) => p.poster_brief)) throw new Error("the posters have no brief");
 }
 
 async function main() {
@@ -70,6 +73,7 @@ async function main() {
       const { goal, budget, days, platforms } = CAMPAIGN_EXAMPLE;
       await campaign(s, { segment_id: segment.id, goal, budget, days, platforms });
     }],
+    ["versions example", (s) => writeVersions(s.db, s.business, versionsSchema.parse(TEST_EXAMPLE))],
     ["chat example", async (s) => console.log("   ", JSON.stringify(await readChat(s.db, s.business, chatSchema.parse({ text: CHAT_EXAMPLE }))))],
     ...CONTENT_EXAMPLES.map((c): [string, (s: Shop) => Promise<unknown>] => [`content ${c.type} ${c.topic}`, async (s) => {
       const item = await createContent(s.db, s.business, contentRequestSchema.parse(c), s.now);

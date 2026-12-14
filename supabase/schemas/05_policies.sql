@@ -16,7 +16,7 @@ declare
 begin
   foreach t in array array[
     'segments', 'campaigns', 'campaign_runs', 'campaign_metrics', 'leads', 'lead_scores', 'fit_models',
-    'scoring_rules', 'lead_activities', 'sequences', 'followup_messages', 'content_items',
+    'scoring_rules', 'lead_activities', 'sequences', 'message_tests', 'followup_messages', 'content_items',
     'social_posts', 'insights', 'copilot_messages', 'ai_generations'
   ] loop
     execute format('alter table public.%I enable row level security', t);

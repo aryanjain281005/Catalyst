@@ -86,6 +86,7 @@ function Message({ message: m, lead, last }: { message: FollowupMessage; lead: S
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-sm">
           <span className="font-medium">{label(m.channel)}</span>
           <span className={`rounded-sm px-2 py-0.5 text-xs font-medium ${status.className}`}>{status.text(m)}</span>
+          {m.test_id && m.version && <Link href="/followups/tests" className="rounded-sm bg-secondary px-2 py-0.5 text-xs font-medium underline-offset-2 hover:underline">Version {m.version.toUpperCase()} of a test</Link>}
         </div>
         {mode === "edit" ? (
           <EditForm message={m} onDone={() => setMode("view")} />

@@ -82,8 +82,10 @@ describe("copilot", () => {
     const events = await ask("Write to both and schedule it", model(call("draft_followups", { lead_ids: [ref(a.id), ref(b.id)], goal: "Get a reply" }), call("schedule_followups"), say("Two drafts are ready to approve.")));
     expect(events.at(-1)).toEqual({ type: "answer", text: "Two drafts are ready to approve.", recorded: false });
     for (const lead of [a, b]) {
-      expect(await db.list("sequences", { eq: { lead_id: lead.id } })).toMatchObject([{ status: "draft" }]);
-      expect((await db.list("followup_messages", { eq: { lead_id: lead.id } })).map((x) => x.status)).toEqual(["draft", "draft"]);
+      // The sample data gives some leads a finished follow-up from before.
+      const open = (await db.list("sequences", { eq: { lead_id: lead.id } })).filter((s) => s.status !== "completed");
+      expect(open).toMatchObject([{ status: "draft" }]);
+      expect((await db.list("followup_messages", { eq: { sequence_id: open[0].id } })).map((x) => x.status)).toEqual(["draft", "draft"]);
     }
   });
 
@@ -92,7 +94,7 @@ describe("copilot", () => {
     const [draft] = await db.insert("sequences", [{ lead_id: lead.id, goal: "Mine", status: "draft" }]);
     const m = model(call("draft_followups", { lead_ids: [ref(lead.id)], goal: "Other" }), say("There is a draft already."));
     await ask("Write to them", m);
-    expect(await db.list("sequences", { eq: { lead_id: lead.id } })).toMatchObject([{ id: draft.id, goal: "Mine" }]);
+    expect((await db.list("sequences", { eq: { lead_id: lead.id } })).filter((s) => s.status !== "completed")).toMatchObject([{ id: draft.id, goal: "Mine" }]);
     expect(JSON.stringify(m.seen[1].messages)).toContain("nothing was written");
   });
 

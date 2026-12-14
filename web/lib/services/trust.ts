@@ -4,7 +4,7 @@ import { label } from "@/lib/format";
 import { allRecordings } from "@/lib/llm/recorded";
 
 const TASKS: Record<string, string> = {
-  lead_explanation: "Lead explanation", followup_sequence: "Follow-ups", weekly_insights: "Weekly summary", caption_suggestions: "Caption ideas", poster_brief: "Poster brief",
+  lead_explanation: "Lead explanation", followup_sequence: "Follow-ups", weekly_insights: "Weekly summary", caption_suggestions: "Caption ideas", poster_brief: "Poster brief", message_versions: "Two versions",
   copilot: "Copilot answer", chat_intake: "Pasted chat", content_social: "Social posts", content_email: "Email", content_blog: "Blog post", content_ad: "Ad",
 };
 export const taskName = (kind: string, agent: string | null) => (agent ? `Campaign ${agent}` : TASKS[kind] ?? label(kind));

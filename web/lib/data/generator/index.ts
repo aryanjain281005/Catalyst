@@ -1,7 +1,8 @@
 import { DAY_MS, indiaDay, indiaTime } from "@/lib/time";
 import type {
-  ActivityChannel, ActivityType, BuyerType, DemoData, Lead, LeadOrigin, LeadSource, LeadStatus, Platform,
+  ActivityChannel, ActivityType, BuyerType, DemoData, Lead, LeadOrigin, LeadSource, LeadStatus, MessageTest, Platform, Version,
 } from "../types";
+import { fill } from "@/lib/outreach";
 import { recordedScore } from "./recorded-scores";
 import { FIRST_NAMES, LAST_NAMES, POSTS } from "./text";
 
@@ -12,6 +13,12 @@ const LEAD_COUNT = 168;
 const SPEAKS: Record<string, Lead["language"]> = { "Jaya Kapoor": "hindi", "Riya Mishra": "hinglish" };
 const DAYS = 30;
 const SEED = 20261214;
+
+const TEST_DAYS = 12;
+const HELLO = {
+  body_a: "Hi {name}, thanks for asking about the {product}. Do you have a picture ready to print?",
+  body_b: "Hi {name}, about your {product}: is it for you, a friend or an event?",
+};
 
 /** Small seeded random generator (mulberry32), so demo mode looks the same on every start. */
 function seeded(seed: number) {
@@ -96,7 +103,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
 
   const data: DemoData = {
     segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], leads: [], lead_scores: [], fit_models: [], ai_generations: [], scoring_rules: [], lead_activities: [],
-    sequences: [], followup_messages: [], content_items: [], social_posts: [], insights: [], copilot_messages: [],
+    sequences: [], message_tests: [], followup_messages: [], content_items: [], social_posts: [], insights: [], copilot_messages: [],
   };
 
   data.scoring_rules = DEFAULT_SCORING_RULES.map((r) => ({ ...base(start), ...r, half_life_days: 14, active: true }));
@@ -272,7 +279,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
       data.followup_messages.push({
         ...base(created), sequence_id: sequence.id, lead_id: lead.id, step: s + 1, channel,
         subject: channel === "email" ? `Your ${product}` : null, body, scheduled_at: at,
-        status: sent ? "sent_mock" : state === "draft" ? "draft" : due ? "due" : "scheduled", channel_action: null, error: null, claimed_at: null, created_by: "demo", recorded: false,
+        status: sent ? "sent_mock" : state === "draft" ? "draft" : due ? "due" : "scheduled", channel_action: null, error: null, claimed_at: null, created_by: "demo", recorded: false, test_id: null, version: null,
       });
       if (!sent) return;
       lead.last_contacted_at = at;
@@ -281,6 +288,35 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
       });
     });
   });
+
+  // A test of the first hello, with every recent lead who was first written to on WhatsApp, split between two
+  // versions. Whether each one replied comes from their own timeline above, so the rates add up to stored rows.
+  const posting = random;
+  random = seeded(SEED + 2); // Its own numbers, so the posts below stay as they were.
+  const begun = indiaTime(now, -TEST_DAYS, 9);
+  const test: MessageTest = {
+    ...base(begun), goal: "Say hello and find out what they need", step: 1, channel: "whatsapp", subject_a: null, subject_b: null, ...HELLO,
+    status: "running", winner: null, created_by: "demo", recorded: false,
+  };
+  data.message_tests.push(test);
+  let first: Version = "a";
+  let n = 0;
+  for (const lead of data.leads) {
+    const log = data.lead_activities.filter((a) => a.lead_id === lead.id);
+    const hello = log.find((a) => a.type === "message_sent");
+    if (!hello || hello.channel !== "whatsapp" || hello.occurred_at < test.created_at || data.sequences.some((s) => s.lead_id === lead.id)) continue;
+    if (n % 2 === 0) first = random() < 0.5 ? "a" : "b";
+    const version: Version = n++ % 2 === 0 ? first : first === "a" ? "b" : "a";
+    const replied = log.some((a) => a.type === "reply_received" && a.occurred_at > hello.occurred_at);
+    const body = fill(version === "a" ? test.body_a : test.body_b, lead);
+    const sequence = { ...base(new Date(lead.created_at)), lead_id: lead.id, campaign_id: lead.campaign_id, goal: test.goal, open_questions: [], status: "completed" as const };
+    data.sequences.push(sequence);
+    data.followup_messages.push({
+      ...base(new Date(lead.created_at)), sequence_id: sequence.id, lead_id: lead.id, step: 1, channel: "whatsapp", subject: null, body, scheduled_at: hello.occurred_at,
+      status: replied ? "replied" : "sent_mock", channel_action: null, error: null, claimed_at: null, created_by: "demo", recorded: false, test_id: test.id, version,
+    });
+  }
+  random = posting;
 
   // Posts: half already out with results, half planned. Evenings do better, so
   // the planner's "best time" calculation has a pattern to find.

@@ -184,6 +184,25 @@ create table public.sequences (
   foreign key (business_id, campaign_id) references public.campaigns (business_id, id) on delete set null (campaign_id)
 );
 
+-- Two versions of one follow-up message. Leads are split evenly between them.
+create table public.message_tests (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  goal text not null,
+  step int not null check (step between 1 and 4),
+  channel text not null check (channel in ('email', 'whatsapp', 'linkedin')),
+  subject_a text,
+  body_a text not null,
+  subject_b text,
+  body_b text not null,
+  status text not null default 'running' check (status in ('running', 'ended')),
+  winner text check (winner in ('a', 'b')),
+  created_by text not null default 'user' check (created_by in ('user', 'ai', 'demo')),
+  recorded boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique (business_id, id)
+);
+
 create table public.followup_messages (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references public.businesses (id) on delete cascade,
@@ -199,11 +218,15 @@ create table public.followup_messages (
   channel_action text check (channel_action in ('whatsapp_link', 'mailto', 'copied', 'resend')),
   error text,
   claimed_at timestamptz,
+  -- The test this message is part of, and which side it is on.
+  test_id uuid,
+  version text check (version in ('a', 'b')),
   created_by text not null default 'user' check (created_by in ('user', 'ai', 'demo')),
   recorded boolean not null default false,
   created_at timestamptz not null default now(),
   unique (sequence_id, step),
   foreign key (business_id, sequence_id) references public.sequences (business_id, id) on delete cascade,
+  foreign key (business_id, test_id) references public.message_tests (business_id, id) on delete set null (test_id),
   foreign key (business_id, lead_id) references public.leads (business_id, id) on delete cascade
 );
 
@@ -306,6 +329,9 @@ create index on public.followup_messages (claimed_at) where status = 'sending';
 create index on public.social_posts (scheduled_at) where status = 'scheduled';
 create index on public.followup_messages (business_id, sequence_id);
 create index on public.followup_messages (business_id, lead_id);
+create index on public.followup_messages (business_id, test_id);
+-- One running test for each message of a goal.
+create unique index on public.message_tests (business_id, goal, step) where status = 'running';
 create index on public.content_items (business_id, campaign_id);
 create index on public.social_posts (business_id, scheduled_at);
 create index on public.social_posts (business_id, content_item_id);

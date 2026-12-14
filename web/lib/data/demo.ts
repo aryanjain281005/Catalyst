@@ -24,7 +24,8 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
   scoring_rules: () => ({ daily_cap: null, half_life_days: 14, active: true }),
   lead_activities: () => ({ channel: null, body: "", detail: {}, is_demo: false, occurred_at: new Date().toISOString() }),
   sequences: () => ({ open_questions: [], campaign_id: null, goal: "", status: "draft" }),
-  followup_messages: () => ({ channel_action: null, error: null, claimed_at: null, subject: null, scheduled_at: null, status: "draft", created_by: "user", recorded: false }),
+  message_tests: () => ({ subject_a: null, subject_b: null, status: "running", winner: null, created_by: "user", recorded: false }),
+  followup_messages: () => ({ test_id: null, version: null, channel_action: null, error: null, claimed_at: null, subject: null, scheduled_at: null, status: "draft", created_by: "user", recorded: false }),
   content_items: () => ({ campaign_id: null, body: "", status: "draft", created_by: "user", recorded: false }),
   social_posts: () => ({
     content_item_id: null, campaign_id: null, hashtags: [], scheduled_at: null, time_reason: null, poster_brief: null,
@@ -67,6 +68,7 @@ export function demoBusinessStore(store: Store): BusinessStore {
 const ON_REMOVE: { [T in TableName]?: { gone?: TableName[]; emptied?: TableName[]; key: string } } = {
   leads: { key: "lead_id", gone: ["lead_scores", "lead_activities", "sequences", "followup_messages"] },
   sequences: { key: "sequence_id", gone: ["followup_messages"] },
+  message_tests: { key: "test_id", emptied: ["followup_messages"] },
   campaigns: { key: "campaign_id", gone: ["campaign_metrics"], emptied: ["campaign_runs", "leads", "sequences", "content_items", "social_posts"] },
   content_items: { key: "content_item_id", emptied: ["social_posts"] },
   segments: { key: "segment_id", emptied: ["campaigns", "campaign_runs"] },

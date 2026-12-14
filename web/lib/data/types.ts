@@ -182,6 +182,22 @@ export type Sequence = Base & {
   open_questions: string[];
 };
 
+export type Version = "a" | "b";
+/** Two versions of one follow-up message. {name} and {product} are filled in for each lead. */
+export type MessageTest = Base & Writing & {
+  goal: string;
+  step: number;
+  channel: "email" | "whatsapp" | "linkedin";
+  subject_a: string | null;
+  body_a: string;
+  subject_b: string | null;
+  body_b: string;
+  status: "running" | "ended";
+  /** Set when the owner picked one. New drafts then use it. */
+  winner: Version | null;
+  created_by: CreatedBy;
+};
+
 export type FollowupMessage = Base & Writing & {
   sequence_id: string;
   lead_id: string;
@@ -196,6 +212,9 @@ export type FollowupMessage = Base & Writing & {
   error: string | null;
   /** When sending began, to notice a send that was cut off. */
   claimed_at: string | null;
+  /** The test this message is part of, and which side it is on. */
+  test_id: string | null;
+  version: Version | null;
   created_by: CreatedBy;
 };
 
@@ -257,6 +276,7 @@ export type Tables = {
   scoring_rules: ScoringRule;
   lead_activities: LeadActivity;
   sequences: Sequence;
+  message_tests: MessageTest;
   followup_messages: FollowupMessage;
   content_items: ContentItem;
   social_posts: SocialPost;
@@ -269,7 +289,7 @@ export type TableName = keyof Tables;
 /** Parents before children, so rows can be inserted in this order. */
 export const INSERT_ORDER = [
   "segments", "campaigns", "campaign_runs", "campaign_metrics", "leads", "lead_scores", "fit_models", "scoring_rules", "lead_activities",
-  "sequences", "followup_messages", "content_items", "social_posts", "insights", "copilot_messages", "ai_generations",
+  "sequences", "message_tests", "followup_messages", "content_items", "social_posts", "insights", "copilot_messages", "ai_generations",
 ] as const satisfies readonly TableName[];
 
 export type DemoData = { [T in TableName]: Tables[T][] };

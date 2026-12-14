@@ -14,6 +14,9 @@ export const CONTENT_EXAMPLES = [
   { type: "ad", topic: "Framed posters for small cafes", platforms: [], language: "hindi" },
 ] as const;
 
+/** The test form starts here, so the demo without a key can write it. */
+export const TEST_EXAMPLE = { goal: "Get a reply" as string, step: 1, channel: "whatsapp" as "whatsapp" | "email" | "linkedin" };
+
 export const COPILOT_EXAMPLES = [
   "Who should I contact first today?", "Write follow-ups for my two hottest quiet leads",
   "Which campaign made the most money?", "Plan a campaign for campus clubs before the January fests",

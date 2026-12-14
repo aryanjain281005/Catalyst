@@ -25,3 +25,15 @@ export const mailtoLink = (email: string, subject: string, body: string) =>
 /** A file name made from a title, safe on every system. */
 export const fileName = (title: string) =>
   `${title.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "text"}.txt`;
+
+/** Puts the lead's first name and product into a version. */
+export const fill = (text: string, { name, interest }: { name: string; interest: string }) =>
+  text.replaceAll("{name}", name.split(" ")[0]).replaceAll("{product}", interest ? interest[0].toLowerCase() + interest.slice(1) : "order");
+
+export const GOALS = [
+  "Say hello and find out what they need", "Get a reply", "Move them to a quote",
+  "Get a decision on the quote", "Thank them and ask for a review", "Win them back",
+] as const;
+
+/** Sends needed, both versions together, before we suggest one. */
+export const ENOUGH = 20;

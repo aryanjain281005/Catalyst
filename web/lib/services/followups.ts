@@ -10,14 +10,11 @@ import { proseProblem, proseRules, type ProseRules } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
 import { isSent, isWaiting } from "@/lib/status";
 import { catchUp, DAY_MS, indiaTime } from "@/lib/time";
+import { CHANNELS, LENGTH, testedMessage, type Channel } from "./message-tests";
 import { getLead, leadFacts, listLeads, type LeadDetail, type ScoredLead } from "./leads";
 
-export const CHANNELS = ["whatsapp", "email", "linkedin"] as const;
-export type Channel = (typeof CHANNELS)[number];
-export const GOALS = [
-  "Say hello and find out what they need", "Get a reply", "Move them to a quote",
-  "Get a decision on the quote", "Thank them and ask for a review", "Win them back",
-] as const;
+export { GOALS } from "@/lib/outreach";
+export { CHANNELS, type Channel } from "./message-tests";
 
 export type SequenceView = Sequence & { lead: Pick<Lead, "id" | "name" | "interest" | "status" | "email" | "phone" | "is_demo">; messages: FollowupMessage[] };
 
@@ -47,11 +44,11 @@ type Draft = z.infer<typeof replySchema>["messages"];
 /** Promises an answer later. The owner should answer now instead. */
 const STALLS = /\b(get|come|circle|be|go) back (to you|with)\b|\bback to you (soon|shortly|with)\b|\bworking on (it|that|this|your|the)\b|\blook(ing)? into (it|that|this|your|the)\b|\b(check|find out) and (let you know|tell you|reply)\b|\blet you know (soon|shortly|once|as soon|when we)\b|\b(details|answer|update|information) (soon|shortly|to follow)\b/i;
 
-const LENGTH: Record<Channel, number> = { whatsapp: 350, linkedin: 450, email: 900 };
 /** Rules a schema can't hold: channels, lengths and subjects, then the writing rules every AI text must pass. */
-export function checkDraft(messages: Draft, { channels, count, ...rules }: { channels: Channel[]; count: number } & ProseRules): string | null {
+export function checkDraft(messages: Draft, { channels, count, fixed, ...rules }: { channels: Channel[]; count: number; /** A step the owner already wrote, for a test. */ fixed?: number } & ProseRules): string | null {
   if (messages.length !== count) return `Write exactly ${count} messages, not ${messages.length}.`;
   for (const [i, m] of messages.entries()) {
+    if (i + 1 === fixed) continue;
     const name = `Message ${i + 1}`;
     const text = `${m.subject} ${m.body}`;
     if (!channels.includes(m.channel)) return `${name} uses ${m.channel}. Only use: ${channels.join(", ")}.`;
@@ -96,7 +93,10 @@ export async function draftFollowups(db: Db, business: Business, input: z.infer<
   if (open.some((s) => s.status === "active")) throw new Refused(`${lead.name} already has follow-ups running. Stop those first.`);
 
   const language = lead.language ?? business.language;
-  const { value: { messages, open_questions }, recorded } = await generate(db, {
+  /** A message that is being tested keeps its own words. The AI writes the others around it. */
+  const fixed = await testedMessage(db, lead, { goal: input.goal, count: input.count, channels: reachable, language });
+  const withFixed = (messages: Draft) => messages.map((m, i) => (fixed && i + 1 === fixed.step ? { ...m, channel: fixed.channel, subject: fixed.subject, body: fixed.body } : m));
+  const { value: { messages: written, open_questions }, recorded } = await generate(db, {
     sample: business.is_demo, kind: "followup_sequence",
     about: [lead.name, input.goal, input.count, ...(language === "english" ? [] : [language])],
     fresh: true,
@@ -121,14 +121,16 @@ export async function draftFollowups(db: Db, business: Business, input: z.infer<
     prompt: [
       `Goal: ${input.goal}`,
       `Write ${input.count} messages using only these channels: ${reachable.join(", ")}.`,
+      fixed && `Message ${fixed.step} is already written and goes out on ${fixed.channel} as it is. Copy it, and make the others fit around it:\n${fixed.body}`,
       `Products and prices in rupees:\n${JSON.stringify(business.products)}`,
       `Facts about the lead:\n${JSON.stringify(leadFacts(detail, now), null, 2)}`,
-    ].join("\n\n"),
+    ].filter(Boolean).join("\n\n"),
     check: ({ messages }) => checkDraft(messages, {
-      ...proseRules(business, language), channels: reachable, count: input.count, prices: allowedPrices(business, detail),
+      ...proseRules(business, language), channels: reachable, count: input.count, prices: allowedPrices(business, detail), fixed: fixed?.step,
     }),
   }, providers);
 
+  const messages = withFixed(written);
   // Only now replace an older draft, so a failed attempt never loses it.
   for (const old of open) await removeSequence(db, old.id);
   const times = planTimes(messages, now);
@@ -136,6 +138,7 @@ export async function draftFollowups(db: Db, business: Business, input: z.infer<
   await db.insert("followup_messages", messages.map((m, i) => ({
     sequence_id: sequence.id, lead_id: lead.id, step: i + 1, channel: m.channel, subject: m.channel === "email" ? m.subject : null,
     body: m.body, scheduled_at: times[i], created_by: "ai" as const, recorded,
+    ...(fixed && i + 1 === fixed.step && { created_by: fixed.created_by, recorded: fixed.recorded, test_id: fixed.test_id, version: fixed.version }),
   })));
   return sequence;
 }
@@ -274,6 +277,8 @@ export async function changeMessage(db: Db, business: Business, id: string, chan
   const subject = message.channel === "email" ? change.subject : null;
   return claim({
     body: change.body, scheduled_at: change.scheduled_at, ...(change.body !== message.body && { recorded: false }), subject,
+    // Changed words are no longer the version being tested.
+    ...((change.body !== message.body || subject !== message.subject) && { test_id: null, version: null }),
     ...((change.body !== message.body || subject !== message.subject) && { created_by: "user" as const }),
     ...(message.status !== "draft" && { status: "scheduled" as const, error: null }),
   });
