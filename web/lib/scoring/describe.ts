@@ -1,4 +1,6 @@
-import type { FitFeature, Lead } from "@/lib/data/types";
+import type { FitFeature, Lead, LeadSource } from "@/lib/data/types";
+import { label } from "@/lib/format";
+import type { OwnContribution } from "./own-model";
 
 const SOURCE: Record<Lead["source"], string> = {
   instagram: "Found you on Instagram",
@@ -22,6 +24,17 @@ export function describeFact(feature: FitFeature, lead: Lead): string {
     }
     case "pages_per_visit": return lead.pages_per_visit === null ? "No record of pages viewed" : lead.pages_per_visit === 0 ? "Viewed no pages" : `Viewed ${lead.pages_per_visit} pages per visit`;
     case "do_not_email": return lead.do_not_email ? "Opted out of email" : "Accepts email";
+  }
+}
+
+/** What the shop's own model looked at, in words. */
+export function describeOwn({ feature, level }: Pick<OwnContribution, "feature" | "level">): string {
+  switch (feature) {
+    case "source": return SOURCE[level as LeadSource];
+    case "interest": return level === "none" ? "Hasn't said what they want" : level === "other" ? "Wants something off your list" : `Wants: ${level}`;
+    case "value": return { none: "No order value noted", low: "One of your smaller orders", middle: "A typical order size for you", high: "One of your bigger orders" }[level]!;
+    case "buyer": return level === "none" ? "Buyer not noted" : level === "individual" ? "Buying for themselves" : `Buying for ${level === "event_organiser" ? "an event" : `a ${label(level).toLowerCase()}`}`;
+    case "asked_price": return level === "yes" ? "Asked for a quote on the first day" : "Didn't ask for a quote on the first day";
   }
 }
 

@@ -1,3 +1,5 @@
+import type { Coefficients } from "@/lib/scoring/own-model";
+
 /** Row shapes shared by the Supabase and demo providers. Mirrors supabase/schemas/01_tables.sql. */
 
 export const LEAD_STATUSES = ["new", "contacted", "qualified", "proposal", "won", "lost"] as const;
@@ -5,6 +7,10 @@ export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
 export const LEAD_SOURCES = ["instagram", "website", "whatsapp", "referral", "google", "import"] as const;
 export type LeadSource = (typeof LEAD_SOURCES)[number];
+
+/** Who is buying. The owner picks it. Null means not noted. */
+export const BUYER_TYPES = ["individual", "student_club", "business", "event_organiser"] as const;
+export type BuyerType = (typeof BUYER_TYPES)[number];
 
 export type LeadOrigin = "landing_page" | "form" | "chat" | "import";
 export type CreatedBy = "user" | "ai" | "demo";
@@ -79,6 +85,7 @@ export type Lead = Base & {
   board_position: number;
   interest: string;
   est_value: number;
+  buyer_type: BuyerType | null;
   /** Website numbers are null when nobody measured them. Null is not zero. */
   visits: number | null;
   time_on_site: number | null;
@@ -104,6 +111,18 @@ export type LeadScore = Base & Writing & {
   contributions: Contribution[];
   reason: string | null;
   next_best_action: string | null;
+};
+
+/** What the shop's own won and lost leads taught us. The newest version is in use. */
+export type FitModel = Base & {
+  version: number;
+  coefficients: Coefficients;
+  /** Average over five rounds, each tested on leads the model had not seen. */
+  cv_auc: number;
+  cv_std: number;
+  /** Closed leads it learned from, and how many of them were won. */
+  n: number;
+  won: number;
 };
 
 export type AiGeneration = Base & {
@@ -208,6 +227,7 @@ export type Tables = {
   campaign_metrics: CampaignMetric;
   leads: Lead;
   lead_scores: LeadScore;
+  fit_models: FitModel;
   scoring_rules: ScoringRule;
   lead_activities: LeadActivity;
   sequences: Sequence;
@@ -222,7 +242,7 @@ export type TableName = keyof Tables;
 
 /** Parents before children, so rows can be inserted in this order. */
 export const INSERT_ORDER = [
-  "segments", "campaigns", "campaign_runs", "campaign_metrics", "leads", "lead_scores", "scoring_rules", "lead_activities",
+  "segments", "campaigns", "campaign_runs", "campaign_metrics", "leads", "lead_scores", "fit_models", "scoring_rules", "lead_activities",
   "sequences", "followup_messages", "content_items", "social_posts", "insights", "copilot_messages", "ai_generations",
 ] as const satisfies readonly TableName[];
 

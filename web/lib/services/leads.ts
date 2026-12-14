@@ -1,51 +1,76 @@
 import { z } from "zod";
 import type { Db } from "@/lib/data/provider";
-import { LEAD_SOURCES, LEAD_STATUSES, type Business, type Lead, type LeadActivity, type LeadScore, type LeadStatus } from "@/lib/data/types";
+import { BUYER_TYPES, LEAD_SOURCES, LEAD_STATUSES, type Business, type FitModel, type Lead, type LeadActivity, type LeadScore, type LeadStatus } from "@/lib/data/types";
 import { Duplicate } from "@/lib/errors";
 import { fetchFitScores, ScoringUnavailable } from "@/lib/ml/client";
 import { generate } from "@/lib/llm";
 import { ago, label, money } from "@/lib/format";
 import { band, engagement, priority, type Band, type Engagement } from "@/lib/scoring";
 import { recordedScore } from "@/lib/data/generator/recorded-scores";
-import { describeFact, mentionsSiteBehaviour } from "@/lib/scoring/describe";
+import { describeFact, describeOwn, mentionsSiteBehaviour } from "@/lib/scoring/describe";
+import { blend, firstFacts, ownWeight, predict } from "@/lib/scoring/own-model";
 
-export type ScoredLead = Lead & { fit: number | null; engagement: number; priority: number | null; band: Band | null };
+export type ScoredLead = Lead & {
+  /** The public model's score, before the shop's own results are mixed in. */
+  public_fit: number | null;
+  fit: number | null; engagement: number; priority: number | null; band: Band | null;
+};
 
 const isOpen = (status: LeadStatus) => status !== "won" && status !== "lost";
 
-function withScores(lead: Lead, score: LeadScore | undefined, engaged: Engagement): ScoredLead {
-  const total = priority(score?.fit_score ?? null, engaged.score);
-  return { ...lead, fit: score?.fit_score ?? null, engagement: engaged.score, priority: total, band: total === null ? null : band(total) };
+/** The newest model trained on the shop's own results, if the owner has trained one. */
+export const currentModel = async (db: Db): Promise<FitModel | null> =>
+  (await db.list("fit_models", { order: { by: "version", ascending: false }, limit: 1 }))[0] ?? null;
+
+/** What the shop's own results say about a lead, and how much that counts. */
+function ownFit(lead: Lead, model: FitModel | null, activities: LeadActivity[]) {
+  if (!model) return null;
+  const { chance, contributions } = predict(model.coefficients, firstFacts(lead, activities));
+  return { score: Math.round(chance * 100), weight: ownWeight(model), contributions, n: model.n, cv_auc: model.cv_auc, cv_std: model.cv_std };
+}
+export type OwnFit = NonNullable<ReturnType<typeof ownFit>>;
+
+function withScores(lead: Lead, score: LeadScore | undefined, engaged: Engagement, own: OwnFit | null): ScoredLead {
+  const public_fit = score?.fit_score ?? null;
+  const fit = public_fit !== null && own ? blend(public_fit, own.score, own.weight) : public_fit;
+  const total = priority(fit, engaged.score);
+  return { ...lead, public_fit, fit, engagement: engaged.score, priority: total, band: total === null ? null : band(total) };
 }
 
 /** Every lead with both scores, highest priority first. */
 export async function listLeads(db: Db, now = new Date()): Promise<ScoredLead[]> {
-  const [leads, scores, rules, activities] = await Promise.all([
+  const [leads, scores, rules, activities, model] = await Promise.all([
     db.list("leads", { order: { by: "created_at", ascending: false } }),
     db.list("lead_scores", { order: { by: "created_at", ascending: false } }),
     db.list("scoring_rules"),
     db.list("lead_activities"),
+    currentModel(db),
   ]);
   const newest = new Map(scores.toReversed().map((s) => [s.lead_id, s]));
   const byLead = Map.groupBy(activities, (a) => a.lead_id);
   return leads
-    .map((l) => withScores(l, newest.get(l.id), engagement(byLead.get(l.id) ?? [], rules, now)))
+    .map((l) => {
+      const own = byLead.get(l.id) ?? [];
+      return withScores(l, newest.get(l.id), engagement(own, rules, now), ownFit(l, model, own));
+    })
     .sort((a, b) => (b.priority ?? -1) - (a.priority ?? -1));
 }
 
-export type LeadDetail = { lead: ScoredLead; score: LeadScore | null; engaged: Engagement; activities: LeadActivity[] };
+export type LeadDetail = { lead: ScoredLead; score: LeadScore | null; own: OwnFit | null; engaged: Engagement; activities: LeadActivity[] };
 
 export async function getLead(db: Db, id: string, now = new Date()): Promise<LeadDetail | null> {
   if (!z.uuid().safeParse(id).success) return null;
   const lead = await db.get("leads", id);
   if (!lead) return null;
-  const [scores, rules, activities] = await Promise.all([
+  const [scores, rules, activities, model] = await Promise.all([
     db.list("lead_scores", { eq: { lead_id: id }, order: { by: "created_at", ascending: false }, limit: 1 }),
     db.list("scoring_rules"),
     db.list("lead_activities", { eq: { lead_id: id }, order: { by: "occurred_at", ascending: false } }),
+    currentModel(db),
   ]);
   const engaged = engagement(activities, rules, now);
-  return { lead: withScores(lead, scores[0], engaged), score: scores[0] ?? null, engaged, activities };
+  const own = scores[0] ? ownFit(lead, model, activities) : null;
+  return { lead: withScores(lead, scores[0], engaged, own), score: scores[0] ?? null, own, engaged, activities };
 }
 
 /** Asks the model. If it can't be reached, uses its saved answers when they cover exactly these facts. */
@@ -105,6 +130,7 @@ export const newLeadSchema = z
     source: z.enum(LEAD_SOURCES, "Choose where this lead came from").default("website"),
     interest: z.string().trim().max(200).default(""),
     est_value: amount(1e9),
+    buyer_type: z.preprocess((v) => v || null, z.enum(BUYER_TYPES, "Choose who is buying").nullable()),
     visits: measured(100_000).pipe(z.number().int("Visits must be a whole number").nullable()),
     time_on_site: measured(10_000_000).transform((v) => (v === null ? null : Math.round(v))),
     pages_per_visit: measured(1000),
@@ -163,7 +189,7 @@ export async function importLeads(db: Db, rows: unknown[]) {
   return { added: good.length, duplicates, problems, scored: result.scored };
 }
 
-export const EDITABLE = ["name", "email", "phone", "source", "interest", "est_value", "visits", "time_on_site", "pages_per_visit", "do_not_email"] as const satisfies (keyof NewLead)[];
+export const EDITABLE = ["name", "email", "phone", "source", "interest", "est_value", "buyer_type", "visits", "time_on_site", "pages_per_visit", "do_not_email"] as const satisfies (keyof NewLead)[];
 export const leadEditSchema = z.strictObject({
   ...Object.fromEntries(EDITABLE.map((k) => [k, z.unknown().optional()])) as Record<(typeof EDITABLE)[number], z.ZodOptional<z.ZodUnknown>>,
   status: z.enum(LEAD_STATUSES, "Choose a valid stage").optional(),
@@ -218,17 +244,20 @@ const explanationSchema = z.object({
 });
 
 /** What the AI is told about a lead. First name only: no surname, email address or phone number. */
-export function leadFacts({ lead, score, engaged, activities }: LeadDetail, now = new Date()) {
+export function leadFacts({ lead, score, own, engaged, activities }: LeadDetail, now = new Date()) {
   return {
     first_name: lead.name.split(" ")[0],
     stage: lead.status,
     interested_in: lead.interest,
     estimated_value: money(lead.est_value),
+    ...(lead.buyer_type && { buyer: label(lead.buyer_type) }),
     scores_out_of_100: { priority: lead.priority, fit: lead.fit, engagement: lead.engagement },
     fit_is_based_on: score?.basis === "source_only" ? "only where the lead came from and whether they accept email. There is no website data for this lead" : "where the lead came from and what they did on the website",
     what_moved_the_fit_score: (score?.contributions ?? [])
       .filter((c) => Math.abs(c.impact) >= 0.05)
       .map((c) => ({ fact: describeFact(c.feature, lead), effect: c.impact > 0 ? "raised it" : "lowered it", strength: Math.abs(c.impact) >= 0.5 ? "strong" : "slight" })),
+    ...(own && own.weight > 0 && { what_this_shops_own_results_say: own.contributions.filter((c) => Math.abs(c.impact) >= 0.05)
+      .map((c) => ({ fact: describeOwn(c), effect: c.impact > 0 ? "buys more often than average here" : "buys less often than average here" })) }),
     recent_activity: activities.filter((a) => score?.basis !== "source_only" || a.type !== "site_visit").slice(0, 6).map((a) => ({ what: a.body || label(a.type), when: ago(a.occurred_at, now) })),
     can_reach_by: [lead.email && !lead.do_not_email && "email", lead.phone && "WhatsApp or phone"].filter(Boolean),
     last_contacted: lead.last_contacted_at ? ago(lead.last_contacted_at, now) : "never",

@@ -15,7 +15,7 @@ declare
   t text;
 begin
   foreach t in array array[
-    'segments', 'campaigns', 'campaign_runs', 'campaign_metrics', 'leads', 'lead_scores',
+    'segments', 'campaigns', 'campaign_runs', 'campaign_metrics', 'leads', 'lead_scores', 'fit_models',
     'scoring_rules', 'lead_activities', 'sequences', 'followup_messages', 'content_items',
     'social_posts', 'insights', 'copilot_messages', 'ai_generations'
   ] loop

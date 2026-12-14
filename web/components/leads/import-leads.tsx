@@ -51,7 +51,7 @@ export function ImportLeads() {
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Import leads from a CSV file</DialogTitle>
-          <DialogDescription>Needs a Name column, and Email or Phone. Source, Product and Value are used when present.</DialogDescription>
+          <DialogDescription>Needs a Name column, and Email or Phone. Source, Product, Value and Buyer type are used when present.</DialogDescription>
         </DialogHeader>
         {result ? (
           <div className="grid gap-3 text-sm" role="status">
@@ -76,7 +76,7 @@ export function ImportLeads() {
                     <TableHeader><TableRow>{ready.columns.map((c) => <TableHead key={c}>{HEADINGS[c] ?? label(c)}</TableHead>)}</TableRow></TableHeader>
                     <TableBody>
                       {ready.rows.slice(0, 4).map((row, i) => (
-                        <TableRow key={i}>{ready.columns.map((c) => <TableCell key={c}>{c === "do_not_email" ? (row[c] ? "Yes" : "No") : c === "source" ? label(String(row[c])) : String(row[c] ?? "")}</TableCell>)}</TableRow>
+                        <TableRow key={i}>{ready.columns.map((c) => <TableCell key={c}>{c === "do_not_email" ? (row[c] ? "Yes" : "No") : (c === "source" || c === "buyer_type") && row[c] ? label(String(row[c])) : String(row[c] ?? "")}</TableCell>)}</TableRow>
                       ))}
                     </TableBody>
                   </Table>

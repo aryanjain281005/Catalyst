@@ -1,6 +1,6 @@
 import { DAY_MS, indiaDay, indiaTime } from "@/lib/time";
 import type {
-  ActivityChannel, ActivityType, DemoData, Lead, LeadOrigin, LeadSource, LeadStatus, Platform,
+  ActivityChannel, ActivityType, BuyerType, DemoData, Lead, LeadOrigin, LeadSource, LeadStatus, Platform,
 } from "../types";
 import { recordedScore } from "./recorded-scores";
 import { FIRST_NAMES, LAST_NAMES, POSTS } from "./text";
@@ -46,6 +46,26 @@ const INTERESTS = [
   { name: "Bulk event posters", share: 0.14, value: [4999, 24995] },
 ];
 
+/** Who buys what: clubs and organisers order in bulk, cafes and offices want frames, students buy single posters. */
+const BUYERS: Record<string, [BuyerType, number][]> = {
+  "Bulk event posters": [["student_club", 0.5], ["event_organiser", 0.25], ["business", 0.15]],
+  "Framed poster": [["business", 0.5], ["individual", 0.4]],
+};
+/**
+ * Organised buyers close more often than individuals, as they would in a real print shop: they
+ * are twice as common among won leads and half as common among lost ones. The Fit model that
+ * learns from a shop's own results finds this rule again, so its test score describes this
+ * invented data and nothing else. Takes its own random number, so nothing else about a lead
+ * changes. About one lead in ten has no buyer noted.
+ */
+function buyerOf(interest: string, status: LeadStatus, r: number): BuyerType | null {
+  const tilt = status === "won" ? 2 : status === "lost" ? 0.5 : 1;
+  const shares = (BUYERS[interest] ?? [["individual", 0.8], ["student_club", 0.07], ["business", 0.05]]).map(([type, share]) => ({ type: type as BuyerType | null, share: type === "individual" ? share : share * tilt }));
+  shares.push({ type: null, share: 0.1 });
+  r *= shares.reduce((sum, x) => sum + x.share, 0);
+  return shares.find(({ share }) => (r -= share) < 0)?.type ?? null;
+}
+
 /**
  * Builds a believable month for the demo business. All people are invented:
  * emails use example.com and phone numbers are not real.
@@ -73,7 +93,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
   const start = new Date(now.getTime() - DAYS * DAY_MS);
 
   const data: DemoData = {
-    segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], leads: [], lead_scores: [], ai_generations: [], scoring_rules: [], lead_activities: [],
+    segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], leads: [], lead_scores: [], fit_models: [], ai_generations: [], scoring_rules: [], lead_activities: [],
     sequences: [], followup_messages: [], content_items: [], social_posts: [], insights: [], copilot_messages: [],
   };
 
@@ -165,6 +185,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
       source: src.source, origin: pick(src.origins), status: "new", board_position: 0,
       interest: interest.name,
       est_value: Math.round(between(interest.value[0], interest.value[1])),
+      buyer_type: null,
       ...(measured ? { visits, time_on_site: timeOnSite, pages_per_visit: pages } : { visits: null, time_on_site: null, pages_per_visit: null }),
       do_not_email: false, last_contacted_at: null, converted_at: null, is_demo: true,
     };
@@ -220,6 +241,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
         if (random() < 0.12) log("note", null, later(1, 10), pick(["Prefers evenings", "Wants matte finish", "Comparing with another shop", "Needs it before the weekend"]));
       }
     }
+    lead.buyer_type = buyerOf(lead.interest, lead.status, seeded(SEED + (n + 1) * 104_729)());
     lead.board_position = positions[lead.status] = (positions[lead.status] ?? 0) + 1;
     data.leads.push(lead);
     const recorded = recordedScore(lead);

@@ -90,6 +90,8 @@ create table public.leads (
   board_position double precision not null default 0,
   interest text not null default '',
   est_value numeric(12, 2) not null default 0 check (est_value >= 0),
+  -- Null when nobody noted who is buying.
+  buyer_type text check (buyer_type in ('individual', 'student_club', 'business', 'event_organiser')),
   -- Website numbers are null when nobody measured them, which is not the same as zero.
   visits int check (visits >= 0),
   time_on_site int check (time_on_site >= 0),
@@ -117,6 +119,20 @@ create table public.lead_scores (
   recorded boolean not null default false,
   created_at timestamptz not null default now(),
   foreign key (business_id, lead_id) references public.leads (business_id, id) on delete cascade
+);
+
+-- What the business's own won and lost leads taught its Fit model. The newest version is in use.
+create table public.fit_models (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  version int not null check (version > 0),
+  coefficients jsonb not null,
+  cv_auc double precision not null check (cv_auc between 0 and 1),
+  cv_std double precision not null check (cv_std >= 0),
+  n int not null check (n > 0),
+  won int not null check (won between 0 and n),
+  created_at timestamptz not null default now(),
+  unique (business_id, version)
 );
 
 create table public.scoring_rules (

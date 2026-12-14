@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { api, ApiError, messageOf } from "@/lib/client-api";
-import { LEAD_SOURCES, type Lead } from "@/lib/data/types";
+import { BUYER_TYPES, LEAD_SOURCES, type Lead } from "@/lib/data/types";
 import { label } from "@/lib/format";
 
 /** The fields a lead has, for adding one and for editing one. */
@@ -33,7 +33,16 @@ function LeadFields({ lead }: { lead?: Lead }) {
         </div>
         {field("est_value", "Order value in ₹", { type: "number", min: 0, step: "any" })}
       </div>
-      {field("interest", "Interested in", { maxLength: 200 })}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {field("interest", "Interested in", { maxLength: 200 })}
+        <div className="grid gap-2">
+          <Label htmlFor="lead-buyer_type">Who is buying</Label>
+          <NativeSelect id="lead-buyer_type" name="buyer_type" defaultValue={lead?.buyer_type ?? ""}>
+            <option value="">Not sure</option>
+            {BUYER_TYPES.map((b) => <option key={b} value={b}>{label(b)}</option>)}
+          </NativeSelect>
+        </div>
+      </div>
       {lead && (
         <fieldset className="grid gap-4 sm:grid-cols-3">
           <legend className="mb-2 text-sm text-muted-foreground">From your website statistics. Leave empty if you don&rsquo;t know.</legend>

@@ -8,6 +8,7 @@ import { RecordedTag } from "@/components/app/recorded";
 import { DraftButton } from "@/components/followups/draft-button";
 import { SequenceCard } from "@/components/followups/sequence-card";
 import { ExplainButton, NoteForm, ScoreButton, StageSelect } from "@/components/leads/lead-actions";
+import { FitBars, FitMix } from "@/components/leads/fit";
 import { EditLead } from "@/components/leads/lead-form";
 import { BandTag, ScoreDiscs } from "@/components/leads/score";
 import { buttonVariants } from "@/components/ui/button";
@@ -15,7 +16,7 @@ import { requireContext } from "@/lib/context";
 import type { ActivityType } from "@/lib/data/types";
 import { ago, label, money, when } from "@/lib/format";
 import { canAnswer } from "@/lib/llm/recorded";
-import { describeFact } from "@/lib/scoring/describe";
+import { describeFact, describeOwn } from "@/lib/scoring/describe";
 import { leadFollowups } from "@/lib/services/followups";
 import { getLead } from "@/lib/services/leads";
 
@@ -30,14 +31,15 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const { db } = await requireContext();
   const detail = await getLead(db, (await params).id);
   if (!detail) notFound();
-  const { lead, score, engaged, activities } = detail;
+  const { lead, score, own, engaged, activities } = detail;
   const sequences = await leadFollowups(db, lead);
   const current = sequences.find((s) => s.status === "active") ?? sequences.find((s) => s.status === "draft");
   const explainable = canAnswer("lead_explanation", null, lead.name);
-  const strongest = Math.max(1, ...(score?.contributions.map((c) => Math.abs(c.impact)) ?? []));
+  const strongest = Math.max(1, ...[...(score?.contributions ?? []), ...(own?.contributions ?? [])].map((c) => Math.abs(c.impact)));
   const facts: [string, string][] = [
     ["Interested in", lead.interest || "Not noted"],
     ["Order value", money(lead.est_value)],
+    ["Buyer", lead.buyer_type ? label(lead.buyer_type) : "Not noted"],
     ["Source", label(lead.source)],
     ["Email", lead.email ? `${lead.email}${lead.do_not_email ? " (opted out)" : ""}` : "None"],
     ["Phone", lead.phone ?? "None"],
@@ -74,7 +76,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           </div>
           <ScoreDiscs fit={lead.fit} engagement={lead.engagement} priority={lead.priority} className="mx-auto max-w-xl" />
         </section>
-        <dl className="sheet mt-10 grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-3 xl:grid-cols-[repeat(6,auto)] xl:justify-between">
+        <dl className="sheet mt-10 grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-4 2xl:grid-cols-[repeat(7,auto)] 2xl:justify-between">
           {facts.map(([name, value]) => (
             <div key={name} className={`min-w-0 ${name === "Email" ? "max-sm:col-span-2" : ""}`}><dt className="text-sm text-muted-foreground">{name}</dt><dd className="mt-0.5 font-semibold wrap-anywhere">{value}</dd></div>
           ))}
@@ -86,25 +88,20 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
             <section aria-labelledby="fit">
               <h2 id="fit">Fit: {lead.fit ?? "not scored"}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">How much this lead resembles ones that bought, according to the trained model.</p>
+              <p className="mt-1 text-sm text-muted-foreground">How much this lead resembles ones that bought. <Link href="/profile#fit-model" className="font-semibold text-primary underline-offset-4 hover:underline">{own ? "See what it learned" : "Teach it with your own results"}</Link></p>
               {score && (
                 <>
                   {score.basis === "source_only" && <p className="mt-3 text-sm font-semibold">Based on lead source only. We have no website data for this lead.</p>}
-                  <ul className="mt-4 grid gap-4">
-                    {score.contributions.map((c) => {
-                      const width = (Math.abs(c.impact) / strongest) * 50;
-                      return (
-                        <li key={c.feature} className="text-sm">
-                          <div className="flex justify-between gap-3"><span>{describeFact(c.feature, lead)}</span><span className="shrink-0 text-muted-foreground tabular-nums">{c.impact > 0 ? "+" : c.impact < 0 ? "−" : ""}{Math.abs(c.impact).toFixed(2)}</span></div>
-                          <div className="relative mt-1.5 h-4 bg-secondary" aria-hidden>
-                            <span className="absolute inset-y-0 left-1/2 z-1 w-0.5 -translate-x-1/2 bg-foreground" />
-                            <span className={`absolute inset-y-0 ${c.impact >= 0 ? "left-1/2 bg-cyan" : "right-1/2 bg-chart-5"}`} style={{ width: `${width}%` }} />
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  <p className="mt-4 text-xs text-muted-foreground">Bars to the right raised the score, bars to the left lowered it (SHAP values). Model {score.model_version}.</p>
+                  {own && <FitMix publicFit={score.fit_score} own={own} />}
+                  {own && own.weight > 0 && (
+                    <>
+                      <h3 className="mt-6">What your results say</h3>
+                      <FitBars scale={strongest} facts={own.contributions.map((c) => ({ text: describeOwn(c), impact: c.impact }))} />
+                      <h3 className="mt-6">What the public model says</h3>
+                    </>
+                  )}
+                  <FitBars scale={strongest} facts={score.contributions.map((c) => ({ text: describeFact(c.feature, lead), impact: c.impact }))} />
+                  <p className="mt-4 text-xs text-muted-foreground">Bars to the right raised the score, bars to the left lowered it. The public model uses SHAP values, version {score.model_version}.{own && own.weight > 0 && " For your results, a bar shows how much better or worse than your average lead."}</p>
                 </>
               )}
             </section>
