@@ -1,7 +1,7 @@
 import type { Db } from "@/lib/data/provider";
 import { TooMany } from "@/lib/errors";
 
-/** Enough for one busy person, and too few to use up the shared free AI limits. A campaign needs 4 to 6. */
+/** Enough for one busy person, and too few to use up the shared free AI limits. A campaign needs 5 to 7. */
 export const AI_PER_MINUTE = 30;
 export const GUESTS_PER_HOUR = 10;
 /** Several people in one hostel or office can share an address. */

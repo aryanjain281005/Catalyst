@@ -107,6 +107,7 @@ Last updated: 2026-12-14
 - Two versions of a follow-up message. The owner or AI writes them, new drafts are split evenly, a lead keeps their side when a draft is written again, and replies are counted per version. After 20 sends the page shows both reply rates, suggests the better one, and says how likely it is that the gap isn't luck (an exact sum, tested against a value worked out by hand). One click makes new drafts use it. Words the owner changes leave the test. The sample test is built from replies that are already on the leads' timelines.
 - CSV export. Leads download exactly what the filters show, across all pages, with headings the import reads, so a file can go back in. Follow-ups come one row per message, and campaigns with the same figures as their pages. Text that a spreadsheet would run as a formula is marked as text, and Excel shows ₹ and Hindi correctly.
 - Instagram. Paste a chat reads Instagram conversations, and usernames are hidden from the AI like phone numbers. A username alone is enough to save a lead, spot a duplicate and send a follow-up: one button copies the message and opens their chat. The Meta webhook is a stub that is off by default: it checks signatures and reads messages but saves nothing. docs/INSTAGRAM.md lists what is missing. It has only been tested with made-up messages, never a real Meta app.
+- README, documentation, plan, submission text and architecture drawing now describe what the code does. Still to fill in once the AI recordings are done: the number of live answers and their response times, the 8 screenshots and the PDF.
 
 ## In progress
 - Every feature in the improvement plan is built. Left: AI recordings for the new features (waiting on free daily limits), then the documentation, screenshots and PDF
@@ -137,7 +138,9 @@ Last updated: 2026-12-14
 - Code catches invented prices, discounts, evidence and delivery times, but not every vague claim, such as "draws repeat visitors". That is why a person approves everything.
 - The Copilot shows each step as it happens, but the answer appears all at once, not word by word.
 - The Copilot remembers the last six questions in a chat, and full tool results for the last two, to stay inside the free limits.
-- The Copilot's answer check compares numbers above 10 only, and checks that a number exists in the results, not that it is used for the right thing.
+- The AI checks compare each number and what it counts, such as 7 days or 7 orders. They can't tell that a correct number was given to the wrong lead or campaign.
+- Hindi and Hinglish checks read common wording, not every way to say something.
+- The Instagram webhook is a stub. It saves nothing.
 - The model learned from an education company's leads, not a print shop's.
 - Only 58 training rows came from social media, so the Instagram effect is weakly supported.
 - The dataset's licence is not stated on Kaggle. We link to it and don't redistribute it.

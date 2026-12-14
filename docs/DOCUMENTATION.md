@@ -26,10 +26,10 @@ The demo business is IMPOSTER, a sample shop that prints custom posters. All its
 |---|---|
 | Intelligent lead management | Leads: table, board, CSV import, record with timeline |
 | AI lead scoring | Fit, Engagement and Priority scores, with reasons |
-| Automated follow-up assistant | Follow-ups: AI message plans across WhatsApp, email and LinkedIn |
-| AI content marketing assistant | Content: posts, emails, blog posts and ads in the brand's voice |
-| Social media content planner | Calendar: month and week, drag to move, previews, best time |
-| AI marketing campaign generator | Campaigns: four AI agents build a full campaign |
+| Automated follow-up assistant | Follow-ups: AI message plans across WhatsApp, email, Instagram and LinkedIn, and tests of two versions |
+| AI content marketing assistant | Content: posts, emails, blog posts and ads in the brand's voice, in English, Hindi or Hinglish |
+| Social media content planner | Calendar: month and week, drag to move, previews, best time, a poster brief for each post |
+| AI marketing campaign generator | Campaigns: five AI agents build a full campaign |
 | Business analytics dashboard | Dashboard: funnel, sources, campaign profit, weekly AI summary |
 | Extra: Growth Copilot | A chat that uses six tools on the business's own records |
 | Extra: AI checks | What code refused in AI answers, and why |
@@ -51,21 +51,23 @@ The task is to build one platform that manages leads, scores them, automates fol
 
 Catalyst starts with a **business profile**: products, prices, audience, tone and sample lines. Every AI feature works from it.
 
-**Capture.** Customers fill in a public enquiry form, which the owner shares as a link or a QR code. Each campaign has its own link, so its leads are credited to it. The owner can also paste a WhatsApp or Instagram chat, and AI fills in the lead form for them to check. Leads can be added by hand or imported from a CSV, with a preview, duplicate detection and errors listed by row. They appear as a table with filters and as a drag-and-drop board.
+**Capture.** Customers fill in a public enquiry form, which the owner shares as a link or a QR code. Each campaign has its own link, so its leads are credited to it. The owner can also paste a WhatsApp or Instagram chat, and AI fills in the lead form for them to check. An Instagram username is enough to save a lead. Leads can be added by hand or imported from a CSV, with a preview, duplicate detection and errors listed by row. They appear as a table with filters and as a drag-and-drop board. Leads, follow-ups and campaign results download as CSV files.
 
 **Score.** Each lead gets three numbers. Fit comes from a trained model and says how much this lead resembles ones that bought. Engagement adds points for recent actions and fades over time. Priority combines them and sorts the list. The lead's page shows which facts raised or lowered the score, and AI puts that into plain English with one next step.
 
-**Follow up.** The owner picks a goal. AI writes one to four messages using the lead's history and the brand voice. The owner edits, approves or discards them. A logged reply stops the remaining messages. An opt-out stops all contact.
+**Follow up.** The owner picks a goal. AI writes one to four messages using the lead's history and the brand voice. The owner edits, approves or discards them. A logged reply stops the remaining messages. An opt-out stops all contact. The owner can also test two versions of a message: leads are split evenly, replies are counted for each, and after 20 sends the app suggests the better one, with both reply rates and how likely it is that the gap isn't luck.
 
-**Campaign.** The owner gives a goal, a group of leads and a budget. Four agents do the work in view: a supervisor plans, a researcher reads the business's own records, a writer creates posts, an email and an ad, and a reviewer approves the draft or sends it back once.
+**Campaign.** The owner gives a goal, a group of leads and a budget. Five agents do the work in view: a supervisor plans, a researcher reads the business's own records, a writer creates posts, an email and an ad, a reviewer approves the draft or sends it back once, and a designer writes a poster brief for each post.
 
-**Content and calendar.** Single posts, emails, blog posts and ads can be written on demand. Posts land on a calendar at a suggested time, with the reason shown. They can be dragged to another day, edited beside a preview, and rewritten by AI.
+**Content and calendar.** Single posts, emails, blog posts and ads can be written on demand. Posts land on a calendar at a suggested time, with the reason shown. They can be dragged to another day, edited beside a preview, and rewritten by AI. Each post can have a poster brief: the headline on the poster, the scene, the layout, the brand's colours and a prompt to paste into an image tool.
+
+**Three languages.** The business has a language, and each lead can have their own: English, Hindi or Hinglish. Code checks that the AI really used it, and the checks on prices, numbers and promises read Hindi too.
 
 **Learn.** The dashboard shows this week against last week, where leads drop out, which sources and campaigns bring money, and who needs attention. On request, AI picks the three points most worth acting on this week, each linked to the fact behind it.
 
 **Ask.** The Growth Copilot reaches all of this from one chat. Each tool it uses is shown with its inputs, result and time taken.
 
-Messages and posts are sent in demo only. Nothing leaves the app, and the screens say so.
+**Send.** The owner opens an approved WhatsApp message with one tap, already written, and presses send. Instagram works the same way, with the text copied first. Approved emails go out by themselves at the planned time if an email service is connected, or open in the owner's own email app. Posts are copied and published by hand. Messages to the sample business's invented leads never leave the app.
 
 ## 4. System Architecture
 
@@ -75,7 +77,9 @@ Messages and posts are sent in demo only. Nothing leaves the app, and the screen
 
 **Data layer.** Services talk to a small data interface with two versions. One uses Supabase. The other keeps the sample business in memory, so anyone can run the project without creating an account.
 
-**Database.** Postgres on Supabase with 17 tables. Row level security is on for every table, so a signed-in user can only reach rows of their own business, even if application code has a mistake.
+**Database.** Postgres on Supabase with 19 tables. Row level security is on for every table, so a signed-in user can only reach rows of their own business, even if application code has a mistake. Two server jobs have no signed-in user and use a secret key instead: the public form and scheduled sending. Both work on one business at a time.
+
+**Work on time.** Once a minute, a job in the database (`pg_cron`) looks for approved messages and posts whose time has come. If there are any, it calls the app with a secret. So email goes out with no page open.
 
 **Scoring service.** A small FastAPI service loads the trained model and returns a score and the reasons for it. Scores are saved in the database, so every screen keeps working if this service is asleep.
 
@@ -113,9 +117,10 @@ We built the core loop first, then added depth. Each phase ended with a working 
 | 1. Foundation | App, sign-in, business profile, database with access rules, demo mode |
 | 2. Leads and scoring | Model training, scoring service, lead list, board, import and record page |
 | 3. Follow-ups | AI message plans, approval, scheduling, and sending through WhatsApp, the owner's email app or an email service |
-| 4. Campaigns | Four agents, content assistant, calendar and campaign results |
+| 4. Campaigns | Campaign agents, content assistant, calendar and campaign results |
 | 5. Insight | Dashboard, weekly AI summary and Growth Copilot |
 | 6. Delivery | Keyless demo, polish, README and this document |
+| 7. Improvements | After a full review: enquiry forms, real sending, a model that learns from the shop's own results, stricter AI checks, three languages, poster briefs, message tests and CSV files |
 
 **How we handled AI output.** A request that asks for text follows the same path each time:
 
@@ -126,7 +131,7 @@ We built the core loop first, then added depth. Each phase ended with a working 
 5. If anything fails, the reply goes back with the reason. After three attempts the next model takes over.
 6. The result is saved as a draft for a person to approve.
 
-**How we tested.** 197 automated tests pass: 174 for the web app and 23 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check, the campaign steps, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the two-minute tour against the demo or a live address, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
+**How we tested.** There are 491 automated tests: 467 for the web app and 24 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check in all three languages, the campaign steps, scheduled sending, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the two-minute tour against the demo or a live address, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
 
 ## 7. AI/ML Model Details
 
@@ -187,8 +192,11 @@ The app tests this model with 5-fold cross-validation and shows the result in pl
 |---|---|---|
 | Score explanation | Turns the reasons into plain English with one next step | No guessed gender, no website behaviour we never measured, no number that isn't in the lead's facts |
 | Follow-ups | Writes 1 to 4 messages | Channels, length, list prices only, no discounts, promised times, stalling or talk of tracking. What the AI can't answer is listed for the owner |
-| Campaign agents | Plan, research, write, review | Findings cite a numbered fact, use only its numbers and can't just repeat how the group was chosen |
-| Content and captions | Posts, emails, blog posts, ads, rewrites | Platform limits, prices, no invented evidence |
+| Two versions of a message | Writes both | The same checks as follow-ups, both must use the lead's name, and they can't be the same |
+| Pasted chats | Fills in the lead form | Every name, quantity and date must be in the chat. Contacts are hidden from the AI |
+| Campaign agents | Plan, research, write, review, brief the posters | Findings cite a numbered fact, use only its numbers and can't just repeat how the group was chosen |
+| Content and captions | Posts, emails, blog posts, ads, rewrites | Platform limits, prices, no invented evidence, the right language |
+| Poster briefs | Headline, scene, layout, image prompt | Text on the poster passes the writing checks, only the brand's own colours, and no well-known characters, people or brands from our list |
 | Weekly summary | Picks three points | Each cites a different fact, names one source, campaign or lead, and compares two matching numbers |
 | Copilot | Chooses tools and answers | Numbers must come from results. It can't claim to have sent anything |
 
@@ -229,7 +237,9 @@ The sample business is generated by our own code: 168 leads, 30 days of activity
 |---|---|---|
 | Gemini API | Writing, agents, Copilot tool calls | Groq takes over, even in the middle of a chat |
 | Groq API | Second and third model | The sample business plays a recorded answer, labelled as one. Otherwise a clear message and a retry button |
-| Supabase | Database, sign-in, access rules | The demo runs without it. A live site with missing settings refuses to start |
+| Resend, optional | Sends approved emails at their time | The message is marked as failed with the reason, and can be sent another way |
+| WhatsApp and Instagram links | Open a chat with the customer. WhatsApp also fills in the text | The text can be copied |
+| Supabase | Database, sign-in, access rules, the once-a-minute job | The demo runs without it. A live site with missing settings refuses to start |
 | Our scoring service | Fit score and SHAP values | Leads are saved and can be scored later |
 
 ### Our main API routes
@@ -237,22 +247,26 @@ The sample business is generated by our own code: 168 leads, 30 days of activity
 | Route | Purpose |
 |---|---|
 | `POST /api/leads`, `/api/leads/import` | Add or import leads |
-| `POST /api/public/leads` | Take an enquiry from the public form. The only route without a sign-in |
+| `POST /api/public/leads` | Take an enquiry from the public form. No sign-in, so it has its own limits and a trap for bots |
 | `POST /api/leads/from-chat` | Read a pasted chat into a lead form. Saves nothing |
 | `PATCH, DELETE /api/leads/{id}` | Edit or delete a lead |
 | `POST /api/leads/score` | Score leads that have no score |
 | `POST /api/fit-model` | Learn from the business's own won and lost leads |
 | `POST /api/leads/{id}/explain` | Explain a score and suggest a next step |
 | `POST /api/followups/generate` | Draft a message plan |
+| `POST /api/message-tests`, `/write` | Start a test of two versions, or have AI write them |
 | `PATCH /api/sequences/{id}` | Approve or stop a plan |
 | `POST /api/campaign-runs`, `/{id}/next` | Start a campaign and run the next agent |
 | `POST /api/campaigns/{id}/metrics` | Log a day of spend, impressions and clicks |
 | `POST /api/content/generate` | Write a post, email, blog post or ad |
 | `PATCH /api/posts/{id}` | Edit, move or approve a post |
+| `POST /api/posts/briefs` | Write poster briefs |
+| `GET /api/export/leads`, `/followups`, `/campaigns` | CSV files |
 | `POST /api/insights/generate` | Write the weekly summary |
 | `GET /api/analytics` | All dashboard numbers |
 | `POST /api/copilot` | Chat, streamed step by step |
 | `POST /api/cron/run-due` | Handle messages and posts whose time has come. The database calls it with a secret |
+| `GET, POST /api/webhooks/instagram` | A stub, off by default. It checks Meta's signature and reads messages, but saves nothing yet |
 
 The scoring service has three routes: `GET /health`, `GET /model-info` and `POST /score`, which takes up to 1,000 leads at once.
 
@@ -272,7 +286,7 @@ All screens show the IMPOSTER sample business. New AI text in them comes from li
 
 ![4. Follow-up assistant. A plan across WhatsApp and email, waiting for approval. Leads gone quiet are on the right.](images/screenshots/4-follow-ups.png)
 
-![5. Campaign generator. Four agents at work, with the model, time and corrections shown for each.](images/screenshots/5-campaign-agents.png)
+![5. Campaign generator. The agents at work, with the model, time and corrections shown for each.](images/screenshots/5-campaign-agents.png)
 
 ![6. Content assistant. An email and social posts written in the brand voice, ready to edit or approve.](images/screenshots/6-content.png)
 
@@ -307,10 +321,9 @@ The same screens on a phone:
 ## 12. Future Enhancements
 
 1. **Sending without a click.** Connect WhatsApp Business and the social platforms, once the business is approved for their APIs.
-2. **Messages as a direct source.** Instagram and WhatsApp chats arrive by themselves instead of being pasted.
+2. **Messages as a direct source.** Instagram chats arrive by themselves instead of being pasted. The address that would receive them is built as a stub, and `docs/INSTAGRAM.md` lists the steps left.
 3. **Watching the model.** Warn the owner when Fit stops matching which leads really buy.
 4. **Learned engagement points.** Replace our chosen points and the 60/40 balance with values learned from real outcomes.
-5. **Testing variations.** Send two versions of a message and keep the better one.
-6. **Indian languages.** Follow-ups and posts in Hindi, Tamil and others.
-7. **Team accounts.** Several people per business, with roles and assigned leads.
-8. **Poster images.** Generate artwork for posts, using the brand's style.
+5. **More Indian languages.** Tamil, Marathi, Bengali and others. Each needs its own checks for numbers and promises.
+6. **Team accounts.** Several people per business, with roles and assigned leads.
+7. **Poster images.** Turn each poster brief into finished artwork inside the app.

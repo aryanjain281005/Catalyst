@@ -1,6 +1,6 @@
 # Phase 0 plan: Catalyst
 
-SVC Buildathon 2026, Problem Statement 02. Status: **approved 2026-12-14**. Progress is tracked in [PROGRESS.md](PROGRESS.md).
+SVC Buildathon 2026, Problem Statement 02. Status: **approved 2026-12-14**. Progress is tracked in [PROGRESS.md](PROGRESS.md). Tables, folders, routes and agents below were brought up to date with the code on 14 December 2026.
 
 Revision 2: adds patterns borrowed from Atomic CRM, Twenty, Postiz and Mautic (section 7).
 
@@ -34,7 +34,7 @@ flowchart LR
   LLM --> GQ["Groq, fallback"]
   S --> ML["FastAPI scoring service on Render"]
   ML --> M["Trained model + per-lead SHAP"]
-  F --> MS["Mock sender: nothing leaves the app"]
+  F --> MS["Sending: Resend for email, the owner's tap for WhatsApp and Instagram, demo only for sample leads"]
 ```
 
 Campaign generator in detail:
@@ -46,7 +46,8 @@ flowchart LR
   R --> CW["Content writer: campaign and posts"]
   CW --> RV["Reviewer: approve or list fixes"]
   RV -- "fixes, one round at most" --> CW
-  RV -- "approved" --> DR["Saved as drafts for the user"]
+  RV -- "approved" --> DS["Designer: poster briefs"]
+  DS --> DR["Saved as drafts for the user"]
 ```
 
 Rules that keep it one product:
@@ -62,19 +63,21 @@ Every table has `id uuid`, `created_at`, and `business_id` (except `profiles` an
 | Table | Main columns |
 |---|---|
 | `profiles` | user_id, full_name, email. Filled by a trigger on `auth.users` insert and update |
-| `businesses` | owner_id, name, website, city, products jsonb, audience, tone, voice_examples, is_demo |
-| `leads` | name, email, phone, source, origin, status, board_position, est_value, campaign_id, visits, time_on_site, pages_per_visit, do_not_email, last_contacted_at, converted_at, is_demo |
+| `businesses` | owner_id, name, website, city, products jsonb, audience, tone, voice_examples, language, brand_colours, public_slug, is_demo |
+| `leads` | name, email, phone, instagram, language, source, origin, status, board_position, est_value, campaign_id, visits, time_on_site, pages_per_visit, do_not_email, last_contacted_at, converted_at, is_demo |
 | `lead_scores` | lead_id, fit_score 0-100, model_version, contributions jsonb, reason, next_best_action |
+| `fit_models` | version, coefficients jsonb, n, cv_auc, cv_std. The shop's own model |
 | `scoring_rules` | event_type, points, daily_cap, half_life_days, active |
 | `lead_activities` | lead_id, type (including `note`), channel, body, detail jsonb, occurred_at |
 | `segments` | name, filter jsonb |
 | `sequences` | lead_id, campaign_id, goal, status |
-| `followup_messages` | sequence_id, lead_id, step, channel, subject, body, scheduled_at, status |
+| `message_tests` | goal, step, channel, two subjects and bodies, status, winner |
+| `followup_messages` | sequence_id, test_id, version, lead_id, step, channel, subject, body, scheduled_at, status |
 | `campaign_runs` | segment_id, campaign_id, status, current_step, revision_count |
 | `campaigns` | segment_id, name, goal, brief jsonb, budget, starts_on, ends_on, status |
 | `campaign_metrics` | campaign_id, day, impressions, clicks, spend |
 | `content_items` | campaign_id, type, title, body, status |
-| `social_posts` | content_item_id, campaign_id, platform, caption, hashtags, scheduled_at, time_reason, status, metrics jsonb |
+| `social_posts` | content_item_id, campaign_id, platform, caption, hashtags, scheduled_at, time_reason, poster_brief jsonb, status, metrics jsonb |
 | `insights` | week_start, metrics jsonb, narrative |
 | `copilot_messages` | thread_id, role, content, tool_calls jsonb |
 | `ai_generations` | kind, agent, run_id, provider, model, input_hash, output jsonb, attempts, latency_ms, ok |
@@ -96,17 +99,18 @@ Calculated, never stored separately:
 hack--thon/
   README.md  .env.example  .gitignore
   web/
-    app/(auth)/login  app/onboarding
-    app/(app)/dashboard  leads  leads/[id]  followups
-              campaigns  content  calendar  copilot
+    app/login  app/onboarding  app/f/[slug] (public enquiry form)
+    app/(app)/dashboard  leads  leads/[id]  followups  followups/tests
+              campaigns  campaigns/runs/[id]  content  calendar  copilot
+              trust (AI checks)  profile  settings
     app/api/...
     components/
     lib/services/    business logic shared by UI and Copilot
     lib/data/        provider interface, supabase.ts, demo.ts, generator/
-    lib/scoring/     engagement points, decay, priority
-    lib/agents/      supervisor, researcher, writer, reviewer
-    lib/llm/         provider interface, gemini, groq, schemas, parser
-    tests/
+    lib/scoring/     engagement points, decay, priority, the shop's own model
+    lib/copilot/     chat loop and tools
+    lib/llm/         providers, reply parser, number and language checks, recordings
+    tests/  e2e/
   ml/
     train.py  features.py  app/main.py
     artifacts/       trained model
@@ -115,7 +119,7 @@ hack--thon/
     tests/
     data/raw/        git-ignored dataset
   supabase/
-    schemas/         01_tables 02_functions 03_views 04_triggers 05_policies 06_grants
+    schemas/         01_tables 02_functions 03_views 04_triggers 05_policies 06_grants 07_jobs
     migrations/
   docs/PLAN.md  DOCUMENTATION.md  SHOTLIST.md  SUBMISSION.md  images/
 ```
@@ -128,23 +132,32 @@ Next.js (login, onboarding and the business profile use server actions instead o
 
 | Route | Purpose |
 |---|---|
-| `GET, POST /api/leads` | List with filters (feeds table and Kanban), create |
-| `GET, PATCH /api/leads/[id]` | Detail, update, Kanban move |
+| `GET, POST /api/leads` | List, create. The page itself loads filtered leads on the server |
+| `GET, PATCH, DELETE /api/leads/[id]` | Detail, update, Kanban move, delete |
+| `POST /api/leads/from-chat` | Read a pasted chat into the lead form |
+| `POST /api/public/leads` | The public enquiry form |
 | `GET, POST /api/leads/[id]/activities` | Timeline, add a note |
 | `POST /api/leads/import` | CSV import, then score |
 | `POST /api/leads/score` | Fit score for one or many, store contributions |
 | `POST /api/leads/[id]/explain` | Plain-English reason and next best action |
-| `GET, PUT /api/scoring-rules` | Engagement points and decay |
-| `GET, POST /api/segments` | Saved lead filters |
+| `PUT /api/scoring-rules` | Engagement points and decay |
+| `POST /api/fit-model` | Train the shop's own model |
+| `POST /api/segments`, `PATCH, DELETE /api/segments/[id]` | Saved lead filters |
 | `POST /api/followups/generate` | Draft a multi-step sequence |
-| `PATCH /api/followups/[id]` | Edit, approve, schedule, cancel |
+| `PATCH /api/sequences/[id]` | Approve or stop a plan |
+| `PATCH /api/followups/[id]` | Edit, send, log a reply |
+| `POST /api/message-tests`, `/write`, `PATCH, DELETE /[id]` | Two versions of a message |
 | `POST /api/followups/run-due` | Handle messages that are due |
 | `POST /api/cron/run-due` | The same for every business, called by the database every minute with a secret |
-| `GET /api/campaigns` | List |
+| `GET /api/campaigns`, `PATCH /api/campaigns/[id]` | List, launch |
+| `POST /api/campaigns/[id]/metrics` | Log spend, impressions and clicks |
 | `POST /api/campaign-runs` | Start a run from a segment |
 | `POST /api/campaign-runs/[id]/next` | Run the next agent step |
-| `POST /api/content/generate` | Content from a campaign |
-| `GET, POST /api/posts`, `PATCH /api/posts/[id]` | Calendar, per-platform variants, reschedule |
+| `POST /api/content/generate`, `PATCH /api/content/[id]` | Write content, edit it |
+| `PATCH /api/posts/[id]`, `POST /api/posts/run-due` | Edit, reschedule, handle posts that are due |
+| `POST /api/posts/briefs` | Poster briefs |
+| `GET /api/export/leads`, `/followups`, `/campaigns` | CSV files |
+| `GET, POST /api/webhooks/instagram` | Stub, off by default |
 | `POST /api/posts/[id]/suggest` | Inline caption suggestions |
 | `GET /api/analytics` | Funnel, sources, scores, campaign ROI |
 | `POST /api/insights/generate` | Weekly written insights |
@@ -212,11 +225,12 @@ The lead card shows Priority, Fit and Engagement together, with the top SHAP rea
 | Researcher | Segment statistics and past campaign results, queried in code | Audience findings, each citing a supplied number |
 | Content writer | Brief and findings | Campaign plan, emails, per-platform posts |
 | Reviewer | Draft, brief, business profile | Approved, or a list of specific fixes |
+| Designer | Approved posts, brand colours | A poster brief for each post |
 
 - One zod schema per agent is the single definition. It is converted to JSON Schema for the model and used again to validate the reply.
 - Groq's docs say structured outputs cannot be combined with tool use. Data is therefore fetched in code and passed in, and agents do not call tools.
 - Code checks run before the reviewer: caption length per platform, and prices and products must exist in the business profile.
-- Cost per campaign: 4 model calls, or 6 with a revision, plus any JSON retries.
+- Cost per campaign: 5 model calls, or 7 with a revision, plus any JSON retries.
 - The screen shows each step live, with its output open to inspect.
 
 ## 7. Borrowed patterns

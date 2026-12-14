@@ -12,7 +12,7 @@ Catalyst shows a small business which lead to contact first, writes the follow-u
 
 ## Project description
 
-Small businesses lose orders because every enquiry looks the same, follow-ups get forgotten and marketing tools don't share data. Catalyst puts the whole cycle in one place. A lead arrives and gets a Fit score from a trained model, an Engagement score from recent actions, and the reasons behind both. AI then writes follow-ups in the brand's voice. Four AI agents turn a goal into a campaign with posts, an email and an ad, which land on a drag-and-drop calendar. The dashboard shows which sources and campaigns made money.
+Small businesses lose orders because every enquiry looks the same, follow-ups get forgotten and marketing tools don't share data. Catalyst puts the whole cycle in one place. A lead arrives and gets a Fit score from a trained model, an Engagement score from recent actions, and the reasons behind both. Customers arrive through a form behind a QR code, or from a pasted WhatsApp or Instagram chat. Fit then learns from the shop's own wins and losses. AI writes follow-ups in the brand's voice, in English, Hindi or Hinglish. Five AI agents turn a goal into a campaign with posts, an email, an ad and a poster brief for each post, which land on a drag-and-drop calendar. The dashboard shows which sources and campaigns made money.
 
 The Growth Copilot ties it together. Ask it to write follow-ups for your hottest quiet leads, and it finds them, drafts the messages and waits for your approval.
 

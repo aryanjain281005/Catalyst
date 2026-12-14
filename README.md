@@ -21,13 +21,15 @@ Open http://localhost:3000 and choose "Open the dashboard". You are running IMPO
 
 Without an AI key, the AI features play back answers recorded from real runs on this sample data, marked "Recorded output". To write new ones, copy `web/.env.example` to `web/.env.local`, add a free [Gemini](https://aistudio.google.com/apikey) or [Groq](https://console.groq.com/keys) key, and start again.
 
-**A two-minute tour**
+**A three-minute tour**
 
 1. **Dashboard:** choose "Write this week's summary".
-2. **Copilot:** choose "Write follow-ups for my two hottest quiet leads", then approve one.
-3. **Leads:** open the first lead and choose "Explain this score".
-4. **Campaigns:** start a new one with the recorded example, and watch four agents build it.
-5. **Calendar:** drag a post to another day, or open one to edit it.
+2. **Campaigns:** open a running campaign and find its link and QR code. Open the link as a customer would, and send an enquiry.
+3. **Leads:** your enquiry is there, scored, and credited to that campaign. Open the first lead in the list and choose "Explain this score".
+4. **Copilot:** choose "Write follow-ups for my two hottest quiet leads", then approve one.
+5. **Follow-ups:** see the plan, and open "Compare two versions of a message" for a test with reply rates.
+6. **Campaigns:** start a new one with the recorded example, and watch five agents build it.
+7. **Calendar:** drag a post to another day, or open one to see its poster brief.
 
 Without a key, start with the summary. It is recorded for the untouched sample data, so once your own changes move the numbers the app says it has no recording instead of showing wrong ones. Restarting the demo resets the data.
 
@@ -35,14 +37,15 @@ Without a key, start with the summary. It is recorded for the untouched sample d
 
 | Feature | In the app |
 |---|---|
-| Lead management | Table and drag-and-drop board, CSV import with duplicate detection, record page with timeline |
-| AI lead scoring | Fit from a trained model, Engagement from recent actions, Priority from both, with reasons |
-| Follow-up assistant | AI plans across WhatsApp, email and LinkedIn. Approve, edit, stop, log replies |
-| Content assistant | Posts, emails, blog posts and ads in the brand's voice |
-| Social planner | Month and week calendar, previews per platform, suggested times with the reason |
-| Campaign generator | Supervisor, researcher, writer and reviewer agents, each step shown live |
+| Lead management | Table and drag-and-drop board, enquiry form with QR code, leads from pasted WhatsApp and Instagram chats, CSV import and export, duplicate detection, record page with timeline |
+| AI lead scoring | Fit from a trained model that also learns from your own wins and losses, Engagement from recent actions, Priority from both, with reasons |
+| Follow-up assistant | AI plans across WhatsApp, email, Instagram and LinkedIn. Approve, edit, send, log replies, and test two versions of a message |
+| Content assistant | Posts, emails, blog posts and ads in the brand's voice, in English, Hindi or Hinglish |
+| Social planner | Month and week calendar, previews per platform, suggested times with the reason, a poster brief for each post |
+| Campaign generator | Supervisor, researcher, writer, reviewer and designer agents, each step shown live |
 | Analytics dashboard | Week on week results, funnel, sources, campaign profit, weekly AI summary |
 | Growth Copilot | A chat with six tools over your own records, a visible tool log and approval cards |
+| AI checks | What code refused in AI answers, and why |
 
 <table>
 <tr><td><img src="docs/images/screenshots/2-leads.png" alt="Leads sorted by priority"></td><td><img src="docs/images/screenshots/6-content.png" alt="Content assistant"></td></tr>
@@ -70,18 +73,21 @@ The full write-up is in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md), also as 
 
 The language model never sets a score. It only explains one.
 
-The training data comes from an online education company, not a print shop. Treat Fit as a starting point until a business has enough results of its own to retrain on.
+The training data comes from an online education company, not a print shop, so Fit is a starting point. Once a business has 30 won or lost leads, it can train its own model with one click. With *n* closed leads, that model counts for *n* / (*n* + 50) of Fit. On the 44 invented closed leads in the demo it reaches an AUC of 0.56 ± 0.17, close to a coin toss, and the screen says so.
 
 ### Keeping the AI honest
 
 - Every reply must match a schema. Code then checks prices, numbers, links and claims, and sends bad replies back with the reason.
 - The weekly summary and the campaign researcher must cite a fact from your records, and may only use numbers that are in it.
+- The same checks work in Hindi and Hinglish, and code confirms that the AI wrote in the language you chose.
 - The Copilot has no tool that schedules, sends or launches. It shows a card, and you click.
 - Its tools leave out surnames, phone numbers and emails. It does see lead notes and whatever you type.
 
 ## Optional extras
 
 **Score leads with website data yourself.** Start the [scoring service](ml/README.md). The sample leads already carry real scores from the model, and so does any lead added without website data.
+
+**Send real email.** Add a [Resend](https://resend.com) key. Approved emails then go out at their time. WhatsApp and Instagram messages always need your tap. Nothing is ever sent to the sample leads.
 
 **Use your own database.** Create a free [Supabase](https://supabase.com) project, run the files in [supabase/migrations](supabase/migrations) in order in its SQL editor, fill in the two Supabase values in `web/.env.local`, and run `npm run dev` in `web`.
 
@@ -96,11 +102,11 @@ The training data comes from an online education company, not a print shop. Trea
 | `web/lib/copilot`, `web/lib/llm` | Copilot tools, language model providers, reply checks, recorded answers |
 | `web/lib/data` | One data interface with a Supabase and an in-memory version, plus the sample data generator |
 | `ml` | Training, reports and the FastAPI scoring service |
-| `supabase` | Database schema, access rules and migration |
+| `supabase` | Database schema, access rules, the once-a-minute job and migrations |
 
 ## Tests
 
-Run `npm test` in `web`. For the scoring service, install `requirements-dev.txt` and run `.venv/bin/pytest` in `ml`. The database tests run the real migration in an in-process Postgres, including the rules that keep each business's data private. Docker is not needed.
+Run `npm test` in `web`. For the scoring service, install `requirements-dev.txt` and run `.venv/bin/pytest` in `ml`. The database tests run the real migrations in an in-process Postgres, including the rules that keep each business's data private. Docker is not needed.
 
 ## Credits & Inspiration
 

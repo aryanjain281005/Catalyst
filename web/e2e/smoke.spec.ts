@@ -36,7 +36,7 @@ test("a visitor can go from the front page to a planned campaign", async ({ page
     await expect(page.getByText("There is no written answer")).toHaveCount(0);
   });
 
-  await test.step("four agents build a campaign, and launching fills the calendar", async () => {
+  await test.step("five agents build a campaign, and launching fills the calendar", async () => {
     await page.goto("/campaigns/new");
     await page.getByRole("button", { name: /Win bulk poster orders/ }).click();
     await page.getByRole("button", { name: "Build campaign" }).click();
