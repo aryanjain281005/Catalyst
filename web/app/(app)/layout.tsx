@@ -5,6 +5,7 @@ import { Logo } from "@/components/app/logo";
 import { Rail, TabBar } from "@/components/app/nav";
 import { PlaybackProvider } from "@/components/app/recorded";
 import { requireContext } from "@/lib/context";
+import { mailer } from "@/lib/email";
 import { isKeyless } from "@/lib/llm/recorded";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -26,13 +27,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <div className="min-w-0 pb-20 md:pb-0">
         {business.is_demo && (
           <p className="bg-tint px-4 py-2 text-sm text-muted-foreground sm:px-6 lg:px-10">
-            <strong className="text-foreground">Demo data.</strong> {business.name}&rsquo;s leads, orders and results are invented, and nothing is really sent.
+            <strong className="text-foreground">Demo data.</strong> {business.name}&rsquo;s leads, orders and results are invented, and nothing goes out unless you send it yourself.
             {keyless && " AI text is played back from recorded runs, because no AI key is set."}
             {mode === "demo" && <span className="max-sm:hidden"> Changes reset when the app restarts.</span>}
           </p>
         )}
         <main className="mx-auto max-w-[84rem] px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
-          <PlaybackProvider value={{ sample: business.is_demo, keyless }}>
+          <PlaybackProvider value={{ sample: business.is_demo, keyless, email: !business.is_demo && mailer() !== null }}>
             <ViewTransition update={{ page: "page", default: "none" }} default="none"><div>{children}</div></ViewTransition>
           </PlaybackProvider>
         </main>

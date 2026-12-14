@@ -7,8 +7,10 @@ type Playback = {
   sample: boolean;
   /** No AI key is set, so only recorded answers work. */
   keyless: boolean;
+  /** Real email is set up for this business. */
+  email: boolean;
 };
-const Context = createContext<Playback>({ sample: false, keyless: false });
+const Context = createContext<Playback>({ sample: false, keyless: false, email: false });
 export const PlaybackProvider = Context.Provider;
 export const usePlayback = () => use(Context);
 

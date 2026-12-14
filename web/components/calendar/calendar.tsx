@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { api, messageOf } from "@/lib/client-api";
 import type { SocialPost } from "@/lib/data/types";
 import { day as shortDay, label } from "@/lib/format";
+import { isPosted } from "@/lib/status";
 import { fromIndiaInput, toIndiaInput } from "@/lib/time";
 import { PLATFORM_INK, PlatformTag, POST_STATUS } from "./platform";
 import { PostEditor } from "./post-editor";
@@ -115,7 +116,7 @@ function Day({ date, today, outside, tall, children }: { date: string; today: st
 }
 
 function Chip({ post, full, onOpen }: { post: SocialPost; full: boolean; onOpen: () => void }) {
-  const locked = post.status === "posted_mock";
+  const locked = isPosted(post);
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: post.id, disabled: locked });
   return (
     <div
@@ -134,7 +135,7 @@ function Chip({ post, full, onOpen }: { post: SocialPost; full: boolean; onOpen:
 }
 
 function ChipBody({ post, full, lifted = false }: { post: SocialPost; full: boolean; lifted?: boolean }) {
-  const planned = post.status !== "draft" && post.status !== "posted_mock";
+  const planned = post.status !== "draft" && !isPosted(post);
   const tone = planned ? `border-transparent ${PLATFORM_INK[post.platform]}` : post.status === "draft" ? "border-dashed border-foreground/60 bg-card" : "border-transparent bg-secondary";
   return (
     <div className={`overflow-hidden rounded-md border px-2 py-1.5 transition-transform duration-200 ease-(--ease) ${tone} ${lifted ? "rotate-3 shadow-[0_18px_40px_-12px_rgb(21_16_61/0.5)]" : "hover:-translate-y-0.5"}`}>

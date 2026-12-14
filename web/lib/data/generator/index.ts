@@ -248,7 +248,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
       data.followup_messages.push({
         ...base(created), sequence_id: sequence.id, lead_id: lead.id, step: s + 1, channel,
         subject: channel === "email" ? `Your ${product}` : null, body, scheduled_at: at,
-        status: sent ? "sent_mock" : state === "draft" ? "draft" : "scheduled", created_by: "demo", recorded: false,
+        status: sent ? "sent_mock" : state === "draft" ? "draft" : "scheduled", channel_action: null, error: null, created_by: "demo", recorded: false,
       });
       if (!sent) return;
       lead.last_contacted_at = at;

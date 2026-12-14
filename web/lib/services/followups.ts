@@ -1,10 +1,12 @@
 import { z } from "zod";
 import type { Db } from "@/lib/data/provider";
 import type { Business, FollowupMessage, Lead, Sequence } from "@/lib/data/types";
+import { mailer, type Mailer } from "@/lib/email";
 import { Refused } from "@/lib/errors";
 import { generate } from "@/lib/llm";
 import { proseProblem } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
+import { isSent, isWaiting } from "@/lib/status";
 import { catchUp, DAY_MS, indiaTime } from "@/lib/time";
 import { getLead, leadFacts, listLeads, type ScoredLead } from "./leads";
 
@@ -15,10 +17,7 @@ export const GOALS = [
   "Get a decision on the quote", "Thank them and ask for a review", "Win them back",
 ] as const;
 
-const WAITING = ["draft", "approved", "scheduled"];
-const isWaiting = (m: FollowupMessage) => WAITING.includes(m.status);
-
-export type SequenceView = Sequence & { lead: Pick<Lead, "id" | "name" | "interest" | "status">; messages: FollowupMessage[] };
+export type SequenceView = Sequence & { lead: Pick<Lead, "id" | "name" | "interest" | "status" | "email" | "phone" | "is_demo">; messages: FollowupMessage[] };
 
 // --- Drafting -------------------------------------------------------------
 
@@ -183,7 +182,7 @@ const isDue = (m: FollowupMessage, now: Date) => m.status === "scheduled" && m.s
 async function finishIfDone(db: Db, sequenceId: string) {
   const messages = await db.list("followup_messages", { eq: { sequence_id: sequenceId } });
   if (messages.some(isWaiting)) return;
-  const sent = messages.some((m) => m.status === "sent_mock" || m.status === "replied");
+  const sent = messages.some((m) => isSent(m) || m.status === "replied");
   await db.update("sequences", sequenceId, { status: sent ? "completed" : "cancelled" });
 }
 
@@ -223,11 +222,11 @@ export const messageActionSchema = z.discriminatedUnion("action", [
     scheduled_at: z.iso.datetime("Choose a date and time"),
   }),
   z.object({ action: z.literal("cancel") }),
-  z.object({ action: z.literal("send") }),
+  z.object({ action: z.literal("send"), via: z.enum(["demo", "whatsapp_link", "mailto", "copied", "resend"]).default("demo") }),
   z.object({ action: z.literal("reply"), body: z.string().trim().max(2000).default(""), opted_out: z.boolean().default(false) }),
 ]);
 
-export async function changeMessage(db: Db, id: string, change: z.infer<typeof messageActionSchema>, now = new Date()) {
+export async function changeMessage(db: Db, business: Business, id: string, change: z.infer<typeof messageActionSchema>, now = new Date(), mail = mailer()) {
   const message = await db.get("followup_messages", id);
   if (!message) return null;
   if (change.action === "reply") return recordReply(db, message, change, now);
@@ -239,30 +238,48 @@ export async function changeMessage(db: Db, id: string, change: z.infer<typeof m
   }
   if (change.action === "send") {
     if (message.status === "draft") throw new Refused("Approve this message before sending it.");
-    return sendMock(db, message, now);
+    if (change.via !== "resend") return send(db, message, change.via, now);
+    if (!mail || business.is_demo || message.channel !== "email") throw new Refused("This message can't be emailed from here. Open it in your email app instead.");
+    return send(db, message, mail, now);
   }
   if (Date.parse(change.scheduled_at) <= now.getTime()) throw new Refused("Choose a time in the future.");
   return db.update("followup_messages", id, {
     body: change.body, scheduled_at: change.scheduled_at, ...(change.body !== message.body && { recorded: false }),
     subject: message.channel === "email" ? change.subject : null,
-    ...(message.status === "approved" && { status: "scheduled" as const }),
+    ...((message.status === "approved" || message.status === "failed") && { status: "scheduled" as const, error: null }),
   });
 }
 
-/** Pretends to send: the message leaves the queue and shows on the lead's timeline. Nothing leaves the app. */
-async function sendMock(db: Db, message: FollowupMessage, now: Date) {
+type Sent = NonNullable<FollowupMessage["channel_action"]>;
+
+/**
+ * Sends one approved message, or notes that the owner sent it: from WhatsApp, their
+ * email app or by copying it. "demo" only pretends. Someone who opted out gets nothing.
+ */
+async function send(db: Db, message: FollowupMessage, how: "demo" | Exclude<Sent, "resend"> | Mailer, now: Date) {
   const [lead, optOuts] = await Promise.all([
     db.get("leads", message.lead_id),
     db.list("lead_activities", { eq: { lead_id: message.lead_id, type: "opted_out" }, limit: 1 }),
   ]);
   if (!lead) return null;
-  if (optOuts.length > 0 || (message.channel === "email" && lead.do_not_email)) {
+  if (optOuts.length > 0 || (message.channel === "email" && (lead.do_not_email || !lead.email))) {
     const cancelled = await db.update("followup_messages", message.id, { status: "cancelled" });
     await finishIfDone(db, message.sequence_id);
     return cancelled;
   }
+  if (typeof how === "function") {
+    try {
+      await how({ id: message.id, to: lead.email!, subject: message.subject ?? "", text: message.body });
+    } catch (error) {
+      console.error("Sending an email failed", error);
+      return db.update("followup_messages", message.id, { status: "failed", error: error instanceof Error ? error.message : "The email service did not answer." });
+    }
+  }
   const at = now.toISOString();
-  const sent = await db.update("followup_messages", message.id, { status: "sent_mock", scheduled_at: at });
+  const via = typeof how === "function" ? "resend" : how;
+  const sent = await db.update("followup_messages", message.id, {
+    ...(via === "demo" ? { status: "sent_mock" as const } : { status: "sent" as const, channel_action: via }), scheduled_at: at, error: null,
+  });
   await db.insert("lead_activities", [
     { lead_id: lead.id, type: "message_sent", channel: message.channel, body: `Sent follow-up ${message.step}: ${message.body}`, occurred_at: at },
     ...(lead.status === "new" ? [{
@@ -274,16 +291,20 @@ async function sendMock(db: Db, message: FollowupMessage, now: Date) {
   return sent;
 }
 
-export async function runDue(db: Db, now = new Date()) {
+/** Sends what is due. Real email goes out when it is set up; everything else is simulated. */
+export async function runDue(db: Db, business: Business, now = new Date(), mail = mailer()) {
   const due = (await db.list("followup_messages", { eq: { status: "scheduled" }, order: { by: "scheduled_at" } })).filter((m) => isDue(m, now));
-  let sent = 0;
-  for (const message of due) if ((await sendMock(db, message, now))?.status === "sent_mock") sent++;
-  return { sent, cancelled: due.length - sent };
+  const result = { sent: 0, failed: 0, cancelled: 0 };
+  for (const message of due) {
+    const after = await send(db, message, message.channel === "email" && mail && !business.is_demo ? mail : "demo", now);
+    if (after) result[isSent(after) ? "sent" : after.status === "failed" ? "failed" : "cancelled"]++;
+  }
+  return result;
 }
 
 /** A reply ends the sequence, because the next message should answer it. It also raises the lead's Engagement. */
 async function recordReply(db: Db, message: FollowupMessage, { body, opted_out }: { body: string; opted_out: boolean }, now: Date) {
-  if (message.status !== "sent_mock") throw new Refused("Only sent messages can get a reply.");
+  if (!isSent(message)) throw new Refused("Only sent messages can get a reply.");
   const replied = await db.update("followup_messages", message.id, { status: "replied" });
   const at = now.toISOString();
   const event = { lead_id: message.lead_id, channel: message.channel, occurred_at: at };

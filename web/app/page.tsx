@@ -68,7 +68,7 @@ export default function Home() {
       <footer className="bg-key text-white">
         <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-6 px-4 py-10 sm:px-8 lg:px-12">
           <Logo />
-          <p className="max-w-xl text-sm text-white/80">The sample shop, IMPOSTER, uses invented leads and results. Nothing is really sent or posted.</p>
+          <p className="max-w-xl text-sm text-white/80">The sample shop, IMPOSTER, uses invented leads and results. Nothing is sent or posted unless you do it yourself.</p>
         </div>
       </footer>
     </main>

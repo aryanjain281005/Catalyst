@@ -34,6 +34,7 @@ This lets visitors open the sample business without an account. Each one gets a 
 | `ML_SERVICE_URL` | The Render address, with no slash at the end |
 | `ML_SERVICE_KEY` | The key you copied from Render |
 | `GUEST_DEMO` | `true` |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Optional. Sends approved emails for real. Never used for the sample business |
 
 3. Deploy, open the address, and choose "Open the demo".
 4. Test the whole tour on the live site. Run this in `web`, with your address:

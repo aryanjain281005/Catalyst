@@ -28,7 +28,7 @@ export default async function FollowupsPage({ searchParams }: PageProps<"/follow
       <SendDue due={board.due} />
       <header>
         <h1>{board.drafts.length > 0 ? `${board.drafts.length} follow-up${board.drafts.length === 1 ? "" : "s"} to approve` : "No follow-ups to approve"}</h1>
-        <p className="mt-2 max-w-prose text-muted-foreground">AI writes, you approve. Sending is simulated: messages show on the lead&rsquo;s timeline but never leave the app.</p>
+        <p className="mt-2 max-w-prose text-muted-foreground">AI writes, you approve. Send an approved message from WhatsApp or your email app with one click, and it shows on the lead&rsquo;s timeline.</p>
       </header>
       <div className="grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-label={TABS[tab].name} className="grid grid-cols-1 content-start gap-4">

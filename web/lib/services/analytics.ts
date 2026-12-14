@@ -5,6 +5,7 @@ import { label, money } from "@/lib/format";
 import { generate } from "@/lib/llm";
 import { numbers } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
+import { isPosted, isSent } from "@/lib/status";
 import { addDays, DAY_MS, indiaDay } from "@/lib/time";
 import { campaignResults, checkFindings, numbered, type Fact } from "./campaigns";
 import { quietLeads } from "./followups";
@@ -53,10 +54,10 @@ export async function getAnalytics(db: Db, now = new Date()) {
     return { day, leads: arrived.get(day)?.length ?? 0, revenue: sum(ordered.get(day) ?? []) };
   });
 
-  const sent = messages.filter((m) => m.status === "sent_mock" || m.status === "replied");
+  const sent = messages.filter((m) => isSent(m) || m.status === "replied");
   const names = new Map(leads.map((l) => [l.id, l.name]));
   const optOuts = activities.filter((a) => a.type === "opted_out");
-  const posted = posts.filter((p) => p.status === "posted_mock" && p.metrics.reach);
+  const posted = posts.filter((p) => isPosted(p) && p.metrics.reach);
   return {
     total: leads.length,
     /** One number per step of the loop, in order. */

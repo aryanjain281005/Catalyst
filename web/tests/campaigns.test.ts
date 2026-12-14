@@ -159,6 +159,21 @@ describe("posts and content", () => {
     expect(await db.get("social_posts", p.id)).toMatchObject({ status: "posted_mock", metrics: {} });
   });
 
+  it("stores real results for a post the owner published, and learns the best time from them", async () => {
+    const p = await upcoming();
+    await expect(changePost(db, p.id, { action: "results", reach: 5, likes: 1, comments: 0 }, now)).rejects.toThrow(/Mark this post as posted/);
+    await changePost(db, p.id, { action: "unapprove" }, now);
+    await expect(changePost(db, p.id, { action: "posted" }, now)).rejects.toThrow(/Approve/);
+    await changePost(db, p.id, { action: "save", caption: p.caption, hashtags: [], scheduled_at: later(1).toISOString(), approve: true }, now);
+    expect(await changePost(db, p.id, { action: "posted" }, now)).toMatchObject({ status: "posted", scheduled_at: now.toISOString() });
+    expect(await changePost(db, p.id, { action: "results", reach: 90_000, likes: 12, comments: null }, now)).toMatchObject({ metrics: { reach: 90_000, likes: 12 } });
+    const posted = await db.list("social_posts", { in: { status: ["posted", "posted_mock"] } });
+    const again = { ...posted.find((x) => x.id === p.id)!, id: "again" };
+    expect(bestTime(p.platform, [...posted, again]).hour).toBe(12);
+    const [sample] = await db.list("social_posts", { eq: { status: "posted_mock" }, limit: 1 });
+    await expect(changePost(db, sample.id, { action: "results", reach: 1, likes: 1, comments: 1 }, now)).rejects.toThrow(/sample post/);
+  });
+
   it("adapts one idea to every chosen platform", async () => {
     const versions = (["instagram", "x"] as const).map((platform) => ({ platform, caption: `For ${platform}`, hashtags: ["#posters"] }));
     const request = { type: "social" as const, topic: "Dorm walls", platforms: ["instagram" as const, "x" as const], campaign_id: null };

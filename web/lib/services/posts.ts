@@ -6,6 +6,7 @@ import { label } from "@/lib/format";
 import { generate } from "@/lib/llm";
 import { brandVoice, proseProblem, proseRules } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
+import { isPosted } from "@/lib/status";
 import { fromIndiaInput, indiaTime, toIndiaInput } from "@/lib/time";
 
 /** Caption limits we hold the AI to. X counts hashtags too; the rest are well inside each platform's own limit. */
@@ -42,7 +43,7 @@ const average = (n: number[]) => Math.round(n.reduce((a, b) => a + b, 0) / n.len
 
 /** The hour whose past posts reached the most people on this platform. Needs two posts at that hour to count. */
 export function bestTime(platform: Platform, posts: SocialPost[]): BestTime {
-  const done = posts.filter((p) => p.platform === platform && p.status === "posted_mock" && p.metrics.reach && p.scheduled_at);
+  const done = posts.filter((p) => p.platform === platform && isPosted(p) && p.metrics.reach && p.scheduled_at);
   const byHour = Map.groupBy(done, (p) => Number(toIndiaInput(p.scheduled_at!).slice(11, 13)));
   const ranked = [...byHour].filter(([, p]) => p.length >= 2)
     .map(([hour, p]) => ({ hour, count: p.length, reach: average(p.map((x) => x.metrics.reach!)) }))
@@ -89,6 +90,7 @@ export async function postDue(db: Db, now = new Date()) {
 }
 
 const hashtag = z.string().trim().regex(/^#?[\p{L}\p{N}_]+$/u, "Hashtags are single words, like #posters").transform((h) => (h.startsWith("#") ? h : `#${h}`));
+const result = z.number("Enter whole numbers").int("Enter whole numbers").min(0, "Results can't be negative").max(1e9).nullable();
 export const postActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("save"),
@@ -100,15 +102,27 @@ export const postActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("move"), scheduled_at: z.iso.datetime("Choose a date and time") }),
   z.object({ action: z.literal("unapprove") }),
   z.object({ action: z.literal("delete") }),
+  z.object({ action: z.literal("posted") }),
+  z.object({ action: z.literal("results"), reach: result, likes: result, comments: result }),
 ]);
 
 export async function changePost(db: Db, id: string, change: z.infer<typeof postActionSchema>, now = new Date()) {
   const post = await db.get("social_posts", id);
   if (!post) return null;
-  if (post.status === "posted_mock") throw new Refused("This post already went out, so it can't be changed.");
+  if (change.action === "results") {
+    if (post.status !== "posted") throw new Refused(post.status === "posted_mock" ? "This is a sample post, so its results can't be changed." : "Mark this post as posted first.");
+    const { reach, likes, comments } = change;
+    return db.update("social_posts", id, { metrics: Object.fromEntries(Object.entries({ ...post.metrics, reach, likes, comments }).filter(([, v]) => v !== null)) });
+  }
+  if (isPosted(post)) throw new Refused("This post already went out, so it can't be changed.");
   if (change.action === "delete") {
     await db.remove("social_posts", id);
     return { deleted: true };
+  }
+  if (change.action === "posted") {
+    if (post.status === "draft") throw new Refused("Approve this post first.");
+    // The real time, because the best posting times are learned from it.
+    return db.update("social_posts", id, { status: "posted", scheduled_at: now.toISOString(), time_reason: null });
   }
   if (change.action === "unapprove") return db.update("social_posts", id, { status: "draft" });
   const moved = change.scheduled_at !== post.scheduled_at;

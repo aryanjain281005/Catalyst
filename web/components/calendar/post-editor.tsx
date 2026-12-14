@@ -2,6 +2,7 @@
 
 import { Sparkles } from "lucide-react";
 import { useState, useTransition } from "react";
+import { CopyButtons } from "@/components/app/copy-buttons";
 import { RecordedTag } from "@/components/app/recorded";
 import { useAction } from "@/components/app/use-action";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, messageOf } from "@/lib/client-api";
 import type { SocialPost } from "@/lib/data/types";
 import { label, when } from "@/lib/format";
+import { isPosted } from "@/lib/status";
 import { fromIndiaInput, toIndiaInput } from "@/lib/time";
 import { PostPreview, PostStatus } from "./platform";
 
@@ -28,7 +30,8 @@ export function PostEditor({ post, name, onClose }: { post: SocialPost | null; n
   );
 }
 
-function Editor({ post, name, onClose }: { post: SocialPost; name: string; onClose: () => void }) {
+function Editor({ post: opened, name, onClose }: { post: SocialPost; name: string; onClose: () => void }) {
+  const [post, setPost] = useState(opened);
   const [caption, setCaption] = useState(post.caption);
   const [tags, setTags] = useState(post.hashtags.join(" "));
   const [time, setTime] = useState(post.scheduled_at ? toIndiaInput(post.scheduled_at) : "");
@@ -38,7 +41,7 @@ function Editor({ post, name, onClose }: { post: SocialPost; name: string; onClo
   const [pending, run] = useAction();
   const [thinking, think] = useTransition();
   const hashtags = tags.split(/[\s,]+/).filter(Boolean).map((t) => (t.startsWith("#") ? t : `#${t}`));
-  const posted = post.status === "posted_mock";
+  const posted = isPosted(post);
   const length = [caption, ...hashtags].join(" ").length;
 
   const change = (body: object, done: string) => run(async () => {
@@ -65,11 +68,13 @@ function Editor({ post, name, onClose }: { post: SocialPost; name: string; onClo
     <>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-3">{label(post.platform)} post <PostStatus status={post.status} /></DialogTitle>
-        <DialogDescription>{posted ? "This went out in demo. Nothing was really published." : post.time_reason ?? (post.scheduled_at ? `Planned for ${when(post.scheduled_at)}` : "No time chosen yet")}</DialogDescription>
+        <DialogDescription>{post.status === "posted_mock" ? "This went out in demo. Nothing was really published." : posted ? `Posted ${when(post.scheduled_at!)}` : post.time_reason ?? (post.scheduled_at ? `Planned for ${when(post.scheduled_at)}` : "No time chosen yet")}</DialogDescription>
       </DialogHeader>
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[1.2fr_1fr]">
         <div className="grid content-start gap-4">
-          {posted ? (
+          {post.status === "posted" ? (
+            <Results post={post} onSaved={onClose} />
+          ) : posted ? (
             <dl className="grid grid-cols-2 gap-4">
               {Object.entries(post.metrics).map(([key, value]) => (
                 <div key={key}><dt className="text-sm text-muted-foreground">{label(key)}</dt><dd className="text-2xl font-semibold tabular-nums">{value.toLocaleString("en-IN")}</dd></div>
@@ -105,7 +110,19 @@ function Editor({ post, name, onClose }: { post: SocialPost; name: string; onClo
           )}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </div>
-        <div><p className="mb-2 text-sm font-medium">Preview</p><PostPreview platform={post.platform} caption={caption} hashtags={hashtags} name={name} /></div>
+        <div>
+          <p className="mb-2 text-sm font-medium">Preview</p>
+          <PostPreview platform={post.platform} caption={caption} hashtags={hashtags} name={name} />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <CopyButtons variant="outline" title={`${post.platform} ${caption.slice(0, 40)}`} text={[caption, hashtags.join(" ")].filter(Boolean).join("\n\n")} />
+            {!posted && post.status !== "draft" && (
+              <Button size="sm" disabled={pending} onClick={() => run(async () => {
+                setPost(await api<SocialPost>(`/api/posts/${post.id}`, "PATCH", { action: "posted" }));
+                return "Marked as posted. Add its results when you have them.";
+              })}>Mark as posted</Button>
+            )}
+          </div>
+        </div>
       </div>
       {!posted && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
@@ -120,5 +137,30 @@ function Editor({ post, name, onClose }: { post: SocialPost; name: string; onClo
         </div>
       )}
     </>
+  );
+}
+
+/** Real numbers from the platform. The best posting times learn from them. */
+function Results({ post, onSaved }: { post: SocialPost; onSaved: () => void }) {
+  const [pending, run] = useAction();
+  return (
+    <form className="grid gap-4" onSubmit={(e) => {
+      e.preventDefault();
+      const form = new FormData(e.currentTarget);
+      const number = (key: string) => (form.get(key) === "" ? null : Number(form.get(key)));
+      run(async () => {
+        await api(`/api/posts/${post.id}`, "PATCH", { action: "results", reach: number("reach"), likes: number("likes"), comments: number("comments") });
+        onSaved();
+        return "Results saved";
+      });
+    }}>
+      <div><h3>How did it do?</h3><p className="mt-1 text-sm text-muted-foreground">Copy the numbers from {label(post.platform)}. Suggested posting times learn from reach.</p></div>
+      <div className="grid grid-cols-3 gap-3">
+        {(["reach", "likes", "comments"] as const).map((key) => (
+          <div key={key} className="grid gap-2"><Label htmlFor={`result-${key}`}>{label(key)}</Label><Input id={`result-${key}`} name={key} type="number" min={0} step={1} defaultValue={post.metrics[key] ?? ""} /></div>
+        ))}
+      </div>
+      <Button type="submit" disabled={pending} className="justify-self-start">{pending ? "Saving…" : "Save results"}</Button>
+    </form>
   );
 }

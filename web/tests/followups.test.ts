@@ -62,9 +62,9 @@ describe("follow-up sequences", () => {
   it("are saved as drafts, and nothing is sent before approval", async () => {
     const sequence = (await draft())!;
     expect((await messagesOf(sequence.id)).map((m) => [m.status, m.created_by])).toEqual([["draft", "ai"], ["draft", "ai"]]);
-    await runDue(db, later(30));
+    await runDue(db, business, later(30));
     expect((await messagesOf(sequence.id)).every((m) => m.status === "draft")).toBe(true);
-    await expect(changeMessage(db, (await messagesOf(sequence.id))[0].id, { action: "send" }, now)).rejects.toThrow(/Approve/);
+    await expect(changeMessage(db, business, (await messagesOf(sequence.id))[0].id, { action: "send", via: "demo" }, now)).rejects.toThrow(/Approve/);
   });
 
   it("replace an older draft, but never one that is running", async () => {
@@ -79,12 +79,12 @@ describe("follow-up sequences", () => {
   it("go out when due, show on the timeline, and finish", async () => {
     const { id } = (await draft())!;
     await approveSequence(db, id, now);
-    await runDue(db, later(2));
+    await runDue(db, business, later(2));
     expect((await messagesOf(id)).map((m) => m.status)).toEqual(["sent_mock", "scheduled"]);
     const detail = (await getLead(db, lead.id, later(2)))!;
     expect(detail.activities.some((a) => a.type === "message_sent" && a.body.includes(message.body))).toBe(true);
     expect(detail.lead.last_contacted_at).toBe(later(2).toISOString());
-    await runDue(db, later(9));
+    await runDue(db, business, later(9));
     expect((await db.get("sequences", id))!.status).toBe("completed");
   });
 
@@ -101,9 +101,9 @@ describe("follow-up sequences", () => {
     const { id } = (await draft())!;
     await approveSequence(db, id, now);
     const [first] = await messagesOf(id);
-    await changeMessage(db, first.id, { action: "send" }, now);
+    await changeMessage(db, business, first.id, { action: "send", via: "demo" }, now);
     const before = (await getLead(db, lead.id, now))!.lead.engagement;
-    await changeMessage(db, first.id, { action: "reply", body: "Yes please", opted_out: false }, now);
+    await changeMessage(db, business, first.id, { action: "reply", body: "Yes please", opted_out: false }, now);
     expect((await messagesOf(id)).map((m) => m.status)).toEqual(["replied", "cancelled"]);
     expect((await db.get("sequences", id))!.status).toBe("completed");
     expect((await getLead(db, lead.id, now))!.lead.engagement).toBeGreaterThan(before);
@@ -113,8 +113,8 @@ describe("follow-up sequences", () => {
     const { id } = (await draft())!;
     await approveSequence(db, id, now);
     const [first] = await messagesOf(id);
-    await changeMessage(db, first.id, { action: "send" }, now);
-    await changeMessage(db, first.id, { action: "reply", body: "Stop", opted_out: true }, now);
+    await changeMessage(db, business, first.id, { action: "send", via: "demo" }, now);
+    await changeMessage(db, business, first.id, { action: "reply", body: "Stop", opted_out: true }, now);
     expect((await messagesOf(id))[1].status).toBe("cancelled");
     expect((await getLead(db, lead.id, now))!.lead.engagement).toBe(0);
     await expect(draft()).rejects.toThrow(/asked not to be contacted/);
@@ -125,14 +125,14 @@ describe("follow-up sequences", () => {
     const { id } = (await draft())!;
     await approveSequence(db, id, now);
     await db.insert("lead_activities", [{ lead_id: lead.id, type: "opted_out" }]);
-    await runDue(db, later(9));
+    await runDue(db, business, later(9));
     expect((await messagesOf(id)).every((m) => m.status === "cancelled")).toBe(true);
   });
 
   it("can be edited while waiting, but not into the past or after sending", async () => {
     const { id } = (await draft())!;
     const [first] = await messagesOf(id);
-    const edit = (at: Date) => changeMessage(db, first.id, { action: "edit", subject: null, body: "New text", scheduled_at: at.toISOString() }, now);
+    const edit = (at: Date) => changeMessage(db, business, first.id, { action: "edit", subject: null, body: "New text", scheduled_at: at.toISOString() }, now);
     expect(await edit(later(1))).toMatchObject({ body: "New text", status: "draft" });
     await expect(edit(later(-1))).rejects.toThrow(/future/);
     await stopSequence(db, id);
@@ -143,6 +143,57 @@ describe("follow-up sequences", () => {
   it("refuse channels the lead can't be reached on", async () => {
     await db.update("leads", lead.id, { phone: null });
     await expect(draft()).rejects.toThrow(/can't be reached/);
+  });
+});
+
+describe("sending for real", () => {
+  const email = { ...message, channel: "email" as const, subject: "Your poster" };
+  beforeEach(async () => { // Only this test's messages may be due.
+    for (const m of await db.list("followup_messages")) await db.remove("followup_messages", m.id);
+  });
+  const approved = async (messages: object[]) => {
+    await db.update("leads", lead.id, { email: "riya@example.com", do_not_email: false });
+    const { id } = (await draftFollowups(db, business, { lead_id: lead.id, goal: "Get a reply", channels: ["whatsapp", "email"], count: messages.length }, now, [says(...messages)]))!;
+    await approveSequence(db, id, now);
+    return id;
+  };
+
+  it("records how the owner sent it, and puts it on the timeline", async () => {
+    const id = await approved([message, email]);
+    const [whatsapp, mail] = await messagesOf(id);
+    expect(await changeMessage(db, business, whatsapp.id, { action: "send", via: "whatsapp_link" }, now)).toMatchObject({ status: "sent", channel_action: "whatsapp_link" });
+    expect((await getLead(db, lead.id, now))!.activities.some((a) => a.type === "message_sent" && a.channel === "whatsapp")).toBe(true);
+    await expect(changeMessage(db, business, whatsapp.id, { action: "send", via: "copied" }, now)).rejects.toThrow(/already sent/);
+    expect(await changeMessage(db, business, mail.id, { action: "send", via: "mailto" }, now)).toMatchObject({ status: "sent", channel_action: "mailto" });
+    expect((await db.get("sequences", id))!.status).toBe("completed");
+    expect(await changeMessage(db, business, whatsapp.id, { action: "reply", body: "Yes", opted_out: false }, now)).toMatchObject({ status: "replied" });
+  });
+
+  it("emails a due message when email is set up, but never for the sample business", async () => {
+    const own = { ...business, is_demo: false };
+    const mail = vi.fn(async () => {});
+    const id = await approved([email]);
+    expect(await runDue(db, own, later(2), mail)).toEqual({ sent: 1, failed: 0, cancelled: 0 });
+    expect(mail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ to: "riya@example.com", subject: "Your poster", text: message.body }));
+    expect((await messagesOf(id))[0]).toMatchObject({ status: "sent", channel_action: "resend" });
+    const second = await approved([email]);
+    await runDue(db, business, later(2), mail);
+    expect(mail).toHaveBeenCalledTimes(1);
+    expect((await messagesOf(second))[0]).toMatchObject({ status: "sent_mock", channel_action: null });
+    const [third] = await messagesOf(await approved([email]));
+    await expect(changeMessage(db, business, third.id, { action: "send", via: "resend" }, now, mail)).rejects.toThrow(/can't be emailed/);
+  });
+
+  it("keeps a message that couldn't be emailed, says why, and lets the owner try again", async () => {
+    const own = { ...business, is_demo: false };
+    const id = await approved([email]);
+    const down = async () => { throw new Error("The email service refused this message: over quota"); };
+    expect(await runDue(db, own, later(2), down)).toMatchObject({ sent: 0, failed: 1 });
+    const [failed] = await messagesOf(id);
+    expect(failed).toMatchObject({ status: "failed", error: expect.stringContaining("over quota") });
+    expect((await db.get("sequences", id))!.status).toBe("active");
+    expect((await getLead(db, lead.id, now))!.activities.some((a) => a.type === "message_sent" && a.body.includes(message.body))).toBe(false);
+    expect(await changeMessage(db, own, failed.id, { action: "send", via: "resend" }, later(2), async () => {})).toMatchObject({ status: "sent", error: null });
   });
 });
 

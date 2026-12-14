@@ -4,6 +4,7 @@ import { PLATFORMS, type Business } from "@/lib/data/types";
 import { generate } from "@/lib/llm";
 import { brandVoice, proseProblem, proseRules } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
+import { isPosted } from "@/lib/status";
 import { PLATFORM_GUIDE, planPosts, variantProblem, variantSchema } from "./posts";
 
 export const CONTENT_TYPES = ["social", "email", "blog", "ad"] as const;
@@ -89,7 +90,7 @@ export async function changeContent(db: Db, id: string, change: z.infer<typeof c
   if (change.action === "delete") {
     // An idea takes its waiting posts with it. Posts that already went out stay in the history.
     const posts = await db.list("social_posts", { eq: { content_item_id: id } });
-    for (const p of posts) await (p.status === "posted_mock" ? db.update("social_posts", p.id, { content_item_id: null }) : db.remove("social_posts", p.id));
+    for (const p of posts) await (isPosted(p) ? db.update("social_posts", p.id, { content_item_id: null }) : db.remove("social_posts", p.id));
     await db.remove("content_items", id);
     return { deleted: true };
   }

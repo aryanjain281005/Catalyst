@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Poster } from "@/components/app/poster";
+import { CopyButtons } from "@/components/app/copy-buttons";
 import { RecordedTag } from "@/components/app/recorded";
 import { useAction } from "@/components/app/use-action";
 import { PlatformTag, PostStatus } from "@/components/calendar/platform";
@@ -11,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/client-api";
 import type { ContentItem, SocialPost } from "@/lib/data/types";
-import { when } from "@/lib/format";
+import { label, when } from "@/lib/format";
 
 const KIND: Record<ContentItem["type"], string> = { social: "Social", email: "Email", blog: "Blog post", ad: "Ad" };
 
@@ -80,6 +81,7 @@ export function ContentCard({ item, posts, campaign, name, seed }: Props) {
         <footer className="-mb-2 -ml-3 mt-2 flex flex-wrap gap-1">
           {!social && <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>Edit</Button>}
           {!social && item.status === "draft" && <Button variant="ghost" size="sm" disabled={pending} onClick={() => change({ action: "approve" }, "Approved")}>Approve</Button>}
+          <CopyButtons title={item.title} text={social ? posts.map((p) => `${label(p.platform)}\n${[p.caption, p.hashtags.join(" ")].filter(Boolean).join("\n\n")}`).join("\n\n---\n\n") || item.body : `${item.type === "email" ? "Subject: " : ""}${item.title}\n\n${item.body}`} />
           <Button variant="ghost" size="sm" disabled={pending} onClick={() => {
             if (window.confirm(social ? "Delete this idea and its posts that haven't gone out?" : "Delete this draft? This can't be undone.")) change({ action: "delete" }, "Deleted");
           }}>Delete</Button>

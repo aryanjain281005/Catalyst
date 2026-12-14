@@ -27,7 +27,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   const nextMonth = addDays(`${month}-28`, 5).slice(0, 7);
   const weeks = view === "week" ? 1 : Math.ceil((Date.parse(`${nextMonth}-01`) - Date.parse(first)) / (7 * 86_400_000));
   const days = Array.from({ length: weeks * 7 }, (_, i) => addDays(first, i));
-  const [posts, due, history] = await Promise.all([listPosts(db, days[0], days.at(-1)!), countDuePosts(db, now), db.list("social_posts", { eq: { status: "posted_mock" } })]);
+  const [posts, due, history] = await Promise.all([listPosts(db, days[0], days.at(-1)!), countDuePosts(db, now), db.list("social_posts", { in: { status: ["posted", "posted_mock"] } })]);
   const previous = view === "week" ? addDays(first, -7) : `${addDays(`${month}-01`, -1).slice(0, 7)}-01`;
   const next = view === "week" ? addDays(first, 7) : `${nextMonth}-01`;
   const href = (date: string, v = view) => `/calendar?view=${v}&date=${date}`;
