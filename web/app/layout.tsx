@@ -15,7 +15,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${archivo.variable} h-full antialiased`}>
       <body className="min-h-full">
         {children}
-        <Toaster position="bottom-right" />
+        <Toaster position="bottom-right" mobileOffset={{ bottom: 84 }} />
       </body>
     </html>
   );

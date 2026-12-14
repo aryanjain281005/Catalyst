@@ -23,7 +23,7 @@ export function AddLead() {
   );
   return (
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); setError(""); }}>
-      <DialogTrigger render={<Button className="h-9 px-3" />}><Plus /> Add lead</DialogTrigger>
+      <DialogTrigger render={<Button />}><Plus /> Add lead</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add a lead</DialogTitle>
@@ -64,7 +64,7 @@ export function AddLead() {
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="do_not_email" className="size-4 accent-primary" /> Doesn&rsquo;t want email</label>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" disabled={pending} className="h-9 justify-self-end px-4">{pending ? "Adding…" : "Add lead"}</Button>
+          <Button type="submit" disabled={pending} className="justify-self-end px-4">{pending ? "Adding…" : "Add lead"}</Button>
         </form>
       </DialogContent>
     </Dialog>

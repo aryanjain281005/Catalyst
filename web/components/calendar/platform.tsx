@@ -1,34 +1,36 @@
+import { Poster } from "@/components/app/poster";
 import type { Platform, SocialPost } from "@/lib/data/types";
 import { label } from "@/lib/format";
 
 const DOT: Record<Platform, string> = { instagram: "bg-magenta", facebook: "bg-cyan", linkedin: "bg-overprint", x: "bg-foreground" };
 
+/** Solid ink for a planned post, so a week reads as blocks of colour. */
+export const PLATFORM_INK: Record<Platform, string> = { instagram: "bg-magenta text-white", facebook: "bg-cyan text-key", linkedin: "bg-overprint text-white", x: "bg-key text-white" };
+
 /** Platform name with its dot. The name is always there, so colour is never the only clue. */
 export function PlatformTag({ platform }: { platform: Platform }) {
-  return <span className="inline-flex items-center gap-1.5 text-xs font-medium"><span className={`size-2 rounded-full ${DOT[platform]}`} aria-hidden />{label(platform)}</span>;
+  return <span className="inline-flex items-center gap-1.5 text-xs font-semibold"><span className={`size-2 rounded-full ${DOT[platform]}`} aria-hidden />{label(platform)}</span>;
 }
 
-const POST_STATUS: Record<SocialPost["status"], string> = { draft: "Draft", approved: "Approved", scheduled: "Scheduled", posted_mock: "Posted in demo" };
+export const POST_STATUS: Record<SocialPost["status"], string> = { draft: "Draft", approved: "Approved", scheduled: "Scheduled", posted_mock: "Posted in demo" };
 export function PostStatus({ status }: { status: SocialPost["status"] }) {
-  const tone = status === "draft" ? "bg-yellow/35" : status === "posted_mock" ? "bg-secondary" : "bg-accent text-accent-foreground";
+  const tone = status === "draft" ? "bg-yellow text-key" : status === "posted_mock" ? "bg-secondary" : "bg-accent text-accent-foreground";
   return <span className={`rounded-sm px-2 py-0.5 text-xs font-medium ${tone}`}>{POST_STATUS[status]}</span>;
 }
 
 /** Roughly how a post looks on each platform. Our own drawing, not the real interface. */
 export function PostPreview({ platform, caption, hashtags, name }: { platform: Platform; caption: string; hashtags: string[]; name: string }) {
   const handle = name.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const tags = hashtags.length > 0 && <span className="text-cyan">{hashtags.join(" ")}</span>;
+  const tags = hashtags.length > 0 && <span className="text-cyan-ink">{hashtags.join(" ")}</span>;
   const avatar = <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-overprint text-sm font-bold text-white" aria-hidden>{name[0]}</span>;
   // The headline on the sample artwork is the caption's first sentence.
   const art = (ratio: string) => (
-    <div className={`relative flex ${ratio} items-center justify-center overflow-hidden bg-overprint p-6 text-center text-white`} aria-hidden>
-      <span className="absolute -top-10 -left-10 size-40 rounded-full bg-cyan/70 mix-blend-screen" />
-      <span className="absolute -right-10 -bottom-10 size-40 rounded-full bg-magenta/70 mix-blend-screen" />
-      <span className="relative line-clamp-4 text-xl leading-tight font-bold [font-stretch:78%]">{caption.split(/(?<=[.!?])\s/)[0]}</span>
-    </div>
+    <div aria-hidden><Poster seed={caption.split(/(?<=[.!?])\s/)[0]} className={`flex ${ratio} p-6`}>
+      <span className="line-clamp-5 h-fit max-w-[90%] pb-1 text-5xl leading-[0.9] font-extrabold [font-stretch:62%]">{caption.split(/(?<=[.!?])\s/)[0]}</span>
+    </Poster></div>
   );
   return (
-    <div className="w-full max-w-sm overflow-hidden rounded-lg border bg-card text-sm">
+    <div className="w-full max-w-sm overflow-hidden rounded-lg bg-tint text-sm">
       <div className="flex items-center gap-3 p-3">
         {avatar}
         <div className="leading-tight">

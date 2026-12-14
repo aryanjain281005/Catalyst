@@ -32,7 +32,7 @@ Next.js, React, TypeScript, Tailwind CSS, shadcn/ui, Recharts, dnd-kit, Zod, Sup
 
 ## Links to add
 
-- GitHub repository: add after you push
+- GitHub repository: https://github.com/aryanjain281005/Catalyst
 - Live demo: add after you deploy
 - Documentation: upload [GrowthLoop-Documentation.pdf](GrowthLoop-Documentation.pdf)
 - Screenshots: upload the eight files in [images/screenshots](images/screenshots)

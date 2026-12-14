@@ -11,11 +11,11 @@ import { AGENTS, type Agent, type AiGeneration, type CampaignRun } from "@/lib/d
 import type { AgentOutput } from "@/lib/services/campaigns";
 import { PlatformTag } from "../calendar/platform";
 
-const ROLE: Record<Agent, { name: string; job: string; busy: string }> = {
-  supervisor: { name: "Supervisor", job: "Sets the angle and briefs the team", busy: "Planning the angle" },
-  researcher: { name: "Researcher", job: "Reads your lead and campaign records", busy: "Reading your records" },
-  writer: { name: "Writer", job: "Writes the posts, email and ad", busy: "Writing posts, an email and an ad" },
-  reviewer: { name: "Reviewer", job: "Checks it against the brief, and can send it back once", busy: "Checking the draft" },
+const ROLE: Record<Agent, { name: string; job: string; busy: string; ink: string }> = {
+  supervisor: { name: "Supervisor", job: "Sets the angle and briefs the team", busy: "Planning the angle", ink: "bg-overprint text-white" },
+  researcher: { name: "Researcher", job: "Reads your lead and campaign records", busy: "Reading your records", ink: "bg-cyan text-key" },
+  writer: { name: "Writer", job: "Writes the posts, email and ad", busy: "Writing posts, an email and an ad", ink: "bg-magenta text-white" },
+  reviewer: { name: "Reviewer", job: "Checks it against the brief, and can send it back once", busy: "Checking the draft", ink: "bg-yellow text-key" },
 };
 
 type Step = Pick<AiGeneration, "id" | "agent" | "model" | "latency_ms" | "attempts" | "output">;
@@ -55,7 +55,7 @@ export function RunProgress({ run, steps }: { run: CampaignRun; steps: Step[] })
         const agent = s.agent as Agent;
         const again = steps.slice(0, i).some((x) => x.agent === agent);
         return (
-          <Row key={s.id} last={done && i === steps.length - 1} icon={<Check className="size-4" />} tone="bg-primary text-primary-foreground" title={`${ROLE[agent].name}${again ? ", second round" : ""}`}
+          <Row key={s.id} last={done && i === steps.length - 1} icon={<Check className="size-4" />} tone={ROLE[agent].ink} title={`${ROLE[agent].name}${again ? ", second round" : ""}`}
             note={<>{`${s.model.split("/").at(-1)}, ${(s.latency_ms / 1000).toFixed(1)} s${s.attempts > 1 ? `, corrected ${s.attempts - 1 === 1 ? "once" : `${s.attempts - 1} times`}` : ""}`}<RecordedTag className="ml-2" /></>}>
             <Output agent={agent} output={s.output} />
           </Row>
@@ -66,14 +66,14 @@ export function RunProgress({ run, steps }: { run: CampaignRun; steps: Step[] })
         const again = steps.some((s) => s.agent === agent);
         return (
           <Row key={agent} last={i === left.length - 1} title={`${ROLE[agent].name}${again ? ", second round" : ""}`} note={active && !error ? `${ROLE[agent].busy}…` : ROLE[agent].job}
-            icon={active && !error ? <LoaderCircle className="size-4 animate-spin" /> : <span className="size-2 rounded-full bg-current" />} tone={active ? "bg-accent text-accent-foreground" : "bg-secondary text-muted-foreground"}>
+            icon={active && !error ? <LoaderCircle className="size-4 animate-spin" /> : <span className="size-2 rounded-full bg-current" />} tone={active ? ROLE[agent].ink : "bg-secondary text-muted-foreground"}>
             {active && error && <div role="alert" className="grid justify-items-start gap-3 text-sm"><p className="text-destructive">{error}</p><Button onClick={() => void next()}>Try this step again</Button></div>}
           </Row>
         );
       })}
       {done && run.campaign_id && (
-        <li className="mt-8 flex flex-wrap items-center gap-4 rounded-lg bg-accent p-5 text-accent-foreground">
-          <p className="flex-1 font-medium">Your campaign is ready to check. Nothing is scheduled until you launch it.</p>
+        <li className="mt-8 flex flex-wrap items-center gap-4 rounded-lg bg-yellow p-5 text-key sm:p-6">
+          <p className="min-w-60 flex-1 text-lg font-semibold">Your campaign is ready to check. Nothing is scheduled until you launch it.</p>
           <Link href={`/campaigns/${run.campaign_id}`} className={buttonVariants({ size: "lg" })}>Open the campaign</Link>
         </li>
       )}
@@ -81,13 +81,25 @@ export function RunProgress({ run, steps }: { run: CampaignRun; steps: Step[] })
   );
 }
 
+/** Who does what, shown next to the form before a run starts. */
+export function AgentTeam() {
+  return (
+    <section aria-labelledby="team" className="h-fit">
+      <h2 id="team">Four agents will work on it</h2>
+      <ol className="mt-4 grid overflow-hidden rounded-lg sm:grid-cols-2 xl:grid-cols-1">
+        {AGENTS.map((a) => <li key={a} className={`px-5 py-5 ${ROLE[a].ink}`}><p className="text-3xl leading-none font-extrabold [font-stretch:66%]">{ROLE[a].name}</p><p className="mt-2 text-sm">{ROLE[a].job}</p></li>)}
+      </ol>
+    </section>
+  );
+}
+
 function Row({ icon, tone, title, note, last, children }: { icon: React.ReactNode; tone: string; title: string; note: React.ReactNode; last: boolean; children?: React.ReactNode }) {
   return (
-    <li className="relative flex gap-4 pb-8">
-      {!last && <span className="absolute top-10 bottom-1 left-[1.1rem] w-px bg-border" aria-hidden />}
-      <span className={`flex size-9 shrink-0 items-center justify-center rounded-full ${tone}`} aria-hidden>{icon}</span>
-      <div className="min-w-0 flex-1 pt-1">
-        <h2 className="text-xl">{title}</h2>
+    <li className="relative flex gap-5 pb-10">
+      {!last && <span className="absolute top-12 bottom-1 left-[1.375rem] w-0.5 -translate-x-1/2 bg-input" aria-hidden />}
+      <span className={`flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-300 ${tone}`} aria-hidden>{icon}</span>
+      <div className="min-w-0 flex-1 pt-1.5">
+        <h2 className="text-3xl">{title}</h2>
         <p className="text-sm text-muted-foreground">{note}</p>
         {children && <div className="mt-3">{children}</div>}
       </div>
@@ -98,7 +110,7 @@ function Row({ icon, tone, title, note, last, children }: { icon: React.ReactNod
 function Output({ agent, output }: { agent: Agent; output: unknown }) {
   if (agent === "supervisor") {
     const o = output as AgentOutput["supervisor"];
-    return <div className="grid max-w-prose gap-2 text-sm"><p className="text-base font-semibold">{o.name}: {o.key_message}</p><p>{o.audience}</p></div>;
+    return <div className="grid max-w-prose gap-2 text-sm"><p className="text-lg font-semibold">{o.name}: {o.key_message}</p><p>{o.audience}</p></div>;
   }
   if (agent === "researcher") return <ul className="grid max-w-prose gap-1.5 text-sm">{(output as AgentOutput["researcher"]).findings.map((f) => <li key={f.insight} className="border-l-2 border-cyan pl-3">{f.insight}</li>)}</ul>;
   if (agent === "writer") {

@@ -4,7 +4,7 @@ All are PNG files in [images/screenshots](images/screenshots). Upload them in th
 
 | File | Shows | Covers |
 |---|---|---|
-| 1-dashboard.png | Week on week results and the AI summary | Analytics dashboard |
+| 1-dashboard.png | The next lead to call, the loop in numbers, week on week results, the AI summary and charts | Analytics dashboard |
 | 2-leads.png | Leads sorted by priority, with both scores | Lead management |
 | 3-lead-score.png | One lead's scores, reasons and next step | AI lead scoring |
 | 4-follow-ups.png | An AI message plan waiting for approval | Follow-up assistant |

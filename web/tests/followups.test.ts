@@ -1,3 +1,4 @@
+import { proseProblem } from "@/lib/llm/prose";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createDemoStore, demoBusinessStore } from "@/lib/data/demo";
 import type { Db } from "@/lib/data/provider";
@@ -157,4 +158,14 @@ describe("demo follow-ups", () => {
     }
     expect((await listLeads(db, now)).length).toBe(168);
   });
+});
+
+describe("promised delivery times", () => {
+  const check = (text: string) => proseProblem(text, { prices: [] });
+  it.each([
+    "It typically ships within 3-5 business days after your go-ahead.", "Your poster will be ready in a week.", "We can deliver in 2 days.", "Printing takes about 24 hours.", "Give us 5 working days.",
+  ])("blocks %s", (text) => expect(check(text)).toMatch(/delivery time/));
+  it.each([
+    "Your fest is in two weeks. Want us to start on the design?", "You asked about delivery time. I'll come back with the details.", "Ready to print? Reply yes.",
+  ])("allows %s", (text) => expect(check(text)).toBeNull());
 });

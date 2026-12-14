@@ -22,7 +22,7 @@ export default async function CopilotPage({ searchParams }: PageProps<"/copilot"
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_15rem] xl:gap-10">
       <div className="min-w-0">
         <header className="mb-8 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-4xl">Growth Copilot</h1>
+          <h1>Growth Copilot</h1>
           {turns.length > 0 && <Link href="/copilot" className={buttonVariants({ variant: "outline" })}>New chat</Link>}
         </header>
         <Chat thread={thread} turns={turns} suggestions={[...(lead ? LEAD_EXAMPLES : COPILOT_EXAMPLES)]} lead={lead && { id: lead.id, name: lead.name }} />

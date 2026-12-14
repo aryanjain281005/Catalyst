@@ -1,6 +1,8 @@
+import Link from "next/link";
+import { ViewTransition } from "react";
 import { signOut } from "@/app/auth/actions";
 import { Logo } from "@/components/app/logo";
-import { Nav } from "@/components/app/nav";
+import { Rail, TabBar } from "@/components/app/nav";
 import { RecordedProvider } from "@/components/app/recorded";
 import { requireContext } from "@/lib/context";
 import { isRecordedMode } from "@/lib/llm/recorded";
@@ -8,31 +10,34 @@ import { isRecordedMode } from "@/lib/llm/recorded";
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { mode, user, business } = await requireContext();
   const recorded = isRecordedMode();
+  const signOutForm = mode === "live" && <form action={signOut}><button className="mt-2 underline underline-offset-4">Sign out</button></form>;
   return (
-    <div className="flex min-h-dvh flex-col md:flex-row">
-      <aside className="flex flex-col gap-4 bg-sidebar p-4 text-sidebar-foreground md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:gap-8 md:py-6">
-        <Logo className="px-2 text-white" />
-        <Nav />
-        <div className="hidden px-3 text-sm md:mt-auto md:block">
-          <p className="font-medium text-white">{business.name}</p>
-          <p className="truncate">{user.name}</p>
-          {mode === "live" && (
-            <form action={signOut}>
-              <button className="mt-3 underline underline-offset-4 hover:text-white">Sign out</button>
-            </form>
-          )}
+    <div className="min-h-dvh md:grid md:grid-cols-[4.5rem_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <aside className="flex items-center justify-between gap-6 bg-sidebar px-4 py-3 text-sidebar-foreground md:sticky md:top-0 md:h-dvh md:flex-col md:items-stretch md:justify-start md:py-6 md:pr-0 md:pl-3 lg:pl-4">
+        <Link href="/" aria-label="GrowthLoop front page" className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-key md:pl-1"><Logo mark /></Link>
+        <div className="hidden md:block"><Rail /></div>
+        <div className="truncate pr-1 text-right text-sm font-medium md:hidden">{business.name}</div>
+        <div className="mt-auto hidden pl-3.5 text-sm lg:block">
+          <p className="font-bold">{business.name}</p>
+          <p className="truncate pr-3">{user.name}</p>
+          {signOutForm}
         </div>
       </aside>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 pb-20 md:pb-0">
         {business.is_demo && (
-          <p className="border-b border-yellow/50 bg-yellow/20 px-6 py-2 text-sm">
-            <strong>Demo data.</strong> {business.name}&rsquo;s leads, orders and results are invented. Messages are never really sent.
-            {mode === "demo" && " Changes reset when the app restarts."}
-            {recorded && " No AI key is set, so AI text is played back from recorded runs and marked as recorded output."}
+          <p className="bg-tint px-4 py-2 text-sm text-muted-foreground sm:px-6 lg:px-10">
+            <strong className="text-foreground">Demo data.</strong> {business.name}&rsquo;s leads, orders and results are invented, and nothing is really sent.
+            {recorded && " AI text is played back from recorded runs, because no AI key is set."}
+            {mode === "demo" && <span className="max-sm:hidden"> Changes reset when the app restarts.</span>}
           </p>
         )}
-        <main className="mx-auto max-w-7xl p-6 lg:p-10"><RecordedProvider value={recorded}>{children}</RecordedProvider></main>
+        <main className="mx-auto max-w-[84rem] px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
+          <RecordedProvider value={recorded}>
+            <ViewTransition update={{ page: "page", default: "none" }} default="none"><div>{children}</div></ViewTransition>
+          </RecordedProvider>
+        </main>
       </div>
+      <TabBar footer={mode === "live" && <div className="mt-4 text-sm">{user.name}{signOutForm}</div>} />
     </div>
   );
 }

@@ -35,7 +35,7 @@ export async function proxy(request: NextRequest) {
   });
 
   const { data } = await supabase.auth.getClaims();
-  if (!data && !PUBLIC.some((p) => pathname.startsWith(p)) && !pathname.startsWith("/api/")) {
+  if (!data && pathname !== "/" && !PUBLIC.some((p) => pathname.startsWith(p)) && !pathname.startsWith("/api/")) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
   return response;

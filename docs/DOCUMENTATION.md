@@ -87,7 +87,8 @@ Messages and posts are sent in demo only. Nothing leaves the app, and the screen
 | Area | Technology | Why we chose it |
 |---|---|---|
 | Web app | Next.js 16, React 19, TypeScript | Screens and API in one project |
-| Design | Tailwind CSS 4, shadcn/ui, Lucide icons | Accessible building blocks we could restyle |
+| Design | Tailwind CSS 4, shadcn/ui, Lucide icons | Accessible building blocks, restyled like a print shop: four inks, poster type and halftone dots |
+| Score drawing | Our own SVG | Two overlapping discs, Fit and Engagement. Each grows with its score, and the overlap shows Priority |
 | Charts | Recharts and plain HTML | Interactive where it helps, light elsewhere |
 | Calendar and board | dnd-kit | Drag and drop for mouse, touch and keyboard |
 | Validation | Zod | One definition checks both user input and AI replies |
@@ -124,7 +125,7 @@ We built the core loop first, then added depth. Each phase ended with a working 
 5. If anything fails, the reply goes back with the reason. After three attempts the next model takes over.
 6. The result is saved as a draft for a person to approve.
 
-**How we tested.** 167 automated tests pass: 151 for the web app and 16 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check, the campaign steps, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width.
+**How we tested.** 177 automated tests pass: 161 for the web app and 16 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check, the campaign steps, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
 
 ## 7. AI/ML Model Details
 
@@ -246,7 +247,7 @@ Keys stay on the server in environment files and are never sent to the browser. 
 
 All screens show the IMPOSTER sample business. New AI text in them comes from live model calls. The older sample posts and messages are demo data.
 
-![1. Analytics dashboard. This week against last week, and an AI summary whose numbers are checked by code.](images/screenshots/1-dashboard.png)
+![1. Analytics dashboard. The next lead to call, the whole loop in numbers, this week against last, and an AI summary whose numbers are checked by code.](images/screenshots/1-dashboard.png)
 
 ![2. Lead management. Every lead sorted by priority, with Fit and Engagement side by side.](images/screenshots/2-leads.png)
 
@@ -261,6 +262,10 @@ All screens show the IMPOSTER sample business. New AI text in them comes from li
 ![7. Social media planner. Drag posts between days. Suggested times come from past results.](images/screenshots/7-calendar.png)
 
 ![8. Growth Copilot. One request finds two quiet leads and drafts their messages, with approve buttons.](images/screenshots/8-copilot.png)
+
+The same screens on a phone:
+
+![Dashboard, leads, calendar and campaigns at phone width.](images/phones.png)
 
 ## 11. Challenges Faced
 

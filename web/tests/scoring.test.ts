@@ -1,3 +1,4 @@
+import { discs } from "@/lib/discs";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SCORING_RULES, generateDemoData } from "@/lib/data/generator";
@@ -50,5 +51,19 @@ describe("recorded demo scores", () => {
       const data = generateDemoData({ businessId: "b", now: new Date(time) });
       expect(data.lead_scores).toHaveLength(data.leads.length);
     }
+  });
+});
+
+describe("the score drawing", () => {
+  it("stays inside its frame, and overlaps more as priority rises", () => {
+    for (const fit of [0, 50, 100]) for (const engagement of [0, 50, 100]) {
+      const d = discs(fit, engagement, priority(fit, engagement)!);
+      expect(d.x1 - d.r1).toBeGreaterThanOrEqual(0);
+      expect(d.x2 + d.r2).toBeLessThanOrEqual(400);
+      expect(d.lens).not.toContain("NaN");
+      // Neither disc may swallow the other, or a number would have nowhere to sit.
+      expect(d.overlap).toBeLessThan(2 * Math.min(d.r1, d.r2));
+    }
+    expect(discs(80, 80, 80).overlap).toBeGreaterThan(discs(20, 20, 20).overlap);
   });
 });

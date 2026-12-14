@@ -234,7 +234,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
     const sequence = { ...base(created), lead_id: lead.id, campaign_id: lead.campaign_id, goal: "Get a reply", status: state === "draft" ? "draft" as const : "active" as const };
     data.sequences.push(sequence);
     const first = lead.name.split(" ")[0];
-    const product = lead.interest.toLowerCase();
+    const product = lead.interest[0].toLowerCase() + lead.interest.slice(1);
     const steps = [
       `Hi ${first}, still thinking about the ${product}? Send the picture and we'll show you a free preview.`,
       `Hi ${first}, quick one: we can hold the price on your ${product} until the weekend. Want us to?`,

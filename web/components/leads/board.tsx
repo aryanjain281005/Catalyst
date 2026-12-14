@@ -28,7 +28,7 @@ export function Board({ leads, onMove }: { leads: ScoredLead[]; onMove: (lead: S
         setDragging(null);
       }}
     >
-      <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-4">
+      <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-4">
         {LEAD_STATUSES.map((status) => <Column key={status} status={status} leads={leads.filter((l) => l.status === status)} />)}
       </div>
       <DragOverlay>{dragging && <Card lead={dragging} lifted />}</DragOverlay>
@@ -41,9 +41,9 @@ function Column({ status, leads }: { status: LeadStatus; leads: ScoredLead[] }) 
   const [all, setAll] = useState(false);
   const shown = all ? leads : leads.slice(0, VISIBLE);
   return (
-    <section ref={setNodeRef} aria-label={label(status)} className={`flex w-64 shrink-0 flex-col rounded-lg p-2 transition-colors ${isOver ? "bg-accent ring-2 ring-ring" : "bg-secondary/70"}`}>
+    <section ref={setNodeRef} aria-label={label(status)} className={`flex w-[17rem] shrink-0 snap-start flex-col rounded-lg p-2 transition-colors ${isOver ? "bg-yellow" : "bg-tint"}`}>
       <header className="px-2 pt-1 pb-3">
-        <h2 className="text-lg">{label(status)} <span className="font-normal text-muted-foreground tabular-nums">{leads.length}</span></h2>
+        <h2>{label(status)} <span className="font-normal text-muted-foreground tabular-nums">{leads.length}</span></h2>
         <p className="text-sm text-muted-foreground tabular-nums">{money(leads.reduce((sum, l) => sum + l.est_value, 0))}</p>
       </header>
       <div className="grid gap-2">
@@ -79,13 +79,13 @@ function DraggableCard({ lead }: { lead: ScoredLead }) {
 
 function Card({ lead, lifted = false }: { lead: ScoredLead; lifted?: boolean }) {
   return (
-    <div className={`cursor-grab rounded-md border bg-card p-3 ${lifted ? "rotate-2 shadow-lg" : ""}`}>
+    <div className={`cursor-grab rounded-md bg-card p-3 transition-transform duration-200 ease-(--ease) ${lifted ? "rotate-3 shadow-[0_18px_40px_-12px_rgb(21_16_61/0.45)]" : "hover:-translate-y-0.5"}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{lead.name}</p>
+          <p className="truncate text-sm font-semibold">{lead.name}</p>
           <p className="truncate text-xs text-muted-foreground">{lead.interest}, {money(lead.est_value)}</p>
         </div>
-        <span className="text-xl leading-none font-semibold tabular-nums">{lead.priority ?? "–"}</span>
+        <span className="figure text-4xl text-overprint">{lead.priority ?? "–"}</span>
       </div>
       <div className="mt-3"><ScoreBars fit={lead.fit} engagement={lead.engagement} /></div>
       <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground"><BandTag band={lead.band} />{label(lead.source)}</div>

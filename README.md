@@ -4,29 +4,32 @@ AI-powered business growth and marketing automation for small businesses. Built 
 
 One connected loop: a lead comes in, gets scored, gets a follow-up, joins a campaign, and the results show up on the dashboard. A **Growth Copilot** works across all of it from one chat. AI prepares the work, and a person approves it.
 
-![Dashboard](docs/images/screenshots/1-dashboard.png)
+![Front page, with a lead score you can try](docs/images/front-page.png)
 
-## Try it in three commands
+## Try it
 
 You need Node.js 22 or newer. No accounts or keys are needed.
 
 ```bash
-cd web
+git clone https://github.com/aryanjain281005/Catalyst.git
+cd Catalyst/web
 npm install
 npm run demo
 ```
 
-Open http://localhost:3000. You are running IMPOSTER, a sample poster shop. Its leads, orders and results are invented, and no message is ever really sent.
+Open http://localhost:3000 and choose "Open the dashboard". You are running IMPOSTER, a sample poster shop. Its leads, orders and results are invented, and no message is ever really sent.
 
 Without an AI key, the AI features play back answers recorded from real runs on this sample data, marked "Recorded output". To write new ones, copy `web/.env.example` to `web/.env.local`, add a free [Gemini](https://aistudio.google.com/apikey) or [Groq](https://console.groq.com/keys) key, and start again.
 
 **A two-minute tour**
 
-1. **Copilot:** choose "Write follow-ups for my two hottest quiet leads", then approve one.
-2. **Leads:** open the first lead and choose "Explain this score".
-3. **Campaigns:** start a new one with the recorded example, and watch four agents build it.
-4. **Calendar:** drag a post to another day, or open one to edit it.
-5. **Dashboard:** choose "Write this week's summary".
+1. **Dashboard:** choose "Write this week's summary".
+2. **Copilot:** choose "Write follow-ups for my two hottest quiet leads", then approve one.
+3. **Leads:** open the first lead and choose "Explain this score".
+4. **Campaigns:** start a new one with the recorded example, and watch four agents build it.
+5. **Calendar:** drag a post to another day, or open one to edit it.
+
+Without a key, start with the summary. It is recorded for the untouched sample data, so once your own changes move the numbers the app says it has no recording instead of showing wrong ones. Restarting the demo resets the data.
 
 ## What it does
 
@@ -42,9 +45,14 @@ Without an AI key, the AI features play back answers recorded from real runs on 
 | Growth Copilot | A chat with six tools over your own records, a visible tool log and approval cards |
 
 <table>
+<tr><td><img src="docs/images/screenshots/2-leads.png" alt="Leads sorted by priority"></td><td><img src="docs/images/screenshots/6-content.png" alt="Content assistant"></td></tr>
 <tr><td><img src="docs/images/screenshots/8-copilot.png" alt="Growth Copilot"></td><td><img src="docs/images/screenshots/3-lead-score.png" alt="Lead score with reasons"></td></tr>
 <tr><td><img src="docs/images/screenshots/5-campaign-agents.png" alt="Campaign agents"></td><td><img src="docs/images/screenshots/7-calendar.png" alt="Social calendar"></td></tr>
 </table>
+
+Every screen also works on a phone, with the main screens on a bar at the bottom.
+
+![Dashboard, leads, calendar and campaigns on a phone](docs/images/phones.png)
 
 ## How it works
 

@@ -42,44 +42,45 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-8">
+    <div className="grid grid-cols-1 gap-12">
       <header>
-        <Link href="/leads" className="text-sm text-muted-foreground underline-offset-4 hover:underline">All leads</Link>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3"><h1 className="text-4xl">{lead.name}</h1><BandTag band={lead.band} /></div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link href="/leads" className="text-sm font-semibold text-primary underline-offset-4 hover:underline">All leads</Link>
           <div className="flex items-center gap-3"><Link href={`/copilot?lead=${lead.id}`} className={buttonVariants({ variant: "outline" })}>Ask Copilot</Link><StageSelect id={lead.id} status={lead.status} /></div>
         </div>
-        <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3 xl:grid-cols-6">
+        <section aria-labelledby="scores" className="mt-6 grid grid-cols-1 items-center gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
+          <div className="min-w-0">
+            <BandTag band={lead.band} />
+            <h1 className="mt-3 text-[clamp(3rem,2rem+4.6vw,6.5rem)] leading-[0.88]">{lead.name}</h1>
+            <div className="mt-6 max-w-xl">
+              {!score ? (
+                <><p id="scores" className="mb-4 text-lg">The model hasn&rsquo;t scored this lead yet.</p><ScoreButton /></>
+              ) : score.reason ? (
+                <>
+                  <h2 id="scores" className="text-3xl">{score.next_best_action}</h2>
+                  <p className="mt-3">{score.reason}</p>
+                  <p className="mt-3 mb-5 text-sm text-muted-foreground"><RecordedTag className="mr-2" />Written by AI from the facts on this page.</p>
+                  <ExplainButton id={lead.id} again />
+                </>
+              ) : (
+                <><p id="scores" className="mb-5 text-lg">AI can put the score into plain English and suggest one next step.</p><ExplainButton id={lead.id} again={false} /></>
+              )}
+            </div>
+          </div>
+          <ScoreDiscs fit={lead.fit} engagement={lead.engagement} priority={lead.priority} className="mx-auto max-w-xl" />
+        </section>
+        <dl className="sheet mt-10 grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-3 xl:grid-cols-[repeat(6,auto)] xl:justify-between">
           {facts.map(([name, value]) => (
-            <div key={name} className="min-w-0"><dt className="text-sm text-muted-foreground">{name}</dt><dd className="truncate text-sm font-medium" title={value}>{value}</dd></div>
+            <div key={name} className={`min-w-0 ${name === "Email" ? "max-sm:col-span-2" : ""}`}><dt className="text-sm text-muted-foreground">{name}</dt><dd className="mt-0.5 font-semibold wrap-anywhere">{value}</dd></div>
           ))}
         </dl>
       </header>
 
-      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[1.35fr_1fr]">
-        <div className="grid grid-cols-1 content-start gap-8">
-          <section aria-labelledby="scores" className="grid items-center gap-8 rounded-lg border bg-card p-6 lg:grid-cols-2">
-            <ScoreDiscs fit={lead.fit} engagement={lead.engagement} priority={lead.priority} />
-            <div>
-              <h2 id="scores" className="text-2xl">{score?.reason ? "What to do next" : "Why this score"}</h2>
-              {!score ? (
-                <><p className="mt-2 mb-4 text-sm text-muted-foreground">The model hasn&rsquo;t scored this lead yet.</p><ScoreButton /></>
-              ) : score.reason ? (
-                <>
-                  <p className="mt-2 font-medium">{score.next_best_action}</p>
-                  <p className="mt-3 text-sm text-muted-foreground">{score.reason}</p>
-                  <p className="mt-3 mb-4 text-xs text-muted-foreground"><RecordedTag className="mr-2" />Written by AI from the facts on this page.</p>
-                  <ExplainButton id={lead.id} again />
-                </>
-              ) : (
-                <><p className="mt-2 mb-4 text-sm text-muted-foreground">Get the reasons below in plain English, with one suggested next step.</p><ExplainButton id={lead.id} again={false} /></>
-              )}
-            </div>
-          </section>
-
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-12 xl:grid-cols-[1.35fr_1fr]">
+        <div className="grid grid-cols-1 content-start gap-12">
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
             <section aria-labelledby="fit">
-              <h2 id="fit" className="text-xl">Fit: {lead.fit ?? "not scored"}</h2>
+              <h2 id="fit">Fit: {lead.fit ?? "not scored"}</h2>
               <p className="mt-1 text-sm text-muted-foreground">How much this lead resembles ones that bought, according to the trained model.</p>
               {score && (
                 <>
@@ -89,9 +90,9 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
                       return (
                         <li key={c.feature} className="text-sm">
                           <div className="flex justify-between gap-3"><span>{describeFact(c.feature, lead)}</span><span className="shrink-0 text-muted-foreground tabular-nums">{c.impact > 0 ? "+" : c.impact < 0 ? "−" : ""}{Math.abs(c.impact).toFixed(2)}</span></div>
-                          <div className="relative mt-1.5 h-3 rounded-sm bg-secondary" aria-hidden>
-                            <span className="absolute inset-y-0 left-1/2 w-px bg-muted-foreground/50" />
-                            <span className={`absolute inset-y-0 ${c.impact >= 0 ? "left-1/2 rounded-r-sm bg-cyan" : "right-1/2 rounded-l-sm bg-chart-5"}`} style={{ width: `${width}%` }} />
+                          <div className="relative mt-1.5 h-4 bg-secondary" aria-hidden>
+                            <span className="absolute inset-y-0 left-1/2 z-1 w-0.5 -translate-x-1/2 bg-foreground" />
+                            <span className={`absolute inset-y-0 ${c.impact >= 0 ? "left-1/2 bg-cyan" : "right-1/2 bg-chart-5"}`} style={{ width: `${width}%` }} />
                           </div>
                         </li>
                       );
@@ -102,7 +103,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
               )}
             </section>
             <section aria-labelledby="engagement">
-              <h2 id="engagement" className="text-xl">Engagement: {lead.engagement}</h2>
+              <h2 id="engagement">Engagement: {lead.engagement}</h2>
               <p className="mt-1 text-sm text-muted-foreground">Points for what they&rsquo;ve done lately. Each loses half its value every two weeks.</p>
               {engaged.optedOut ? (
                 <p className="mt-4 text-sm">This lead asked not to be contacted, so engagement stays at zero.</p>
@@ -111,8 +112,8 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
               ) : (
                 <ul className="mt-4 divide-y">
                   {engaged.events.map((e) => (
-                    <li key={`${e.type}${e.occurred_at}`} className="flex items-baseline gap-3 py-2.5 text-sm">
-                      <span className="w-9 shrink-0 font-semibold tabular-nums">+{Math.round(e.points)}</span>
+                    <li key={`${e.type}${e.occurred_at}`} className="flex items-baseline gap-3 py-2 text-sm">
+                      <span className="figure w-11 shrink-0 text-2xl text-magenta">+{Math.round(e.points)}</span>
                       <span className="flex-1">{label(e.type)}</span>
                       <span className="text-muted-foreground">{ago(e.occurred_at)}</span>
                     </li>
@@ -124,7 +125,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
 
           <section aria-labelledby="followups" className="grid grid-cols-1 gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="followups" className="text-xl">Follow-ups</h2>
+              <h2 id="followups">Follow-ups</h2>
               {!engaged.optedOut && current?.status !== "active" && <DraftButton lead={lead} again={Boolean(current)} variant={current ? "outline" : "default"} />}
             </div>
             {sequences.map((s) => <SequenceCard key={s.id} sequence={s} showLead={false} />)}
@@ -136,7 +137,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           </section>
         </div>
 
-        <section aria-labelledby="timeline" className="h-fit rounded-lg border bg-card p-6">
+        <section aria-labelledby="timeline" className="sheet h-fit p-5 sm:p-6">
           <h2 id="timeline" className="mb-4 text-xl">Timeline</h2>
           <NoteForm id={lead.id} />
           <ol className="mt-6">
@@ -144,8 +145,8 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
               const Icon = ICONS[a.type];
               return (
                 <li key={a.id} className="relative flex gap-3 pb-5 last:pb-0">
-                  {i < activities.length - 1 && <span className="absolute top-8 bottom-0 left-4 w-px bg-border" aria-hidden />}
-                  <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${a.type === "note" ? "bg-yellow/35" : "bg-accent text-accent-foreground"}`}><Icon className="size-4" aria-hidden /></span>
+                  {i < activities.length - 1 && <span className="absolute top-8 bottom-0 left-4 w-px bg-input" aria-hidden />}
+                  <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${a.type === "note" ? "bg-yellow text-key" : a.type === "reply_received" || a.type === "quote_requested" ? "bg-magenta text-white" : "bg-white"}`}><Icon className="size-4" aria-hidden /></span>
                   <div className="min-w-0 pt-1 text-sm">
                     <p className="break-words whitespace-pre-line">{a.body || label(a.type)}</p>
                     <p className="text-muted-foreground"><time dateTime={a.occurred_at} title={when(a.occurred_at)}>{ago(a.occurred_at)}</time>{a.channel && ` on ${label(a.channel)}`}{a.type === "note" && ", note"}</p>

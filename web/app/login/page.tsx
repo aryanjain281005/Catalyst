@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Logo } from "@/components/app/logo";
+import { ScoreDiscs } from "@/components/leads/score";
 import { isDemoMode } from "@/lib/env";
 import { LoginForm } from "./form";
 
@@ -11,16 +13,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { error } = await searchParams;
   return (
     <main className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-      <section className="relative hidden overflow-hidden bg-sidebar p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <Logo />
-        <svg viewBox="0 0 520 320" className="absolute top-1/2 left-1/2 w-[125%] -translate-x-1/2 -translate-y-[62%]" aria-hidden>
-          <circle cx="190" cy="160" r="130" fill="#00aeda" />
-          <circle cx="330" cy="160" r="130" fill="#e8327c" />
-          <path d="M260 50.5a130 130 0 0 1 0 219 130 130 0 0 1 0-219Z" fill="#6a56e0" />
-        </svg>
-        <div className="relative max-w-lg">
-          <h1 className="text-5xl leading-[1.02]">Know who to call first, and what to say.</h1>
-          <p className="mt-4 max-w-md text-sidebar-foreground">
+      <section className="relative isolate hidden overflow-hidden bg-yellow p-12 text-key lg:flex lg:flex-col lg:justify-between">
+        <span className="halftone absolute right-0 bottom-0 -z-10 aspect-square h-[80%] text-[#ffb800]" aria-hidden />
+        <Link href="/" aria-label="GrowthLoop front page" className="w-fit"><Logo /></Link>
+        <ScoreDiscs fit={82} engagement={54} priority={71} className="my-8" />
+        <div>
+          <h1>Know who to call first</h1>
+          <p className="mt-5 max-w-md text-lg">
             Every lead gets two scores: how well they fit, and how interested they are right now. Where the two overlap, start there.
           </p>
         </div>

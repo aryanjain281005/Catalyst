@@ -23,9 +23,9 @@ function furthest(lead: Lead, moves: LeadActivity[]) {
 
 /** Everything on the dashboard, counted from stored rows. No figure is typed in or estimated. */
 export async function getAnalytics(db: Db, now = new Date()) {
-  const [leads, activities, posts, messages, sequences, campaigns, metrics] = await Promise.all([
+  const [leads, activities, posts, messages, sequences, campaigns, metrics, content] = await Promise.all([
     listLeads(db, now), db.list("lead_activities", { order: { by: "occurred_at", ascending: false } }), db.list("social_posts"),
-    db.list("followup_messages"), db.list("sequences"), db.list("campaigns"), db.list("campaign_metrics"),
+    db.list("followup_messages"), db.list("sequences"), db.list("campaigns"), db.list("campaign_metrics"), db.list("content_items"),
   ]);
   const ago = (days: number) => new Date(now.getTime() - days * DAY_MS).toISOString();
   const won = leads.filter((l) => l.status === "won");
@@ -59,6 +59,12 @@ export async function getAnalytics(db: Db, now = new Date()) {
   const posted = posts.filter((p) => p.status === "posted_mock" && p.metrics.reach);
   return {
     total: leads.length,
+    /** One number per step of the loop, in order. */
+    loop: {
+      leads: leads.length, hot: open.filter((l) => l.band === "hot").length,
+      followups: messages.filter((m) => m.status === "scheduled").length, campaigns: campaigns.filter((c) => c.status === "active").length,
+      content: content.length, posts: posts.filter((p) => p.status === "scheduled").length, orders: won.length,
+    },
     openCount: open.length, openValue: sum(open),
     won: won.length, closed: won.length + lost.length, revenue: sum(won),
     week: {

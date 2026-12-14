@@ -11,7 +11,7 @@ export default async function NewCampaignPage() {
   const segments = await listSegments(db);
   return (
     <div className="grid grid-cols-1 gap-8">
-      <header><Link href="/campaigns" className="text-sm text-muted-foreground underline-offset-4 hover:underline">All campaigns</Link><h1 className="mt-2 text-4xl">New campaign</h1></header>
+      <header><Link href="/campaigns" className="text-sm font-semibold text-primary underline-offset-4 hover:underline">All campaigns</Link><h1 className="mt-3">New campaign</h1></header>
       <NewCampaign segments={segments.map(({ id, name, count }) => ({ id, name, count }))} products={business.products.map((p) => p.name)} />
     </div>
   );

@@ -69,7 +69,7 @@ export function LeadsView({ leads: initial, filters: start }: { leads: ScoredLea
   if (leads.length === 0) {
     return (
       <div className="max-w-lg py-12">
-        <h1 className="text-4xl">No leads yet</h1>
+        <h1>No leads yet</h1>
         <p className="mt-3 mb-6 text-muted-foreground">Import a spreadsheet of people who have asked about your products, or add one by hand. Each gets a score as soon as it&rsquo;s saved.</p>
         <div className="flex gap-2"><ImportLeads /><AddLead /></div>
       </div>
@@ -80,9 +80,9 @@ export function LeadsView({ leads: initial, filters: start }: { leads: ScoredLea
     <div className="grid grid-cols-1 gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-4xl">Leads</h1>
+          <h1>{leads.filter((l) => l.band === "hot" && l.status !== "won" && l.status !== "lost").length} hot leads, {leads.length} in all</h1>
           <p className="mt-2 text-muted-foreground" aria-live="polite">
-            {shown.length === leads.length ? `${leads.length} leads` : `${shown.length} of ${leads.length} leads`}, highest priority first
+            Showing {shown.length === leads.length ? "everyone" : shown.length}, highest priority first
           </p>
         </div>
         <div className="flex gap-2"><ImportLeads /><AddLead /></div>
@@ -96,31 +96,31 @@ export function LeadsView({ leads: initial, filters: start }: { leads: ScoredLea
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-56 flex-1 sm:max-w-72">
+        <div className="relative w-full sm:w-auto sm:min-w-56 sm:flex-1 xl:max-w-80">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input type="search" aria-label="Search leads" placeholder="Name, contact or product" value={filters.q} onChange={(e) => set({ q: e.target.value })} className="h-9 pl-9" />
+          <Input type="search" aria-label="Search leads" placeholder="Name, contact or product" value={filters.q} onChange={(e) => set({ q: e.target.value })} className="pl-9" />
         </div>
         {filters.view === "table" && (
-          <NativeSelect aria-label="Stage" value={filters.status} onChange={(e) => set({ status: e.target.value })}>
+          <NativeSelect className="min-w-0 basis-[calc(50%-0.25rem)] grow sm:grow-0 sm:basis-auto" aria-label="Stage" value={filters.status} onChange={(e) => set({ status: e.target.value })}>
             <option value="open">Open leads</option>
             <option value="all">All stages</option>
             {LEAD_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
           </NativeSelect>
         )}
-        <NativeSelect aria-label="Source" value={filters.source} onChange={(e) => set({ source: e.target.value })}>
+        <NativeSelect className="min-w-0 basis-[calc(50%-0.25rem)] grow sm:grow-0 sm:basis-auto" aria-label="Source" value={filters.source} onChange={(e) => set({ source: e.target.value })}>
           <option value="">All sources</option>
           {LEAD_SOURCES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
         </NativeSelect>
-        <NativeSelect aria-label="Priority" value={filters.band} onChange={(e) => set({ band: e.target.value })}>
+        <NativeSelect className="min-w-0 basis-[calc(50%-0.25rem)] grow sm:grow-0 sm:basis-auto" aria-label="Priority" value={filters.band} onChange={(e) => set({ band: e.target.value })}>
           <option value="">Any priority</option>
           <option value="hot">Hot</option>
           <option value="warm">Warm</option>
           <option value="cold">Cold</option>
         </NativeSelect>
-        <div role="group" aria-label="View" className="ml-auto flex rounded-lg border border-input bg-card p-0.5">
+        <div role="group" aria-label="View" className="flex rounded-lg bg-secondary p-1 max-sm:basis-[calc(50%-0.25rem)] max-sm:grow max-sm:*:flex-1 max-sm:*:justify-center sm:ml-auto">
           {([["table", "Table", Rows3], ["board", "Board", Columns3]] as const).map(([view, name, Icon]) => (
             <button key={view} type="button" aria-pressed={filters.view === view} onClick={() => set({ view })}
-              className="flex h-8 items-center gap-1.5 rounded-md px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+              className="flex h-8 items-center gap-1.5 rounded-md px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring font-medium transition-colors aria-pressed:bg-key aria-pressed:text-white">
               <Icon className="size-4" aria-hidden />{name}
             </button>
           ))}
@@ -128,8 +128,8 @@ export function LeadsView({ leads: initial, filters: start }: { leads: ScoredLea
       </div>
 
       {shown.length === 0 ? (
-        <div className="rounded-lg border bg-card p-10 text-center">
-          <p className="font-medium">No leads match these filters</p>
+        <div className="sheet p-10 text-center">
+          <p className="text-lg font-semibold">No leads match these filters</p>
           <Button variant="outline" className="mt-4" onClick={() => set(EMPTY)}>Clear filters</Button>
         </div>
       ) : filters.view === "table" ? (

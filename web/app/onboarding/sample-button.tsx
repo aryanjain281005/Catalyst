@@ -10,7 +10,7 @@ export function SampleButton() {
   return (
     <Button
       variant="outline"
-      className="h-10 bg-card px-4"
+      
       disabled={pending}
       onClick={() => start(async () => {
         const result = await loadSample();

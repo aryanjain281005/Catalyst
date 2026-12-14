@@ -31,30 +31,30 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   const previous = view === "week" ? addDays(first, -7) : `${addDays(`${month}-01`, -1).slice(0, 7)}-01`;
   const next = view === "week" ? addDays(first, 7) : `${nextMonth}-01`;
   const href = (date: string, v = view) => `/calendar?view=${v}&date=${date}`;
-  const arrow = "flex size-9 items-center justify-center rounded-lg border border-input bg-card outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring";
+  const arrow = "flex size-10 items-center justify-center rounded-lg border border-input bg-card outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <div className="grid grid-cols-1 gap-6">
       <SendDue due={due} path="/api/posts/run-due" noun="post" />
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-4xl">{view === "week" ? `${day(days[0])} to ${day(days[6])}` : monthName.format(new Date(`${month}-01`))}</h1>
+          <h1>{view === "week" ? `${day(days[0])} to ${day(days[6])}` : monthName.format(new Date(`${month}-01`))}</h1>
           <p className="mt-2 text-muted-foreground"><span className="hidden md:inline">Drag a post to another day, or open it to edit.</span><span className="md:hidden">Open a post to edit it or change its time.</span> Dashed posts are drafts. Posting is simulated.</p>
         </div>
         <div className="flex items-center gap-2">
           <Link href={href(previous)} aria-label={`Previous ${view}`} className={arrow}><ChevronLeft className="size-4" /></Link>
-          <Link href={href(today)} className="flex h-9 items-center rounded-lg border border-input bg-card px-3 text-sm font-medium hover:bg-muted">Today</Link>
+          <Link href={href(today)} className="flex h-10 items-center rounded-lg border border-input bg-card px-3 text-sm font-medium hover:bg-muted">Today</Link>
           <Link href={href(next)} aria-label={`Next ${view}`} className={arrow}><ChevronRight className="size-4" /></Link>
-          <div role="group" aria-label="View" className="ml-2 flex rounded-lg border border-input bg-card p-0.5">
+          <div role="group" aria-label="View" className="ml-auto flex rounded-lg bg-secondary p-1 sm:ml-2">
             {(["month", "week"] as const).map((v) => (
-              <Link key={v} href={href(asked, v)} aria-current={view === v ? "true" : undefined} className="flex h-8 items-center rounded-md px-3 text-sm aria-[current]:bg-primary aria-[current]:text-primary-foreground">{label(v)}</Link>
+              <Link key={v} href={href(asked, v)} aria-current={view === v ? "true" : undefined} className="flex h-8 items-center rounded-md px-3 text-sm font-medium transition-colors aria-[current]:bg-key aria-[current]:text-white">{label(v)}</Link>
             ))}
           </div>
         </div>
       </header>
       <Calendar posts={posts} days={days} today={today} month={month} view={view} name={business.name} />
       <section aria-labelledby="times">
-        <h2 id="times" className="text-xl">When to post</h2>
+        <h2 id="times">When to post</h2>
         <ul className="mt-3 grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
           {PLATFORMS.map((p) => {
             const best = bestTime(p, history);

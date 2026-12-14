@@ -47,7 +47,7 @@ export function ImportLeads() {
 
   return (
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) reset(); }}>
-      <DialogTrigger render={<Button variant="outline" className="h-9 bg-card px-3" />}><Upload /> Import CSV</DialogTrigger>
+      <DialogTrigger render={<Button variant="outline" />}><Upload /> Import CSV</DialogTrigger>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Import leads from a CSV file</DialogTitle>
@@ -62,7 +62,7 @@ export function ImportLeads() {
                 {result.problems.map((p) => <li key={p.row}>Row {p.row}: {p.message}</li>)}
               </ul>
             )}
-            <Button className="h-9 justify-self-end px-4" onClick={() => setOpen(false)}>Done</Button>
+            <Button className="justify-self-end px-4" onClick={() => setOpen(false)}>Done</Button>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4">
@@ -83,7 +83,7 @@ export function ImportLeads() {
                 </div>
                 <div className="flex items-center justify-between gap-4 text-sm">
                   <p className="text-muted-foreground">{ready.rows.length > 4 ? `First 4 of ${ready.rows.length} rows` : `${ready.rows.length} ${ready.rows.length === 1 ? "row" : "rows"}`} from {ready.name}</p>
-                  <Button className="h-9 px-4" disabled={pending} onClick={send}>{pending ? "Importing…" : `Import ${ready.rows.length} ${ready.rows.length === 1 ? "lead" : "leads"}`}</Button>
+                  <Button disabled={pending} onClick={send}>{pending ? "Importing…" : `Import ${ready.rows.length} ${ready.rows.length === 1 ? "lead" : "leads"}`}</Button>
                 </div>
               </>
             )}

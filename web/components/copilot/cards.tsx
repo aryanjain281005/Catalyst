@@ -24,7 +24,7 @@ export function ToolCard({ card }: { card: Card }) {
 
 function Leads({ card }: { card: Extract<Card, { type: "leads" }> }) {
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
+    <div className="overflow-hidden sheet">
       <ul className="divide-y">
         {card.leads.map((l) => (
           <li key={l.id} className="relative flex items-center gap-4 px-4 py-3 text-sm hover:bg-muted/60">
@@ -34,21 +34,21 @@ function Leads({ card }: { card: Extract<Card, { type: "leads" }> }) {
             </div>
             <span className="hidden text-muted-foreground sm:block">{label(l.status)}</span>
             <BandTag band={l.band} />
-            <span className="w-7 text-right text-lg font-semibold tabular-nums" title="Priority out of 100">{l.priority ?? "–"}</span>
+            <span className="figure w-10 text-right text-3xl text-overprint" title="Priority out of 100">{l.priority ?? "–"}</span>
           </li>
         ))}
       </ul>
-      {card.total > card.leads.length && <p className="border-t px-4 py-2 text-sm text-muted-foreground">Showing {card.leads.length} of {card.total}. <Link href="/leads" className="font-medium text-primary underline-offset-4 hover:underline">See all leads</Link></p>}
+      {card.total > card.leads.length && <p className="border-t px-4 py-2 text-sm text-muted-foreground">Showing {card.leads.length} of {card.total}. <Link href="/leads" className="font-semibold text-primary underline-offset-4 hover:underline">See all leads</Link></p>}
     </div>
   );
 }
 
 function Numbers({ card }: { card: Extract<Card, { type: "numbers" }> }) {
   return (
-    <div className="rounded-lg border bg-card px-4 py-3 text-sm">
-      <div className="flex items-baseline justify-between gap-3"><h3 className="text-base">{card.title}</h3><Link href={card.href} className="font-medium text-primary underline-offset-4 hover:underline">Open</Link></div>
+    <div className="sheet px-5 py-4 text-sm">
+      <div className="flex items-baseline justify-between gap-3"><h3 className="text-lg">{card.title}</h3><Link href={card.href} className="font-semibold text-primary underline-offset-4 hover:underline">Open</Link></div>
       <table className="mt-1 w-full tabular-nums">
-        <tbody className="divide-y">{card.rows.map((r) => <tr key={r.name}><th scope="row" className="py-2 text-left font-normal">{r.name}<span className="block text-muted-foreground">{r.note}</span></th><td className="py-2 pl-3 text-right text-base font-semibold whitespace-nowrap">{r.value}</td></tr>)}</tbody>
+        <tbody className="divide-y">{card.rows.map((r) => <tr key={r.name}><th scope="row" className="py-2 text-left font-normal">{r.name}<span className="block text-muted-foreground">{r.note}</span></th><td className="py-2 pl-3 figure text-right text-2xl whitespace-nowrap">{r.value}</td></tr>)}</tbody>
       </table>
     </div>
   );
@@ -61,8 +61,8 @@ function CampaignPlan({ card }: { card: Extract<Card, { type: "campaign" }> }) {
   const [days, setDays] = useState(String(proposal.days));
   const [pending, run] = useAction();
   return (
-    <div className="rounded-lg border bg-card p-5">
-      <h3 className="text-lg">{proposal.goal}</h3>
+    <div className="sheet p-5">
+      <h3>{proposal.goal}</h3>
       <p className="mt-1 text-sm text-muted-foreground">For {card.group} ({card.count} {card.count === 1 ? "lead" : "leads"}) on {proposal.platforms.map(label).join(", ")}</p>
       {card.run_id ? (
         <Link href={`/campaigns/runs/${card.run_id}`} className={`mt-4 ${buttonVariants({ variant: "outline" })}`}>See this campaign being built</Link>

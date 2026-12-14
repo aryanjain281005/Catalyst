@@ -17,8 +17,8 @@ import { fromIndiaInput, toIndiaInput } from "@/lib/time";
 const ICONS: Record<Channel, LucideIcon> = { whatsapp: MessageCircle, email: Mail, linkedin: BriefcaseBusiness };
 
 const STATUS: Record<FollowupMessage["status"], { text: (m: FollowupMessage) => string; className: string }> = {
-  draft: { text: (m) => (m.scheduled_at ? `Draft for ${when(m.scheduled_at)}` : "Draft"), className: "bg-yellow/35" },
-  approved: { text: () => "Approved, needs a time", className: "bg-yellow/35" },
+  draft: { text: (m) => (m.scheduled_at ? `Draft for ${when(m.scheduled_at)}` : "Draft"), className: "bg-yellow text-key" },
+  approved: { text: () => "Approved, needs a time", className: "bg-yellow text-key" },
   scheduled: { text: (m) => (m.scheduled_at ? `Scheduled for ${when(m.scheduled_at)}` : "Scheduled"), className: "bg-accent text-accent-foreground" },
   sent_mock: { text: (m) => `Sent in demo ${m.scheduled_at ? ago(m.scheduled_at) : ""}`, className: "bg-secondary" },
   replied: { text: () => "They replied", className: "bg-magenta text-white" },
@@ -34,10 +34,10 @@ export function SequenceCard({ sequence, showLead = true }: { sequence: Sequence
     return done;
   });
   return (
-    <article className="rounded-lg border bg-card">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
+    <article className="sheet">
+      <header className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-1 sm:px-6">
         <div className="min-w-0">
-          {showLead && <h3 className="text-lg"><Link href={`/leads/${sequence.lead.id}`} className="underline-offset-4 hover:underline">{sequence.lead.name}</Link></h3>}
+          {showLead && <h3 className="text-2xl"><Link href={`/leads/${sequence.lead.id}`} className="underline-offset-4 hover:underline">{sequence.lead.name}</Link></h3>}
           <p className="text-sm text-muted-foreground">{sequence.goal}{showLead && sequence.lead.interest && `, about ${sequence.lead.interest}`}</p>
           {sequence.messages.some((m) => m.created_by === "ai") && <RecordedTag className="mt-1.5" />}
         </div>
@@ -49,7 +49,7 @@ export function SequenceCard({ sequence, showLead = true }: { sequence: Sequence
         )}
         {sequence.status === "active" && <Button variant="outline" disabled={pending} onClick={() => act("stop", "Follow-ups stopped")}>Stop follow-ups</Button>}
       </header>
-      <ol className="px-5 py-4">
+      <ol className="px-5 py-5 sm:px-6">
         {sequence.messages.map((m, i) => <Message key={m.id} message={m} last={i === sequence.messages.length - 1} />)}
       </ol>
     </article>
@@ -64,8 +64,8 @@ function Message({ message: m, last }: { message: FollowupMessage; last: boolean
   const waiting = m.status === "draft" || m.status === "approved" || m.status === "scheduled";
   return (
     <li className="relative flex gap-4 pb-6 last:pb-0">
-      {!last && <span className="absolute top-9 bottom-0 left-4 w-px bg-border" aria-hidden />}
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground"><Icon className="size-4" aria-hidden /></span>
+      {!last && <span className="absolute top-9 bottom-0 left-4 w-0.5 -translate-x-1/2 bg-input" aria-hidden />}
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-key text-white"><Icon className="size-4" aria-hidden /></span>
       <div className={`min-w-0 flex-1 ${m.status === "cancelled" ? "opacity-60" : ""}`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-sm">
           <span className="font-medium">{label(m.channel)}</span>
@@ -74,7 +74,7 @@ function Message({ message: m, last }: { message: FollowupMessage; last: boolean
         {mode === "edit" ? (
           <EditForm message={m} onDone={() => setMode("view")} />
         ) : (
-          <div className="mt-2 max-w-prose rounded-lg bg-secondary/60 px-4 py-3 text-sm">
+          <div className="mt-2 max-w-prose rounded-lg rounded-tl-none bg-card px-4 py-3">
             {m.subject && <p className="mb-2 font-semibold">{m.subject}</p>}
             <p className="break-words whitespace-pre-line">{m.body}</p>
           </div>

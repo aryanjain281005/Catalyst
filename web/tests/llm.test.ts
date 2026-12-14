@@ -4,7 +4,7 @@ import { createDemoStore, demoBusinessStore } from "@/lib/data/demo";
 import type { Db } from "@/lib/data/provider";
 import { AiUnavailable, generate } from "@/lib/llm";
 import { parseReply, providerSchema } from "@/lib/llm/json";
-import { Busy, type Provider } from "@/lib/llm/providers";
+import { Busy, type Provider, joinParts } from "@/lib/llm/providers";
 
 const schema = z.object({ title: z.string().max(10), tags: z.array(z.string()).min(1) });
 const good = JSON.stringify({ title: "Hello", tags: ["a"] });
@@ -92,5 +92,13 @@ describe("generate", () => {
   it("gives a clear error when there is no key or nothing works", async () => {
     await expect(generate(db, task, [])).rejects.toThrow(/GEMINI_API_KEY or GROQ_API_KEY/);
     await expect(generate(db, task, [provider("a", new Error("down"))])).rejects.toBeInstanceOf(AiUnavailable);
+  });
+});
+
+describe("replies that arrive in pieces", () => {
+  it("puts a space between two sentences, but never inside a word", () => {
+    expect(joinParts(["Focus there.", "That campaign earned the most."])).toBe("Focus there. That campaign earned the most.");
+    expect(joinParts(["Call An", "anya today", "."])).toBe("Call Ananya today.");
+    expect(joinParts(["It cost ₹2.", "5 a print"])).toBe("It cost ₹2.5 a print");
   });
 });

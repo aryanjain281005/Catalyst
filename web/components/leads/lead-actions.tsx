@@ -28,7 +28,7 @@ export function StageSelect({ id, status }: { id: string; status: LeadStatus }) 
 export function ExplainButton({ id, again }: { id: string; again: boolean }) {
   const [pending, run] = useAction();
   return (
-    <Button variant={again ? "outline" : "default"} className="h-9 px-3" disabled={pending} onClick={() => run(async () => {
+    <Button variant={again ? "outline" : "default"} disabled={pending} onClick={() => run(async () => {
       await api(`/api/leads/${id}/explain`, "POST");
       return "Explanation ready";
     })}>
@@ -40,7 +40,7 @@ export function ExplainButton({ id, again }: { id: string; again: boolean }) {
 export function ScoreButton() {
   const [pending, run] = useAction();
   return (
-    <Button className="h-9 px-3" disabled={pending} onClick={() => run(async () => {
+    <Button disabled={pending} onClick={() => run(async () => {
       const { scored } = await api<{ scored: number }>("/api/leads/score", "POST");
       return `Scored ${scored} ${scored === 1 ? "lead" : "leads"}`;
     })}>
@@ -62,7 +62,7 @@ export function NoteForm({ id }: { id: string }) {
       });
     }}>
       <Textarea aria-label="New note" placeholder="Add a note about this lead" rows={2} value={body} maxLength={2000} onChange={(e) => setBody(e.target.value)} />
-      <Button type="submit" variant="outline" className="h-8 justify-self-end" disabled={pending || !body.trim()}>{pending ? "Adding…" : "Add note"}</Button>
+      <Button type="submit" variant="outline" className="justify-self-end" disabled={pending || !body.trim()}>{pending ? "Adding…" : "Add note"}</Button>
     </form>
   );
 }

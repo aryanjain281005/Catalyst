@@ -65,11 +65,26 @@ Last updated: 2026-12-14
 - [DEPLOY.md](DEPLOY.md) and `render.yaml`, ready to use
 - 151 web tests and 16 scoring service tests
 
+### Phase 7: full check and redesign
+- Tested every feature from start to finish in a scripted browser, before and after the redesign. All 17 flows pass with live AI
+- New look based on poster printing: four inks, narrow poster type, halftone dots. Campaigns and content show as posters, and calendar posts are filled with their platform's ink
+- The score drawing now comes from the numbers. Each disc grows with its score and the overlap shows priority
+- New front page at `/` where visitors can drag Fit and Engagement and watch the score change
+- The dashboard opens with the next lead to call, and shows the whole loop as one strip of live numbers
+- Phones get a bottom bar, lead cards and an upcoming-first calendar. Tablets get an icon rail. No sideways scrolling from 320 px up
+- Page changes are animated, and all motion respects the "reduce motion" setting
+- Accessibility scan (axe, WCAG 2.1 AA) finds no problems on 14 pages
+- Fixed: AI drafts could promise a delivery time in numbers, such as "ships in 3-5 days". Those are now rejected
+- Fixed: Copilot answers that arrive in parts could lose the space between sentences
+- Fixed: sample messages wrote "a3 poster" instead of "A3 poster"
+- 161 web tests and 16 scoring service tests. New screenshots, PDF, README and icon
+
 ## In progress
 - Nothing
 
 ## Next
-- Push to a public GitHub repository, deploy, then add both links to the README and the submission form
+- Push the redesign to https://github.com/aryanjain281005/Catalyst
+- Deploy, then add the live link to the README and the submission form
 
 ## Not verified yet
 - Signing up on the live database, and loading the sample business into a real account. This needs a person to create an account and open the confirmation email. The screens inside the app have only been tested in demo mode for the same reason.
@@ -97,6 +112,7 @@ Last updated: 2026-12-14
 - The model learned from an education company's leads, not a print shop's.
 - Only 58 training rows came from social media, so the Instagram effect is weakly supported.
 - The dataset's licence is not stated on Kaggle. We link to it and don't redistribute it.
+- Without an AI key, the weekly summary plays only while the sample data is untouched. After changes it says there is no recording.
 
 ## Known bugs
 - None known

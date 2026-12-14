@@ -25,7 +25,7 @@ export function GenerateContent({ campaigns }: { campaigns: { id: string; name: 
   const [platforms, setPlatforms] = useState<string[]>(["instagram"]);
   const recorded = useRecorded();
   return (
-    <form className="grid h-fit gap-4 rounded-lg border bg-card p-5" onSubmit={(e) => {
+    <form className="grid h-fit gap-4 sheet p-5" onSubmit={(e) => {
       e.preventDefault();
       const form = new FormData(e.currentTarget);
       setError("");
@@ -40,12 +40,12 @@ export function GenerateContent({ campaigns }: { campaigns: { id: string; name: 
         }
       });
     }}>
-      <h2 className="text-xl">Write something new</h2>
+      <h2>Write something new</h2>
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Type</legend>
         <div className="grid grid-cols-2 gap-1.5">
           {(Object.keys(TYPES) as (keyof typeof TYPES)[]).map((t) => (
-            <label key={t} className="flex h-9 cursor-pointer items-center justify-center rounded-md border border-input text-sm has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring">
+            <label key={t} className="flex h-11 cursor-pointer items-center justify-center rounded-md bg-card text-sm font-semibold transition-colors hover:bg-accent has-checked:bg-key has-checked:text-white has-focus-visible:ring-2 has-focus-visible:ring-ring">
               <input type="radio" name="type" value={t} checked={type === t} onChange={() => setType(t)} className="sr-only" />{TYPES[t]}
             </label>
           ))}
@@ -57,7 +57,7 @@ export function GenerateContent({ campaigns }: { campaigns: { id: string; name: 
         {recorded && (
           <div className="text-sm">
             <p className="text-muted-foreground">Topics with a recorded answer:</p>
-            <ul className="mt-1 grid gap-1">{CONTENT_EXAMPLES.filter((x) => x.type === type).map((x) => <li key={x.topic}><button type="button" onClick={() => { setTopic(x.topic); setPlatforms([...x.platforms]); }} className="text-left font-medium text-primary underline-offset-4 hover:underline">{x.topic}</button></li>)}</ul>
+            <ul className="mt-1 grid gap-1">{CONTENT_EXAMPLES.filter((x) => x.type === type).map((x) => <li key={x.topic}><button type="button" onClick={() => { setTopic(x.topic); setPlatforms([...x.platforms]); }} className="text-left font-semibold text-primary underline-offset-4 hover:underline">{x.topic}</button></li>)}</ul>
           </div>
         )}
       </div>

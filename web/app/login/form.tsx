@@ -33,9 +33,9 @@ function GuestDemo() {
   const [error, setError] = useState("");
   return (
     <div className="mb-10 rounded-lg bg-accent p-5 text-accent-foreground">
-      <h2 className="text-xl">Just looking around?</h2>
+      <h2>Just looking around?</h2>
       <p className="mt-1 text-sm">Open a sample poster shop with a month of invented leads. You get your own copy, with no account needed.</p>
-      <Button className="mt-4 h-10 px-4" disabled={pending} onClick={() => start(async () => setError((await startGuestDemo())?.error ?? ""))}>{pending ? "Setting up your copy…" : "Open the demo"}</Button>
+      <Button size="lg" className="mt-4" disabled={pending} onClick={() => start(async () => setError((await startGuestDemo())?.error ?? ""))}>{pending ? "Setting up your copy…" : "Open the demo"}</Button>
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
     </div>
   );
@@ -49,23 +49,23 @@ function AuthForm({ creating }: { creating: boolean }) {
       {creating && (
         <div className="grid gap-2">
           <Label htmlFor="name">Your name</Label>
-          <Input id="name" name="name" autoComplete="name" required defaultValue={state.name} className="h-10 bg-card" />
+          <Input id="name" name="name" autoComplete="name" required defaultValue={state.name}  />
         </div>
       )}
       <div className="grid gap-2">
         <Label htmlFor="email">Email</Label>
-        <Input id="email" name="email" type="email" autoComplete="email" required defaultValue={state.email} className="h-10 bg-card" />
+        <Input id="email" name="email" type="email" autoComplete="email" required defaultValue={state.email}  />
       </div>
       <div className="grid gap-2">
         <Label htmlFor="password">Password</Label>
         <Input
           id="password" name="password" type="password" required minLength={8}
-          autoComplete={creating ? "new-password" : "current-password"} className="h-10 bg-card"
+          autoComplete={creating ? "new-password" : "current-password"} 
         />
         {creating && <p className="text-sm text-muted-foreground">At least 8 characters.</p>}
       </div>
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
-      <Button type="submit" disabled={pending} className="h-10">
+      <Button type="submit" disabled={pending}>
         {pending ? "One moment…" : creating ? "Create account" : "Sign in"}
       </Button>
     </form>

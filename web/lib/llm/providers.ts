@@ -32,6 +32,10 @@ export class Busy extends Error {
   }
 }
 
+/** A reply can arrive in pieces. Two whole sentences need a space between them; a word cut in half doesn't. */
+export const joinParts = (parts: string[]) =>
+  parts.reduce((all, part) => all + (/[.!?]$/.test(all) && /^\p{Lu}/u.test(part) ? " " : "") + part, "").trim();
+
 async function post(url: string, headers: Record<string, string>, body: unknown, signal: AbortSignal) {
   const response = await fetch(url, {
     method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), signal,
@@ -96,7 +100,7 @@ const gemini: Provider & ChatProvider = {
     type Part = { text?: string; thought?: boolean; thoughtSignature?: string; functionCall?: { name: string; args?: Record<string, unknown> } };
     const parts: Part[] = data.candidates?.[0]?.content?.parts ?? [];
     return {
-      text: parts.filter((p) => !p.thought).map((p) => p.text ?? "").join("").trim(),
+      text: joinParts(parts.filter((p) => !p.thought).map((p) => p.text ?? "")),
       calls: parts.flatMap((p) => (p.functionCall ? [{ id: callId(), name: p.functionCall.name, args: p.functionCall.args ?? {}, signature: p.thoughtSignature }] : [])),
     };
   },

@@ -3,6 +3,7 @@
 import { ArrowUp, Check, LoaderCircle, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Poster } from "@/components/app/poster";
 import { RecordedTag } from "@/components/app/recorded";
 import { Button } from "@/components/ui/button";
 import { messageOf } from "@/lib/client-api";
@@ -73,16 +74,20 @@ export function Chat({ thread, turns, suggestions, lead }: Props) {
     <div className="flex min-h-[calc(100dvh-12rem)] min-w-0 flex-col">
       <div className="grid flex-1 grid-cols-1 content-start gap-10 pb-8">
         {shown.length === 0 && (
-          <div className="max-w-2xl">
-            <h2 className="text-2xl">{lead ? `What do you want to know about ${lead.name}?` : "What should we work on?"}</h2>
-            <ul className="mt-4 divide-y border-y">
-              {suggestions.map((s) => <li key={s}><button type="button" disabled={busy} onClick={() => void ask(s)} className="w-full py-3 text-left font-medium text-primary outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring">{s}</button></li>)}
+          <div>
+            <h2 className="text-3xl">{lead ? `What do you want to know about ${lead.name}?` : "What should we work on?"}</h2>
+            <ul className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {suggestions.map((s, i) => (
+                <li key={s}><button type="button" disabled={busy} onClick={() => void ask(s)} className="group block h-full w-full rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2">
+                  <Poster seed={3 - (i % 4)} className="h-full min-h-32 rounded-lg p-5 transition-transform duration-300 ease-(--ease) group-hover:-translate-y-1 sm:min-h-44"><span className="block max-w-[85%] text-[clamp(1.75rem,1.4rem+1.2vw,2.5rem)] leading-[0.95] font-extrabold [font-stretch:64%]">{s}</span></Poster>
+                </button></li>
+              ))}
             </ul>
           </div>
         )}
         {shown.map((t) => (
           <article key={t.id} className="grid max-w-3xl grid-cols-1 gap-4">
-            <h2 className="w-fit max-w-full rounded-lg bg-primary px-4 py-2.5 font-sans text-base font-medium break-words text-primary-foreground [font-stretch:100%]">{t.question}</h2>
+            <h2 className="max-w-full text-3xl break-words sm:text-4xl">{t.question}</h2>
             {t.steps.map((s) => <StepView key={s.id} step={s} />)}
             <div aria-live="polite">
               {t.answer ? <><p className="max-w-prose text-lg leading-relaxed whitespace-pre-line">{t.answer}</p>{t.answer !== NOT_RECORDED && <RecordedTag className="mt-2" />}</>
@@ -93,14 +98,14 @@ export function Chat({ thread, turns, suggestions, lead }: Props) {
         ))}
         <div ref={end} className="scroll-mb-44" />
       </div>
-      <form className="sticky bottom-0 -mx-2 bg-background px-2 pt-2 pb-4" onSubmit={(e) => { e.preventDefault(); void ask(draft); }}>
+      <form className="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-10 -mx-2 bg-background px-2 pt-2 pb-3 md:bottom-0 md:pb-5" onSubmit={(e) => { e.preventDefault(); void ask(draft); }}>
         {error && <p role="alert" className="mb-2 text-sm text-destructive">{error}</p>}
-        <div className="flex max-w-3xl items-end gap-2 rounded-xl border border-input bg-card p-2 shadow-sm focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/40">
+        <div className="flex max-w-3xl items-end gap-2 rounded-xl border-2 border-key bg-card p-2 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/40">
           <textarea
             aria-label="Ask the Copilot" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={1000} rows={1}
             placeholder={lead ? `Ask about ${lead.name}` : "Ask about leads, results or what to do next"}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(draft); } }}
-            className="max-h-40 min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 outline-none [field-sizing:content] placeholder:text-muted-foreground"
+            className="max-h-40 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 outline-none [field-sizing:content] placeholder:text-muted-foreground"
           />
           <Button type="submit" size="icon-lg" aria-label="Send" disabled={busy || !draft.trim()}><ArrowUp /></Button>
         </div>

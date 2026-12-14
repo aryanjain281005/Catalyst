@@ -44,7 +44,7 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
   return (
     <form
       noValidate
-      className="grid gap-7 rounded-lg border bg-card p-6 lg:p-8"
+      className="grid gap-7 sheet p-6 lg:p-8"
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
@@ -66,18 +66,18 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="grid content-start gap-2">
           <Label htmlFor="name">Business name</Label>
-          <Input {...field("name")} autoComplete="organization" className="h-10" />
+          <Input {...field("name")} autoComplete="organization" />
           {error("name")}
         </div>
         <div className="grid content-start gap-2">
           <Label htmlFor="city">City</Label>
-          <Input {...field("city")} className="h-10" />
+          <Input {...field("city")} />
           {error("city")}
         </div>
       </div>
       <div className="grid gap-2">
         <Label htmlFor="website">Website <span className="font-normal text-muted-foreground">(optional)</span></Label>
-        <Input {...field("website")} type="url" placeholder="https://" className="h-10" />
+        <Input {...field("website")} type="url" placeholder="https://" />
         {error("website")}
       </div>
 
@@ -85,11 +85,11 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
         <legend className="mb-2 text-sm font-medium">What you sell</legend>
         {values.products.map((product, i) => (
           <div key={i} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_8rem_9rem_auto]">
-            <Input aria-label={`Product ${i + 1} name`} placeholder="Product" value={product.name} className="h-10"
+            <Input aria-label={`Product ${i + 1} name`} placeholder="Product" value={product.name}
               aria-invalid={`products.${i}.name` in errors || undefined} onChange={(e) => setProduct(i, { name: e.target.value })} />
-            <Input aria-label={`Product ${i + 1} price in rupees`} placeholder="Price in ₹" inputMode="decimal" value={product.price} className="h-10 max-sm:col-start-1"
+            <Input aria-label={`Product ${i + 1} price in rupees`} placeholder="Price in ₹" inputMode="decimal" value={product.price} className="max-sm:col-start-1"
               aria-invalid={`products.${i}.price` in errors || undefined} onChange={(e) => setProduct(i, { price: e.target.value })} />
-            <Input aria-label={`Product ${i + 1} unit`} placeholder="per print" value={product.unit} className="h-10 max-sm:col-start-1"
+            <Input aria-label={`Product ${i + 1} unit`} placeholder="per print" value={product.unit} className="max-sm:col-start-1"
               onChange={(e) => setProduct(i, { unit: e.target.value })} />
             <Button type="button" variant="ghost" size="icon" aria-label={`Remove product ${i + 1}`} disabled={values.products.length === 1}
               className="size-10 max-sm:col-start-2 max-sm:row-start-1" onClick={() => set({ products: values.products.filter((_, n) => n !== i) })}>
@@ -121,7 +121,7 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
         <p className="text-sm text-muted-foreground">Paste a few captions or messages. The AI matches their style.</p>
         {error("voice_examples")}
       </div>
-      <Button type="submit" disabled={pending} className="h-10 justify-self-start px-5">{pending ? "Saving…" : submitLabel}</Button>
+      <Button type="submit" disabled={pending} className="justify-self-start px-5">{pending ? "Saving…" : submitLabel}</Button>
     </form>
   );
 }

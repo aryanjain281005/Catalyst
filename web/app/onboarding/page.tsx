@@ -14,7 +14,7 @@ export default async function OnboardingPage() {
   return (
     <main className="mx-auto max-w-3xl p-6 py-10 lg:py-14">
       <Logo />
-      <h1 className="mt-12 text-4xl">Tell us about your business</h1>
+      <h1 className="mt-12">Tell us about your business</h1>
       <p className="mt-3 max-w-xl text-muted-foreground">
         Everything the AI writes for you starts from these answers: what you sell, who buys it and how you sound.
       </p>
