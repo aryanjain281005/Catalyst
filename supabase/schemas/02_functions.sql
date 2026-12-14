@@ -73,3 +73,122 @@ end;
 $$;
 
 revoke all on function private.call_app_when_due() from public, anon, authenticated;
+
+-- Saves one chat with everything that belongs to it, or nothing at all. It runs as the
+-- signed-in user, so row level security still applies. Messages already there are skipped.
+create or replace function public.import_chat(plan jsonb)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  shop uuid := (plan ->> 'business_id')::uuid;
+  via text := plan ->> 'channel';
+  file uuid := (plan -> 'import' ->> 'id')::uuid;
+  person uuid := (plan ->> 'lead_id')::uuid;
+  talk uuid;
+  added int;
+  is_new boolean := false;
+  wrote_at timestamptz := (plan ->> 'last_out_at')::timestamptz;
+begin
+  -- Two imports of the same chat wait for each other.
+  perform pg_advisory_xact_lock(hashtextextended(shop::text || via || (plan ->> 'title'), 0));
+  if person is null then
+    select c.lead_id into person from public.conversations c
+      where c.business_id = shop and c.channel = via and c.title = plan ->> 'title' order by c.created_at limit 1;
+  end if;
+  if file is not null then
+    insert into public.chat_imports (id, business_id, file_name, messages, date_from, date_to, errors)
+    values (file, shop, plan -> 'import' ->> 'file_name', 0, (plan ->> 'first_at')::timestamptz, (plan ->> 'last_at')::timestamptz, coalesce(plan -> 'import' -> 'errors', '[]'));
+  end if;
+  if person is null then
+    insert into public.leads (business_id, name, phone, source, origin, status, chat_import_id, last_contacted_at, created_at)
+    values (shop, plan -> 'lead' ->> 'name', plan -> 'lead' ->> 'phone', 'whatsapp', 'import',
+      case when wrote_at is null then 'new' else 'contacted' end, file, wrote_at, (plan ->> 'first_at')::timestamptz)
+    returning id into person;
+    insert into public.lead_activities (business_id, lead_id, type, channel, body, detail, occurred_at)
+    values (shop, person, 'created', via, 'Added from a WhatsApp chat', jsonb_build_object('import_id', file), (plan ->> 'first_at')::timestamptz);
+    is_new := true;
+  end if;
+  insert into public.conversations (business_id, lead_id, channel, title) values (shop, person, via, plan ->> 'title')
+    on conflict (business_id, lead_id, channel) do update set title = excluded.title
+    returning id into talk;
+
+  -- A pasted copy without times makes way for the same words from the real export.
+  delete from public.messages m using jsonb_to_recordset(plan -> 'messages') as x(direction text, body text, time_known boolean)
+    where m.conversation_id = talk and not m.time_known and x.time_known and x.direction = m.direction and x.body = m.body;
+
+  insert into public.messages (business_id, conversation_id, import_id, direction, sender_label, body, original, kind, sent_at, time_known, dedupe_key)
+    select shop, talk, file, x.direction, x.sender_label, x.body, x.original, x.kind, x.sent_at, x.time_known, x.dedupe_key
+    from jsonb_to_recordset(plan -> 'messages') as x(direction text, sender_label text, body text, original text, kind text, sent_at timestamptz, time_known boolean, dedupe_key text)
+    -- Pasted words that a real export already brought are not new.
+    where x.time_known or not exists (
+      select from public.messages m where m.conversation_id = talk and m.time_known and m.direction = x.direction and m.body = x.body)
+    on conflict (conversation_id, dedupe_key) do nothing;
+  get diagnostics added = row_count;
+
+  if file is not null then
+    if added = 0 then delete from public.chat_imports where id = file and business_id = shop;
+    else update public.chat_imports set messages = added where id = file and business_id = shop;
+    end if;
+  end if;
+  if added > 0 then
+    update public.conversations set
+      first_at = (select min(sent_at) from public.messages where conversation_id = talk),
+      last_at = (select max(sent_at) from public.messages where conversation_id = talk),
+      last_in_at = (select max(sent_at) from public.messages where conversation_id = talk and direction = 'in' and kind <> 'system' and time_known)
+      where id = talk;
+    -- One reply a day counts towards engagement, and never one that is already on the timeline.
+    insert into public.lead_activities (business_id, lead_id, type, channel, body, detail, occurred_at)
+      select shop, person, 'reply_received', via, 'Replied on ' || case via when 'whatsapp' then 'WhatsApp' else 'Instagram' end, jsonb_build_object('import_id', file), r.at
+      from (select value::timestamptz as at from jsonb_array_elements_text(plan -> 'replies')) r
+      where not exists (
+        select from public.lead_activities a where a.business_id = shop and a.lead_id = person and a.type = 'reply_received'
+          and (a.occurred_at at time zone 'Asia/Kolkata')::date = (r.at at time zone 'Asia/Kolkata')::date);
+    if wrote_at is not null and not is_new then
+      insert into public.lead_activities (business_id, lead_id, type, body, detail, occurred_at)
+        select shop, person, 'status_changed', 'Moved from new to contacted', '{"from": "new", "to": "contacted"}', wrote_at
+        from public.leads where id = person and business_id = shop and status = 'new';
+      update public.leads set last_contacted_at = greatest(last_contacted_at, wrote_at), status = case when status = 'new' then 'contacted' else status end
+        where id = person and business_id = shop;
+    end if;
+  end if;
+  return jsonb_build_object('lead_id', person, 'conversation_id', talk, 'import_id', case when added > 0 then file end, 'added', added, 'new_lead', is_new);
+end;
+$$;
+
+-- Takes one imported file back out: its messages, and leads it added that nobody has worked on since.
+create or replace function public.remove_chat_import(file uuid)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  talks uuid[];
+  gone_messages int;
+  gone_leads int;
+begin
+  if not exists (select from public.chat_imports where id = file) then return null; end if;
+  select coalesce(array_agg(distinct conversation_id), '{}') into talks from public.messages where import_id = file;
+  delete from public.messages where import_id = file;
+  get diagnostics gone_messages = row_count;
+  delete from public.lead_activities a where a.detail ->> 'import_id' = file::text
+    and a.lead_id in (select lead_id from public.conversations where id = any (talks));
+  delete from public.conversations c where c.id = any (talks) and not exists (select from public.messages m where m.conversation_id = c.id);
+  update public.conversations c set
+    first_at = (select min(sent_at) from public.messages where conversation_id = c.id),
+    last_at = (select max(sent_at) from public.messages where conversation_id = c.id),
+    last_in_at = (select max(sent_at) from public.messages where conversation_id = c.id and direction = 'in' and kind <> 'system' and time_known)
+    where c.id = any (talks);
+  delete from public.leads l where l.chat_import_id = file
+    and l.email is null and l.instagram is null and l.campaign_id is null and l.interest = '' and l.est_value = 0
+    and not exists (select from public.conversations c where c.lead_id = l.id)
+    and not exists (select from public.lead_activities a where a.lead_id = l.id)
+    and not exists (select from public.sequences s where s.lead_id = l.id);
+  get diagnostics gone_leads = row_count;
+  delete from public.chat_imports where id = file;
+  return jsonb_build_object('messages', gone_messages, 'leads', gone_leads);
+end;
+$$;

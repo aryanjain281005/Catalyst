@@ -5,6 +5,7 @@ import { Refused } from "@/lib/errors";
 import { generate } from "@/lib/llm";
 import { numbers } from "@/lib/llm/numbers";
 import type { Provider } from "@/lib/llm/providers";
+import { CONTACT } from "@/lib/chat-import/contacts";
 import { listValue } from "./enquiry";
 
 export const chatSchema = z.object({
@@ -38,8 +39,8 @@ export function hideContacts(text: string) {
     return key;
   };
   const hidden = text
-    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, mark("EMAIL"))
-    .replace(/(?<![\w₹])\+?\(?\d(?:[\s().-]?\d){9,14}(?!\w)/g, (found) => mark("PHONE")(found))
+    .replace(CONTACT.email, mark("EMAIL"))
+    .replace(CONTACT.phone, (found) => mark("PHONE")(found))
     .replace(/(?<![\w.])@[a-z0-9](?:[a-z0-9._]{0,28}[a-z0-9_])?/gi, mark("USERNAME"));
   return { hidden, contacts };
 }

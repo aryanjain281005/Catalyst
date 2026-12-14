@@ -1,13 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { newSlug } from "@/lib/slug";
 import type { BusinessStore, Db, LeadStats, NewRow, Query } from "./provider";
-import type { Business, TableName, Tables } from "./types";
+import type { Business, ChatSaved, TableName, Tables } from "./types";
 
 const PAGE = 1000; // Supabase returns at most this many rows per request.
 type Listed<S> = S extends `${infer First}, ${infer Rest}` ? First | Listed<Rest> : S;
 /** A column of Business that is missing from the list doesn't compile. */
 const every = <S extends string>(columns: S & ([Exclude<keyof Business, Listed<S>>] extends [never] ? S : never)): S => columns;
-const BUSINESS_COLUMNS = every("id, name, website, city, products, audience, tone, voice_examples, language, brand_colours, is_demo, public_slug, created_at");
+const BUSINESS_COLUMNS = every("id, name, website, city, products, audience, tone, voice_examples, language, brand_colours, keep_chat_text, is_demo, public_slug, created_at");
 
 function check<T>({ data, error }: { data: T; error: { message: string } | null }, action: string): NonNullable<T> {
   if (error) throw new Error(`Could not ${action}: ${error.message}`);
@@ -132,6 +132,14 @@ function supabaseDb(client: SupabaseClient, businessId: string): Db {
     },
     async remove(table, id) {
       check(await client.from(table).delete().eq("business_id", businessId).eq("id", id).select("id"), `delete from ${table}`);
+    },
+    async importChat(plan) {
+      return check(await client.rpc("import_chat", { plan: { ...plan, business_id: businessId } }), "save the chat") as ChatSaved;
+    },
+    async removeChatImport(id) {
+      const { data, error } = await client.rpc("remove_chat_import", { file: id });
+      if (error) throw new Error(`Could not remove the import: ${error.message}`);
+      return data as { messages: number; leads: number } | null;
     },
   };
 }

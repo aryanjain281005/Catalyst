@@ -1,8 +1,9 @@
 import { engagement } from "@/lib/scoring";
 import { phoneKey } from "@/lib/phone";
+import { indiaDay } from "@/lib/time";
 import { generateDemoData, IMPOSTER } from "./generator";
 import type { BusinessStore, Db, Query } from "./provider";
-import { INSERT_ORDER, type Business, type DemoData, type TableName, type Tables } from "./types";
+import { INSERT_ORDER, type Business, type Conversation, type DemoData, type TableName, type Tables } from "./types";
 
 type Store = { business: Business; data: DemoData };
 
@@ -17,6 +18,9 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
     interest: "", est_value: 0, buyer_type: null, language: null, visits: null, time_on_site: null, pages_per_visit: null, do_not_email: false,
     last_contacted_at: null, converted_at: null, is_demo: false,
   }),
+  chat_imports: () => ({ chats: 1, messages: 0, date_from: null, date_to: null, errors: [] }),
+  conversations: () => ({ channel: "whatsapp", first_at: null, last_at: null, last_in_at: null }),
+  messages: () => ({ import_id: null, sender_label: "", original: null, kind: "text", time_known: true }),
   lead_scores: () => ({ basis: "website_and_source", contributions: [], reason: null, next_best_action: null, recorded: false }),
   fit_models: () => ({}),
   insights: () => ({ recorded: false }),
@@ -75,7 +79,8 @@ export function demoBusinessStore(store: Store): BusinessStore {
 
 /** What the database does to rows that point at a removed one, see the foreign keys in supabase/schemas/01_tables.sql. */
 const ON_REMOVE: { [T in TableName]?: { gone?: TableName[]; emptied?: TableName[]; key: string } } = {
-  leads: { key: "lead_id", gone: ["lead_scores", "lead_activities", "sequences", "followup_messages"] },
+  leads: { key: "lead_id", gone: ["lead_scores", "lead_activities", "sequences", "followup_messages", "conversations"] },
+  conversations: { key: "conversation_id", gone: ["messages"] },
   sequences: { key: "sequence_id", gone: ["followup_messages"] },
   message_tests: { key: "test_id", emptied: ["followup_messages"] },
   campaigns: { key: "campaign_id", gone: ["campaign_metrics"], emptied: ["campaign_runs", "leads", "sequences", "content_items", "social_posts"] },
@@ -87,6 +92,14 @@ const ON_REMOVE: { [T in TableName]?: { gone?: TableName[]; emptied?: TableName[
 function demoDb({ business, data }: Store): Db {
   const rowsOf = <T extends TableName>(table: T) => data[table] as Tables[T][];
   const find = <T extends TableName>(table: T, id: string) => rowsOf(table).find((r) => r.id === id);
+  /** When a chat began, ended, and when the customer last wrote. */
+  const measure = (talk: Conversation) => {
+    const own = data.messages.filter((m) => m.conversation_id === talk.id);
+    const times = own.map((m) => m.sent_at).sort();
+    talk.first_at = times[0] ?? null;
+    talk.last_at = times.at(-1) ?? null;
+    talk.last_in_at = own.filter((m) => m.direction === "in" && m.kind !== "system" && m.time_known).map((m) => m.sent_at).sort().at(-1) ?? null;
+  };
   return {
     async leadStats(now) {
       const activities = Map.groupBy(data.lead_activities, (a) => a.lead_id);
@@ -146,6 +159,70 @@ function demoDb({ business, data }: Store): Db {
       const pointing = (t: TableName) => (rowsOf(t) as unknown as Record<string, unknown>[]).filter((r) => r[key] === id);
       for (const t of gone) for (const row of pointing(t)) await this.remove(t, row.id as string);
       for (const t of emptied) for (const row of pointing(t)) row[key] = null;
+    },
+    // These two do the same as import_chat and remove_chat_import in supabase/schemas/02_functions.sql.
+    // Nothing here can fail halfway, so it needs no transaction.
+    async importChat(plan) {
+      const file = plan.import?.id ?? null;
+      const known = data.conversations.filter((c) => c.channel === plan.channel && c.title === plan.title).sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+      let person = plan.lead_id ?? known?.lead_id ?? null;
+      const is_new = person === null;
+      if (person === null) {
+        const [lead] = await this.insert("leads", [{
+          ...plan.lead, source: "whatsapp", origin: "import", status: plan.last_out_at ? "contacted" : "new",
+          chat_import_id: file, last_contacted_at: plan.last_out_at, created_at: plan.first_at,
+        }]);
+        person = lead.id;
+        await this.insert("lead_activities", [{ lead_id: person, type: "created", channel: plan.channel, body: "Added from a WhatsApp chat", detail: { import_id: file }, occurred_at: plan.first_at }]);
+      }
+      let talk = data.conversations.find((c) => c.lead_id === person && c.channel === plan.channel);
+      if (talk) talk.title = plan.title;
+      else {
+        const [made] = await this.insert("conversations", [{ lead_id: person, channel: plan.channel, title: plan.title }]);
+        talk = find("conversations", made.id)!;
+      }
+      const same = (m: { direction: string; body: string }) => `${m.direction}\n${m.body}`;
+      const timed = new Set(plan.messages.filter((m) => m.time_known).map(same));
+      data.messages = data.messages.filter((m) => m.conversation_id !== talk.id || m.time_known || !timed.has(same(m)));
+      const there = data.messages.filter((m) => m.conversation_id === talk.id);
+      const keys = new Set(there.map((m) => m.dedupe_key));
+      const said = new Set(there.filter((m) => m.time_known).map(same));
+      const fresh = plan.messages.filter((m) => !keys.has(m.dedupe_key) && Boolean(keys.add(m.dedupe_key)) && (m.time_known || !said.has(same(m))));
+      if (fresh.length > 0) {
+        if (plan.import) await this.insert("chat_imports", [{ ...plan.import, messages: fresh.length, date_from: plan.first_at, date_to: plan.last_at }]);
+        await this.insert("messages", fresh.map((m) => ({ ...m, conversation_id: talk.id, import_id: file })));
+        measure(talk);
+        const replied = new Set(data.lead_activities.filter((a) => a.lead_id === person && a.type === "reply_received").map((a) => indiaDay(new Date(a.occurred_at))));
+        await this.insert("lead_activities", plan.replies.filter((at) => !replied.has(indiaDay(new Date(at)))).map((at) => ({
+          lead_id: person, type: "reply_received" as const, channel: plan.channel, body: `Replied on ${plan.channel === "whatsapp" ? "WhatsApp" : "Instagram"}`, detail: { import_id: file }, occurred_at: at,
+        })));
+        const lead = find("leads", person)!;
+        if (plan.last_out_at && !is_new) {
+          if (lead.status === "new") {
+            lead.status = "contacted";
+            await this.insert("lead_activities", [{ lead_id: person, type: "status_changed", body: "Moved from new to contacted", detail: { from: "new", to: "contacted" }, occurred_at: plan.last_out_at }]);
+          }
+          if (!lead.last_contacted_at || lead.last_contacted_at < plan.last_out_at) lead.last_contacted_at = plan.last_out_at;
+        }
+      }
+      return { lead_id: person, conversation_id: talk.id, import_id: fresh.length > 0 ? file : null, added: fresh.length, new_lead: is_new };
+    },
+    async removeChatImport(id) {
+      if (!find("chat_imports", id)) return null;
+      const gone = data.messages.filter((m) => m.import_id === id);
+      const talks = data.conversations.filter((c) => gone.some((m) => m.conversation_id === c.id));
+      data.messages = data.messages.filter((m) => m.import_id !== id);
+      data.lead_activities = data.lead_activities.filter((a) => (a.detail as { import_id?: string }).import_id !== id || !talks.some((c) => c.lead_id === a.lead_id));
+      for (const talk of talks) {
+        if (data.messages.some((m) => m.conversation_id === talk.id)) measure(talk);
+        else await this.remove("conversations", talk.id);
+      }
+      const unused = data.leads.filter((l) => l.chat_import_id === id && !l.email && !l.instagram && !l.campaign_id && !l.interest && !l.est_value
+        && !data.conversations.some((c) => c.lead_id === l.id) && !data.lead_activities.some((a) => a.lead_id === l.id) && !data.sequences.some((s) => s.lead_id === l.id));
+      for (const lead of unused) await this.remove("leads", lead.id);
+      for (const lead of data.leads) if (lead.chat_import_id === id) lead.chat_import_id = null;
+      await this.remove("chat_imports", id);
+      return { messages: gone.length, leads: unused.length };
     },
   };
 }

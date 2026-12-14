@@ -15,10 +15,10 @@ import { LANGUAGES, type Business, type Language } from "@/lib/data/types";
 import { label } from "@/lib/format";
 
 type Values = {
-  name: string; website: string; city: string; audience: string; tone: string; voice_examples: string; language: Language; brand_colours: string[];
+  name: string; website: string; city: string; audience: string; tone: string; voice_examples: string; language: Language; brand_colours: string[]; keep_chat_text: boolean;
   products: { name: string; price: string; unit: string }[];
 };
-type TextField = Exclude<keyof Values, "products" | "language" | "brand_colours">;
+type TextField = Exclude<keyof Values, "products" | "language" | "brand_colours" | "keep_chat_text">;
 const EMPTY_PRODUCT = { name: "", price: "", unit: "" };
 
 export function ProfileForm({ business, next, submitLabel }: { business?: Business; next?: string; submitLabel: string }) {
@@ -27,7 +27,7 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [values, setValues] = useState<Values>({
     name: business?.name ?? "", website: business?.website ?? "", city: business?.city ?? "",
-    audience: business?.audience ?? "", tone: business?.tone ?? "", voice_examples: business?.voice_examples ?? "", language: business?.language ?? "english", brand_colours: business?.brand_colours ?? [],
+    audience: business?.audience ?? "", tone: business?.tone ?? "", voice_examples: business?.voice_examples ?? "", language: business?.language ?? "english", brand_colours: business?.brand_colours ?? [], keep_chat_text: business?.keep_chat_text ?? false,
     products: business?.products.map((p) => ({ ...p, price: String(p.price) })) ?? [EMPTY_PRODUCT],
   });
   const set = (patch: Partial<Values>) => setValues((v) => ({ ...v, ...patch }));
@@ -138,6 +138,13 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
         <Textarea {...field("voice_examples")} rows={3} />
         <p className="text-sm text-muted-foreground">Paste a few captions or messages. The AI matches their style.</p>
         {error("voice_examples")}
+      </div>
+      <div className="grid gap-1">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input type="checkbox" checked={values.keep_chat_text} onChange={(e) => set({ keep_chat_text: e.target.checked })} aria-describedby="keep-chat-help" className="size-4 accent-primary" />
+          Keep the original text of imported chats
+        </label>
+        <p id="keep-chat-help" className="text-sm text-muted-foreground">Off by default. We then remove phone numbers, emails and UPI IDs from chats before saving them. The AI never sees these details either way.</p>
       </div>
       <Button type="submit" disabled={pending} className="justify-self-start px-5">{pending ? "Saving…" : submitLabel}</Button>
     </form>

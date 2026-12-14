@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateDemoData } from "@/lib/data/generator";
 import { INSERT_ORDER, type LeadActivity, type ScoringRule } from "@/lib/data/types";
+import { parseExport } from "@/lib/chat-import/parse";
+import { createDemoStore, demoBusinessStore } from "@/lib/data/demo";
+import type { ChatPlan, ChatSaved } from "@/lib/data/types";
 import { phoneKey } from "@/lib/phone";
+import { planChat } from "@/lib/services/conversations";
 import { engagement } from "@/lib/scoring";
 
 const supabase = join(__dirname, "../../supabase");
@@ -220,4 +224,96 @@ describe("database schema", () => {
       await expect(fresh.transaction(async (tx) => { await tx.exec(`set local role ${role}`); await tx.query("select private.call_app_when_due()"); })).rejects.toThrow(/permission denied/);
     }
   }, 30_000);
+});
+
+describe("saving a chat", () => {
+  const now = new Date("2026-12-14T06:30:00Z");
+  const first = "20/11/26, 9:41 pm - Asha: Hi\n20/11/26, 9:42 pm - Me: Hello\n21/11/26, 10:00 am - Asha: ok\n21/11/26, 10:00 am - Asha: ok";
+  const plan = (text: string, n: number, more: Partial<ChatPlan> = {}): ChatPlan => {
+    const chat = parseExport(text, { now });
+    if (!chat.ok) throw new Error(chat.message);
+    const file = { id: `00000000-0000-4000-9000-00000000000${n}`, file_name: `${n}.txt`, errors: [] };
+    return { ...planChat({ keep_chat_text: false }, { channel: "whatsapp", title: "Asha", lead_id: null, lead: { name: "Asha", phone: "+91 90000 11111" }, file, lines: chat.lines, isOwner: (s) => s === "Me" }, now), ...more };
+  };
+  const shop = async (uid: string) => (await as<{ id: string }>("authenticated", uid, "select id from businesses"))[0].id;
+  const save = async (uid: string, p: ChatPlan, business?: string) =>
+    (await as<{ r: ChatSaved }>("authenticated", uid, `select import_chat('${JSON.stringify({ ...p, business_id: business ?? await shop(uid) }).replaceAll("'", "''")}'::jsonb) as r`))[0].r;
+  const take = async (uid: string, id: string) => (await as<{ r: unknown }>("authenticated", uid, `select remove_chat_import('${id}') as r`))[0].r;
+  const tables = ["chat_imports", "conversations", "messages"] as const;
+  const IDS = /[0-9a-f]{8}-[0-9a-f-]{27}/g;
+  /** Everything about Asha, without ids and the time it was saved. */
+  const look = async (read: (sql: string) => Promise<Record<string, unknown>[]>) => {
+    const iso = (c: string) => `to_char(${c} at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS.MS') as ${c}`;
+    return {
+      leads: await read(`select name, phone, phone_key, source, origin, status, chat_import_id is not null as imported, ${iso("last_contacted_at")}, ${iso("created_at")} from leads where name = 'Asha'`),
+      log: await read(`select type, channel, body, ${iso("occurred_at")} from lead_activities where lead_id in (select id from leads where name = 'Asha') order by occurred_at, type`),
+      chats: await read(`select title, channel, ${iso("first_at")}, ${iso("last_at")}, ${iso("last_in_at")} from conversations where title = 'Asha'`),
+      files: await read(`select file_name, chats, messages, ${iso("date_from")}, ${iso("date_to")} from chat_imports order by file_name`),
+      messages: await read(`select direction, sender_label, body, kind, time_known, import_id is not null as imported, ${iso("sent_at")} from messages where conversation_id in (select id from conversations where title = 'Asha') order by sent_at, body`),
+    };
+  };
+
+  it("does the same in the demo and in the database, import after import", async () => {
+    const store = createDemoStore(now);
+    const demo = demoBusinessStore(store).db(store.business.id);
+    const at = (v: string | null) => (v ? v.replace("T", " ").replace("Z", "") : null);
+    const inDemo = async () => {
+      const [lead] = await demo.list("leads", { eq: { name: "Asha" } });
+      const talks = await demo.list("conversations", { eq: { title: "Asha" } });
+      const by = (...keys: string[]) => (a: object, b: object) => { for (const k of keys) { const [x, y] = [String((a as never)[k]), String((b as never)[k])]; if (x !== y) return x < y ? -1 : 1; } return 0; };
+      return {
+        leads: lead ? [{ name: lead.name, phone: lead.phone, phone_key: lead.phone_key, source: lead.source, origin: lead.origin, status: lead.status, imported: Boolean(lead.chat_import_id), last_contacted_at: at(lead.last_contacted_at), created_at: at(lead.created_at) }] : [],
+        log: (lead ? await demo.list("lead_activities", { eq: { lead_id: lead.id } }) : []).sort(by("occurred_at", "type")).map((a) => ({ type: a.type, channel: a.channel, body: a.body, occurred_at: at(a.occurred_at) })),
+        chats: talks.map((c) => ({ title: c.title, channel: c.channel, first_at: at(c.first_at), last_at: at(c.last_at), last_in_at: at(c.last_in_at) })),
+        files: (await demo.list("chat_imports")).filter((f) => /^\d\.txt$/.test(f.file_name)).sort(by("file_name")).map((f) => ({ file_name: f.file_name, chats: f.chats, messages: f.messages, date_from: at(f.date_from), date_to: at(f.date_to) })),
+        messages: (await demo.list("messages")).filter((m) => talks.some((t) => t.id === m.conversation_id)).sort(by("sent_at", "body")).map((m) => ({ direction: m.direction, sender_label: m.sender_label, body: m.body, kind: m.kind, time_known: m.time_known, imported: Boolean(m.import_id), sent_at: at(m.sent_at) })),
+      };
+    };
+    const inDb = () => look((sql) => as("authenticated", A, sql));
+    const pasted = plan(first, 0);
+    const steps: ChatPlan[] = [
+      plan(first, 1),
+      plan(first, 2),
+      { ...pasted, import: null, replies: [], last_out_at: null, messages: ["ok", "new words", "more"].map((body, i) => ({ ...pasted.messages[0], body, time_known: false, dedupe_key: `p${i}`, sent_at: `2026-12-01T00:00:00.00${i}Z` })) },
+      plan(`${first}\n22/11/26, 9:00 am - Me: ready\n23/11/26, 9:00 am - Asha: new words`, 3),
+    ];
+    for (const step of steps) {
+      const [a, b] = [await save(A, step), await demo.importChat(step)];
+      expect({ ...a, lead_id: 0, conversation_id: 0 }).toEqual({ ...b, lead_id: 0, conversation_id: 0 });
+      expect(await inDb()).toEqual(await inDemo());
+    }
+    const state = await inDb();
+    expect(state.messages.map((m) => m.body)).toEqual(["Hi", "Hello", "ok", "ok", "ready", "new words", "more"]);
+    expect(state.files.map((f) => f.messages)).toEqual([4, 2]);
+    for (const n of [3, 1, 1]) {
+      const id = plan(first, n).import!.id;
+      expect(await take(A, id)).toEqual(await demo.removeChatImport(id));
+      expect(await inDb()).toEqual(await inDemo());
+    }
+    await as("authenticated", A, "delete from leads where name = 'Asha'");
+  });
+
+  it("saves everything or nothing", async () => {
+    const good = plan(first, 4);
+    const broken = { ...good, messages: good.messages.map((m, i) => (i === 3 ? { ...m, direction: "sideways" as never } : m)) };
+    await expect(save(A, broken)).rejects.toThrow(/messages_direction_check/);
+    expect(await look((sql) => as("authenticated", A, sql))).toMatchObject({ leads: [], log: [], chats: [], files: [], messages: [] });
+  });
+
+  it("is private to each business", async () => {
+    const { lead_id } = await save(A, plan(first, 5));
+    for (const table of tables) {
+      expect((await as("authenticated", A, `select * from ${table}`)).length, table).toBeGreaterThan(0);
+      expect(await as("authenticated", B, `select * from ${table}`), table).toEqual([]);
+      await expect(as("anon", null, `select * from ${table}`), table).rejects.toThrow(/permission denied/);
+      await as("authenticated", B, `delete from ${table}`);
+      expect((await as("authenticated", A, `select * from ${table}`)).length, table).toBeGreaterThan(0);
+    }
+    expect(await take(B, plan(first, 5).import!.id)).toBeNull();
+    await expect(save(B, plan(first, 6), await shop(A))).rejects.toThrow(/row-level security/);
+    await expect(save(B, plan(first, 6, { lead_id }))).rejects.toThrow(/foreign key/);
+    await expect(as("anon", null, "select remove_chat_import(gen_random_uuid())")).rejects.toThrow(/permission denied/);
+    expect(JSON.stringify(await as("authenticated", B, "select * from leads")).match(IDS) ?? []).not.toContain(lead_id);
+    await as("authenticated", A, "delete from leads where name = 'Asha'; ");
+  });
 });

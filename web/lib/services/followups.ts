@@ -286,13 +286,15 @@ export async function changeMessage(db: Db, business: Business, id: string, chan
 
 type Sent = NonNullable<FollowupMessage["channel_action"]>;
 
-/** The lead a message may go to, or null after cancelling it because they opted out or can't be emailed. */
+/** The lead a message may go to, or null after cancelling it because they opted out, can't be emailed, or wrote since it was drafted. */
 async function recipient(db: Db, message: FollowupMessage) {
-  const [lead, optOuts] = await Promise.all([
+  const [lead, optOuts, chats] = await Promise.all([
     db.get("leads", message.lead_id),
     db.list("lead_activities", { eq: { lead_id: message.lead_id, type: "opted_out" }, limit: 1 }),
+    db.list("conversations", { eq: { lead_id: message.lead_id } }),
   ]);
-  if (lead && optOuts.length === 0 && (message.channel !== "email" || (lead.email && !lead.do_not_email))) return lead;
+  const wrote = chats.some((c) => c.last_in_at && Date.parse(c.last_in_at) > Date.parse(message.created_at));
+  if (lead && optOuts.length === 0 && !wrote && (message.channel !== "email" || (lead.email && !lead.do_not_email))) return lead;
   if (await db.claim("followup_messages", message.id, { status: message.status }, { status: "cancelled" })) await finishIfDone(db, message.sequence_id);
   return null;
 }
@@ -372,4 +374,23 @@ async function recordReply(db: Db, message: FollowupMessage, { body, opted_out }
     for (const s of await openSequences(db, message.lead_id)) await cancelWaiting(db, s.id);
   } else await cancelWaiting(db, message.sequence_id);
   return replied;
+}
+
+/**
+ * A chat shows that the customer wrote at this time. Follow-ups drafted before then no longer fit,
+ * so they stop, and the last one that went out before it counts as answered.
+ */
+export async function stopForReply(db: Db, leadId: string, at: string) {
+  const wrote = Date.parse(at);
+  const sequences = (await db.list("sequences", { eq: { lead_id: leadId }, order: { by: "created_at", ascending: false } })).filter((s) => Date.parse(s.created_at) < wrote);
+  let stopped = 0;
+  for (const [i, sequence] of sequences.entries()) {
+    const messages = await db.list("followup_messages", { eq: { sequence_id: sequence.id } });
+    const last = messages.filter((m) => isSent(m) && m.scheduled_at && Date.parse(m.scheduled_at) < wrote).sort((a, b) => b.step - a.step)[0];
+    if (i === 0 && last && !messages.some((m) => m.status === "replied")) await db.claim("followup_messages", last.id, { status: last.status }, { status: "replied" });
+    if (sequence.status !== "draft" && sequence.status !== "active") continue;
+    await cancelWaiting(db, sequence.id);
+    stopped++;
+  }
+  return stopped;
 }

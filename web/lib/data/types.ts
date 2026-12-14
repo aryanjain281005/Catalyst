@@ -43,6 +43,8 @@ export type Business = {
   language: Language;
   /** Six-digit colour codes, like #e0146c. */
   brand_colours: string[];
+  /** Keep the full text of imported chats, with phone numbers and emails. */
+  keep_chat_text: boolean;
   is_demo: boolean;
   /** The address of its public enquiry form: /f/<public_slug>. */
   public_slug: string;
@@ -110,7 +112,49 @@ export type Lead = Base & {
   last_contacted_at: string | null;
   converted_at: string | null;
   is_demo: boolean;
+  /** The chat file that added this lead, if one did. */
+  chat_import_id?: string | null;
 };
+
+export type ChatChannel = "whatsapp" | "instagram";
+/** One chat file the owner imported. */
+export type ChatImport = Base & { file_name: string; chats: number; messages: number; date_from: string | null; date_to: string | null; errors: string[] };
+/** One chat with one lead on one channel. The title is the name the owner saved the contact under. */
+export type Conversation = Base & { lead_id: string; channel: ChatChannel; title: string; first_at: string | null; last_at: string | null; last_in_at: string | null };
+export type ChatMessage = Base & {
+  conversation_id: string;
+  import_id: string | null;
+  direction: "in" | "out" | "system";
+  sender_label: string;
+  /** Without phone numbers, emails and UPI IDs. The only copy AI may read. */
+  body: string;
+  /** The full text, if the owner chose to keep it. */
+  original: string | null;
+  kind: "text" | "media" | "system";
+  sent_at: string;
+  /** False for pasted text without times. */
+  time_known: boolean;
+  dedupe_key: string;
+};
+
+/** Everything one chat changes. Saved in one step, or not at all. */
+export type ChatPlan = {
+  channel: ChatChannel;
+  title: string;
+  /** Null adds a new lead, unless a chat with this title is already there. */
+  lead_id: string | null;
+  lead: { name: string; phone: string | null };
+  /** Null for pasted text. */
+  import: { id: string; file_name: string; errors: string[] } | null;
+  first_at: string;
+  last_at: string;
+  /** When the owner last wrote, if the times are known. */
+  last_out_at: string | null;
+  /** The customer's last message on each day they answered. */
+  replies: string[];
+  messages: Pick<ChatMessage, "direction" | "sender_label" | "body" | "original" | "kind" | "sent_at" | "time_known" | "dedupe_key">[];
+};
+export type ChatSaved = { lead_id: string; conversation_id: string; import_id: string | null; added: number; new_lead: boolean };
 
 export type FitFeature = "visits" | "time_on_site" | "pages_per_visit" | "do_not_email" | "source";
 /** What a Fit score could look at: the website numbers too, or only where the lead came from. */
@@ -274,7 +318,10 @@ export type Tables = {
   campaigns: Campaign;
   campaign_runs: CampaignRun;
   campaign_metrics: CampaignMetric;
+  chat_imports: ChatImport;
   leads: Lead;
+  conversations: Conversation;
+  messages: ChatMessage;
   lead_scores: LeadScore;
   fit_models: FitModel;
   scoring_rules: ScoringRule;
@@ -292,7 +339,7 @@ export type TableName = keyof Tables;
 
 /** Parents before children, so rows can be inserted in this order. */
 export const INSERT_ORDER = [
-  "segments", "campaigns", "campaign_runs", "campaign_metrics", "leads", "lead_scores", "fit_models", "scoring_rules", "lead_activities",
+  "segments", "campaigns", "campaign_runs", "campaign_metrics", "chat_imports", "leads", "conversations", "messages", "lead_scores", "fit_models", "scoring_rules", "lead_activities",
   "sequences", "message_tests", "followup_messages", "content_items", "social_posts", "insights", "copilot_messages", "ai_generations",
 ] as const satisfies readonly TableName[];
 

@@ -102,7 +102,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
   const start = new Date(now.getTime() - DAYS * DAY_MS);
 
   const data: DemoData = {
-    segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], leads: [], lead_scores: [], fit_models: [], ai_generations: [], scoring_rules: [], lead_activities: [],
+    segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], chat_imports: [], leads: [], conversations: [], messages: [], lead_scores: [], fit_models: [], ai_generations: [], scoring_rules: [], lead_activities: [],
     sequences: [], message_tests: [], followup_messages: [], content_items: [], social_posts: [], insights: [], copilot_messages: [],
   };
 

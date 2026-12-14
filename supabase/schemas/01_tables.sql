@@ -22,6 +22,8 @@ create table public.businesses (
   -- What customers are written to in. Hinglish is Hindi in Latin letters.
   language text not null default 'english' check (language in ('english', 'hindi', 'hinglish')),
   brand_colours text[] not null default '{}' check (cardinality(brand_colours) <= 6),
+  -- Keep the full text of imported chats, with phone numbers and emails. Off unless the owner asks for it.
+  keep_chat_text boolean not null default false,
   is_demo boolean not null default false,
   -- The address of the public enquiry form. The app writes a readable one.
   public_slug text not null unique default 'shop-' || substr(md5(random()::text), 1, 10) check (public_slug ~ '^[a-z0-9][a-z0-9-]{1,59}$'),
@@ -85,6 +87,21 @@ create table public.campaign_metrics (
   foreign key (business_id, campaign_id) references public.campaigns (business_id, id) on delete cascade
 );
 
+-- One row for each chat file the owner imported.
+create table public.chat_imports (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  file_name text not null check (char_length(file_name) between 1 and 300),
+  chats int not null default 1 check (chats >= 0),
+  messages int not null default 0 check (messages >= 0),
+  date_from timestamptz,
+  date_to timestamptz,
+  -- What was left out, such as photos.
+  errors jsonb not null default '[]',
+  created_at timestamptz not null default now(),
+  unique (business_id, id)
+);
+
 create table public.leads (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references public.businesses (id) on delete cascade,
@@ -111,11 +128,55 @@ create table public.leads (
   last_contacted_at timestamptz,
   converted_at timestamptz,
   is_demo boolean not null default false,
+  -- The chat file that added this lead, if one did.
+  chat_import_id uuid,
   created_at timestamptz not null default now(),
   -- The last ten digits, so the same person is found however the number was typed.
   phone_key text generated always as (nullif(right(regexp_replace(phone, '[^0-9]', '', 'g'), 10), '')) stored,
   unique (business_id, id),
-  foreign key (business_id, campaign_id) references public.campaigns (business_id, id) on delete set null (campaign_id)
+  foreign key (business_id, campaign_id) references public.campaigns (business_id, id) on delete set null (campaign_id),
+  foreign key (business_id, chat_import_id) references public.chat_imports (business_id, id) on delete set null (chat_import_id)
+);
+
+-- One chat with one lead on one channel.
+create table public.conversations (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  lead_id uuid not null,
+  channel text not null default 'whatsapp' check (channel in ('whatsapp', 'instagram')),
+  -- The name the owner saved the contact under. A later export of the same chat carries it again.
+  title text not null check (char_length(title) between 1 and 200),
+  first_at timestamptz,
+  last_at timestamptz,
+  -- When the customer last wrote, so a follow-up is never sent on top of their reply.
+  last_in_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (business_id, id),
+  unique (business_id, lead_id, channel),
+  foreign key (business_id, lead_id) references public.leads (business_id, id) on delete cascade
+);
+
+create table public.messages (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  conversation_id uuid not null,
+  -- Null when the chat was pasted.
+  import_id uuid,
+  direction text not null check (direction in ('in', 'out', 'system')),
+  sender_label text not null default '',
+  -- Phone numbers, emails and UPI IDs are taken out. This is the only copy AI may read.
+  body text not null,
+  -- The full text, kept only when the owner turns that on.
+  original text,
+  kind text not null default 'text' check (kind in ('text', 'media', 'system')),
+  sent_at timestamptz not null,
+  -- False for pasted text without times. Their order is right, but the time is when it was pasted.
+  time_known boolean not null default true,
+  dedupe_key text not null,
+  created_at timestamptz not null default now(),
+  unique (conversation_id, dedupe_key),
+  foreign key (business_id, conversation_id) references public.conversations (business_id, id) on delete cascade,
+  foreign key (business_id, import_id) references public.chat_imports (business_id, id) on delete cascade
 );
 
 create table public.lead_scores (
@@ -324,6 +385,12 @@ create index on public.leads (business_id, campaign_id);
 create index on public.leads (business_id, phone_key);
 create index on public.leads (business_id, email);
 create index on public.leads (business_id, instagram);
+create index on public.leads (business_id, chat_import_id);
+create index on public.chat_imports (business_id, created_at desc);
+create index on public.conversations (business_id, channel, title);
+create index on public.messages (conversation_id, sent_at);
+create index on public.messages (business_id, conversation_id);
+create index on public.messages (business_id, import_id);
 create index on public.lead_scores (business_id, lead_id, created_at desc);
 create index on public.lead_activities (business_id, lead_id, occurred_at desc);
 create index on public.lead_activities (business_id, occurred_at desc);

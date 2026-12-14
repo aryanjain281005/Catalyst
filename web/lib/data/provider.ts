@@ -1,4 +1,4 @@
-import type { Business, TableName, Tables } from "./types";
+import type { Business, ChatPlan, ChatSaved, TableName, Tables } from "./types";
 
 export type Query<Row> = {
   eq?: Partial<Row>;
@@ -34,6 +34,10 @@ export interface Db {
   claim<T extends TableName>(table: T, id: string, expected: Partial<Tables[T]>, patch: NewRow<T>): Promise<Tables[T] | null>;
   /** Rows that belong to it go too, such as a lead's timeline. */
   remove(table: TableName, id: string): Promise<void>;
+  /** Saves one chat and everything it changes, all or nothing. Messages already there are skipped. */
+  importChat(plan: ChatPlan): Promise<ChatSaved>;
+  /** Takes one imported file back out, with leads it added that nobody has worked on since. Null when it's already gone. */
+  removeChatImport(id: string): Promise<{ messages: number; leads: number } | null>;
 }
 
 /** The business profile itself, which exists before any scoped data does. */

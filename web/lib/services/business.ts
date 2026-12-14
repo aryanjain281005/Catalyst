@@ -17,6 +17,7 @@ export const businessSchema = z.object({
   voice_examples: text(1500),
   language: z.enum(LANGUAGES, "Choose a language").default("english"),
   brand_colours: z.array(z.string().regex(/^#[0-9a-f]{6}$/i, "Use six-digit colour codes, like #e0146c").toLowerCase()).max(MAX_COLOURS, `Add up to ${MAX_COLOURS} colours`).transform((c) => [...new Set(c)]).default([]),
+  keep_chat_text: z.boolean().default(false),
   products: z
     .array(z.object({
       name: text(80).min(1, "Name every product or remove the row"),
