@@ -1,12 +1,15 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { askCopilot } from "@/lib/copilot";
 import { createDemoStore, demoBusinessStore } from "@/lib/data/demo";
 import { AiUnavailable, generate } from "@/lib/llm";
-import { CAMPAIGN_EXAMPLE, CONTENT_EXAMPLES, COPILOT_EXAMPLES, LEAD_EXAMPLES } from "@/lib/llm/examples";
+import { CAMPAIGN_EXAMPLE, CONTENT_EXAMPLES, COPILOT_EXAMPLES, LEAD_EXAMPLES, SAMPLE_EXPORTS } from "@/lib/llm/examples";
 import { writeInsight } from "@/lib/services/analytics";
 import { nextStep, startRun, startRunSchema } from "@/lib/services/campaigns";
+import { importChats, importOptions } from "@/lib/services/conversations";
 import { contentRequestSchema, createContent } from "@/lib/services/content";
+import { readLead } from "@/lib/services/extraction";
 import { draftFollowups } from "@/lib/services/followups";
 import { explainLead, listLeads } from "@/lib/services/leads";
 
@@ -47,6 +50,17 @@ describe.each(TIMES)("recorded answers at %s", (now) => {
     for (const lead of open) expect(await explainLead(s.db, s.business, lead.id, now)).toMatchObject({ reason: expect.any(String) });
     for (const example of CONTENT_EXAMPLES) expect(await createContent(s.db, s.business, contentRequestSchema.parse(example), now)).toMatchObject({ created_by: "ai" });
     expect((await s.db.list("ai_generations")).every((g) => g.provider === "recorded")).toBe(true);
+  });
+
+  it("read the three sample chats, with evidence for everything found", async () => {
+    const s = await shop(now);
+    const files = Object.values(SAMPLE_EXPORTS).map((name) => ({ name, bytes: readFileSync(`public/samples/${name}`) }));
+    const { results } = await importChats(s.db, s.business, files, importOptions.parse({ action: "import" }), now);
+    for (const r of results) {
+      if (!r.ok) throw new Error(r.message);
+      await s.db.update("conversations", (await s.db.list("conversations", { eq: { lead_id: r.lead.id } }))[0].id, { unread_since: now.toISOString() });
+      expect((await readLead(s.db, s.business, r.lead.id, now))?.found, r.file).toBeGreaterThan(0);
+    }
   });
 
   it("build the example campaign from start to finish", async () => {

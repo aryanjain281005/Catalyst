@@ -10,6 +10,7 @@ import { DraftButton } from "@/components/followups/draft-button";
 import { SequenceCard } from "@/components/followups/sequence-card";
 import { ExplainButton, NoteForm, ScoreButton, StageSelect } from "@/components/leads/lead-actions";
 import { FitBars, FitMix } from "@/components/leads/fit";
+import { FromChat } from "@/components/leads/from-chat";
 import { EditLead } from "@/components/leads/lead-form";
 import { BandTag, ScoreDiscs } from "@/components/leads/score";
 import { buttonVariants } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import { canAnswer } from "@/lib/llm/recorded";
 import { describeFact, describeOwn } from "@/lib/scoring/describe";
 import { campaignChoices } from "@/lib/services/campaigns";
 import { leadChats } from "@/lib/services/conversations";
+import { leadSuggestions, lostReason } from "@/lib/services/extraction";
 import { leadFollowups } from "@/lib/services/followups";
 import { getLead } from "@/lib/services/leads";
 
@@ -31,11 +33,11 @@ const ICONS: Record<ActivityType, LucideIcon> = {
 };
 
 export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
-  const { db } = await requireContext();
+  const { db, business } = await requireContext();
   const detail = await getLead(db, (await params).id);
   if (!detail) notFound();
   const { lead, score, own, engaged, activities } = detail;
-  const [sequences, campaigns, chats] = await Promise.all([leadFollowups(db, lead), campaignChoices(db), leadChats(db, lead.id)]);
+  const [sequences, campaigns, chats, read] = await Promise.all([leadFollowups(db, lead), campaignChoices(db), leadChats(db, lead.id), leadSuggestions(db, lead.id)]);
   const current = sequences.find((s) => s.status === "active") ?? sequences.find((s) => s.status === "draft");
   const explainable = canAnswer("lead_explanation", null, lead.name);
   const strongest = Math.max(1, ...[...(score?.contributions ?? []), ...(own?.contributions ?? [])].map((c) => Math.abs(c.impact)));
@@ -44,6 +46,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
     ["Order value", money(lead.est_value)],
     ["Buyer", lead.buyer_type ? label(lead.buyer_type) : "Not noted"],
     ...(lead.language ? [["Write to them in", label(lead.language)] as [string, string]] : []),
+    ...(lead.lost_reason ? [["Why it was lost", lostReason(lead.lost_reason)] as [string, string]] : []),
     ["Source", label(lead.source)],
     ["Campaign", campaigns.find((c) => c.id === lead.campaign_id)?.name ?? "None"],
     ["Email", lead.email ? `${lead.email}${lead.do_not_email ? " (opted out)" : ""}` : "None"],
@@ -91,6 +94,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
 
       <div className="grid grid-cols-1 gap-12 xl:grid-cols-[1.35fr_1fr]">
         <div className="grid grid-cols-1 content-start gap-12">
+          <FromChat leadId={lead.id} open={lead.status !== "won" && lead.status !== "lost"} products={business.products.map((p) => p.name)} {...read} />
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
             <section aria-labelledby="fit">
               <h2 id="fit">Fit: {lead.fit ?? "not scored"}</h2>

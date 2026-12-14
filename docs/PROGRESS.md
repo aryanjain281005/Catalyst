@@ -115,14 +115,18 @@ Last updated: 2026-12-14
 - M1, WhatsApp chat import. Leads, Import chats takes .txt and .zip exports, shows a preview, and saves each chat whole or not at all (one database function). Importing again adds nothing. Matches by earlier chat, phone, then exact name. Asks when dates or the owner's name are unclear. A reply in a chat stops that lead's waiting follow-ups, and is checked again before anything is sent
 - M1, lead page has a Conversation tab with search, next to the timeline. "Paste a chat" now keeps the chat, and messages can be pasted onto any lead
 - M1, demo: 81 invented chats that follow each lead's timeline, and three sample exports for the tour. Tests compare the demo store with the real SQL step by step, including rollback and access rules. The smoke test imports one file
+- M2, chat reader. One AI call per chat lists typed facts with a quote and a message. Code checks each quote, side, amount, quantity, product and date, and drops what fails after one correction. Dates are worked out by code in English, Hinglish and Hindi (`lib/chat-import/dates.ts`). Waiting chats are read by the once-a-minute job, at most 60 a day per business, so the owner's own requests keep room in the free limit
+- M2, lead page has "From the chat": accept, edit or reject, with a link to the message. Accepting fills in the lead, moves its stage or keeps the reason it was lost. Everything else is added as a note until M3 and M5
+- M2, accuracy set: 40 labelled chats in `web/tests/fixtures/extraction-gold.json` (3 sample files, 22 demo chats, 15 written with a trap). Labels were written before any AI run. `npm run eval-extraction` writes `ml/reports/extraction.json`
 
 ## In progress
+- M2: the accuracy report and the recorded answers for the demo are waiting for the free AI limit. Until then the demo says it has no recording for a chat, 5 more tests in `recorded.test.ts` fail, and so does the second smoke test. The screen was only checked with stand-in answers in a throwaway copy
 - Growth plan, step S0 (make the project public and live). Done on 14 Dec 2026: production build and scoring tests pass, no secrets in the unpushed commits, and `main` passes its 271 tests and the smoke test. Blocked: the smoke test on `stricter-ai-checks` stops at the weekly summary, because its recordings wait for the free AI limit. `main` (Catalyst, up to enquiry forms) was pushed to GitHub on 14 Dec 2026. Not done: merge and push this branch, deploy
 - Every feature in the improvement plan is built. Left: AI recordings for the new features (waiting on free daily limits), then the documentation, screenshots and PDF
 - Branch `stricter-ai-checks`: 16 tests of the recorded demo fail until the old AI recordings are made again. The stricter checks refuse some of them, for good reason: wrong counts, stalling and invented hours. The free AI limits were used up on 14 Dec 2026. `npm run record-ai -- --stale` in `web` redoes only those. `main` keeps the last version where the demo plays everything
 
 ## Next
-- Growth plan M2: read facts from chats with the customer's own words as evidence
+- Growth plan M2b: answer a question once and reuse the answer
 - Deploy, then add the live link to the README and the submission form
 
 ## Not verified yet

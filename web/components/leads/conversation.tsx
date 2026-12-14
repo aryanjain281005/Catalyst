@@ -71,7 +71,7 @@ function Bubble({ line, query, name }: { line: Line; query: string; name: string
   if (line.direction === "system" || line.kind === "system") return <li className="mx-auto max-w-[85%] py-1 text-center text-xs text-muted-foreground"><Found text={line.body} query={query} /></li>;
   const ours = line.direction === "out";
   return (
-    <li className={`w-fit max-w-[85%] rounded-lg px-3 py-2 text-sm ${ours ? "ml-auto rounded-br-none bg-accent text-accent-foreground" : "rounded-bl-none bg-white"}`}>
+    <li id={`message-${line.id}`} className={`w-fit max-w-[85%] scroll-my-16 target:ring-2 target:ring-magenta rounded-lg px-3 py-2 text-sm ${ours ? "ml-auto rounded-br-none bg-accent text-accent-foreground" : "rounded-bl-none bg-white"}`}>
       <span className="sr-only">{ours ? "You" : name}: </span>
       <p lang={langOf(line.body)} className={`wrap-anywhere whitespace-pre-line ${line.kind === "media" ? "text-muted-foreground italic" : ""}`}>{line.kind === "media" ? "Photo or file, not imported" : <Found text={line.body} query={query} />}</p>
       {line.time_known && <p className="mt-0.5 text-right text-xs text-muted-foreground"><time dateTime={line.sent_at}>{timeOf(line.sent_at)}</time></p>}

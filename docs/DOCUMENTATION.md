@@ -55,6 +55,8 @@ Catalyst starts with a **business profile**: products, prices, audience, tone an
 
 **Import WhatsApp chats.** Most of a small shop's sales history is in WhatsApp. The owner exports a chat from the phone and drops one or many files into the app. Code reads the Android and iPhone formats, 12 and 24 hour clocks, Hindi and emoji. It works out the order of day and month from the whole file, and asks when both orders are possible. A preview shows which lead each chat belongs to before anything is saved. The same file never adds a message twice. When a chat shows that a customer has replied, their waiting follow-ups stop. Each file is saved whole or not at all, and can be taken out again.
 
+**Read chats into facts.** AI reads the new messages of a chat and lists what matters: what the customer wants and by when, a price the owner gave, a yes, an advance, a delivery, an occasion, a complaint, a reason for not buying, a question still open. Each one shows the customer's exact words and links to the message. The owner accepts, edits or rejects it, and the app says beforehand what accepting will change. Nothing on the lead changes before that.
+
 **Score.** Each lead gets three numbers. Fit comes from a trained model and says how much this lead resembles ones that bought. Engagement adds points for recent actions and fades over time. Priority combines them and sorts the list. The lead's page shows which facts raised or lowered the score, and AI puts that into plain English with one next step.
 
 **Follow up.** The owner picks a goal. AI writes one to four messages using the lead's history and the brand voice. The owner edits, approves or discards them. A logged reply stops the remaining messages. An opt-out stops all contact. The owner can also test two versions of a message: leads are split evenly, replies are counted for each, and after 20 sends the app suggests the better one, with both reply rates and how likely it is that the gap isn't luck.
@@ -79,11 +81,11 @@ Catalyst starts with a **business profile**: products, prices, audience, tone an
 
 **Data layer.** Services talk to a small data interface with two versions. One uses Supabase. The other keeps the sample business in memory, so anyone can run the project without creating an account.
 
-**Database.** Postgres on Supabase with 22 tables. Row level security is on for every table, so a signed-in user can only reach rows of their own business, even if application code has a mistake. Two server jobs have no signed-in user and use a secret key instead: the public form and scheduled sending. Both work on one business at a time.
+**Database.** Postgres on Supabase with 23 tables. Row level security is on for every table, so a signed-in user can only reach rows of their own business, even if application code has a mistake. Two server jobs have no signed-in user and use a secret key instead: the public form and scheduled sending. Both work on one business at a time.
 
 **Private by default.** Chats hold personal data, and India's Digital Personal Data Protection Act asks a business to keep only what it needs. Phone numbers, email addresses and UPI IDs are taken out of each message before it is saved. The owner can choose to keep the original text too. Either way, only the cleaned copy may ever go to an AI service.
 
-**Work on time.** Once a minute, a job in the database (`pg_cron`) looks for approved messages and posts whose time has come. If there are any, it calls the app with a secret. So email goes out with no page open.
+**Work on time.** Once a minute, a job in the database (`pg_cron`) looks for approved messages and posts whose time has come, and for imported chats that nobody has read. If there are any, it calls the app with a secret. So email goes out with no page open.
 
 **Scoring service.** A small FastAPI service loads the trained model and returns a score and the reasons for it. Scores are saved in the database, so every screen keeps working if this service is asleep.
 
@@ -135,7 +137,7 @@ We built the core loop first, then added depth. Each phase ended with a working 
 5. If anything fails, the reply goes back with the reason. After three attempts the next model takes over.
 6. The result is saved as a draft for a person to approve.
 
-**How we tested.** There are 566 automated tests: 542 for the web app and 24 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check in all three languages, the campaign steps, scheduled sending, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the main steps of the tour against the demo or a live address, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
+**How we tested.** There are 643 automated tests: 619 for the web app and 24 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check in all three languages, the campaign steps, scheduled sending, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the main steps of the tour against the demo or a live address, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
 
 ## 7. AI/ML Model Details
 
@@ -198,6 +200,7 @@ The app tests this model with 5-fold cross-validation and shows the result in pl
 | Follow-ups | Writes 1 to 4 messages | Channels, length, list prices only, no discounts, promised times, stalling or talk of tracking. What the AI can't answer is listed for the owner |
 | Two versions of a message | Writes both | The same checks as follow-ups, both must use the lead's name, and they can't be the same |
 | Pasted chats | Fills in the lead form | Every name, quantity and date must be in the chat. Contacts are hidden from the AI |
+| Chat reader | Lists up to 12 facts from the new messages | The quote must be in that message, written by the right side. Amounts, quantities and product must be in the quote or on the price list. AI only copies words like "by Friday", and code works out the date. A fact that still fails after one correction is dropped and logged |
 | Campaign agents | Plan, research, write, review, brief the posters | Findings cite a numbered fact, use only its numbers and can't just repeat how the group was chosen |
 | Content and captions | Posts, emails, blog posts, ads, rewrites | Platform limits, prices, no invented evidence, the right language |
 | Poster briefs | Headline, scene, layout, image prompt | Text on the poster passes the writing checks, only the brand's own colours, and no well-known characters, people or brands from our list |
@@ -255,6 +258,8 @@ The sample business is generated by our own code: 168 leads, 30 days of activity
 | `POST /api/chat-imports` | Preview or import WhatsApp export files, up to 10 MB |
 | `GET /api/chat-imports`, `DELETE /{id}` | List imports, or take one out again |
 | `GET, POST /api/leads/{id}/conversation` | Read a lead's chats, or add pasted messages |
+| `POST /api/leads/{id}/read` | Have AI list the facts in a lead's new messages |
+| `PATCH /api/extractions/{id}` | Accept, edit or reject one of them |
 | `POST /api/leads`, `/api/leads/import` | Add or import leads |
 | `POST /api/public/leads` | Take an enquiry from the public form. No sign-in, so it has its own limits and a trap for bots |
 | `POST /api/leads/from-chat` | Read a pasted chat into a lead form. Saves nothing |

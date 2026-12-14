@@ -12,7 +12,8 @@
     "smoke": "playwright test",
     "typecheck": "tsc --noEmit",
     "record-scores": "tsx scripts/record-scores.ts",
-    "record-ai": "tsx --env-file=.env.local scripts/record-ai.ts"
+    "record-ai": "tsx --env-file=.env.local scripts/record-ai.ts",
+    "eval-extraction": "tsx --env-file=.env.local scripts/eval-extraction.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

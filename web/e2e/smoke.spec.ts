@@ -69,4 +69,8 @@ test("a WhatsApp export becomes a lead with its conversation, once", async ({ pa
   await expect(page.getByText("Nothing new, all of it was here already")).toBeVisible();
   await page.getByRole("link", { name: "Zoya Contractor" }).click();
   await expect(page.getByRole("region", { name: "WhatsApp chat with Zoya Contractor" })).toContainText("Paid 500 just now");
+  await page.getByRole("button", { name: "Read the chat" }).click();
+  const found = page.getByRole("region", { name: "From the chat" });
+  await found.getByRole("button", { name: /^Accept: Wants/ }).click();
+  await expect(page.locator("dl").first()).toContainText("Framed poster");
 });

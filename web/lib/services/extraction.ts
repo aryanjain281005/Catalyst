@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { dateFrom } from "@/lib/chat-import/dates";
+import type { GoldChat } from "@/lib/chat-import/score";
 import type { Db } from "@/lib/data/provider";
 import {
   ANSWER_TOPICS, LOST_REASONS, type Business, type ChatMessage, type Conversation, type Extraction, type Fact, type FactType, type Lead,
@@ -110,8 +111,12 @@ export function linesOf(messages: ChatMessage[], readUntil: string | null): Line
     .map((m, i) => ({ id: m.id, direction: m.direction, body: m.body, sent_at: m.sent_at, time_known: m.time_known, label: `m${i + 1}`, fresh: ids.has(m.id) }));
 }
 
+/** The labelled test chats, as the reader would see them. */
+export const goldLines = (messages: GoldChat["messages"]): Line[] =>
+  messages.map(([direction, sent_at, body], i) => ({ id: String(i), direction, body, sent_at, time_known: true, label: `m${i + 1}`, fresh: true }));
+
 /** Finds the recorded answer for these exact words. */
-const aboutOf = (lines: Line[]) => lines.map((l) => `${l.direction}: ${l.body}`);
+export const aboutOf = (lines: Line[]) => lines.map((l) => `${l.direction}: ${l.body}`);
 
 /** Asks the AI what a chat says. Returns only facts that passed every check. */
 export async function askAboutChat(db: Db, business: Business, lines: Line[], providers?: Provider[]) {
@@ -236,7 +241,7 @@ const editSchema = z.discriminatedUnion("type", [
 ]);
 export const decisionSchema = z.object({ action: z.enum(["accept", "reject"], "Choose accept or reject"), fact: editSchema.optional() });
 
-const REASONS: Record<(typeof LOST_REASONS)[number], string> = { price: "price", timing: "timing", went_elsewhere: "bought elsewhere", no_reply: "no reply", spec_mismatch: "we don't make it", other: "another reason" };
+const REASONS: Record<(typeof LOST_REASONS)[number], string> = { price: "Price", timing: "Timing", went_elsewhere: "Bought elsewhere", no_reply: "No reply", spec_mismatch: "We don't make it", other: "Another reason" };
 export const lostReason = (r: keyof typeof REASONS) => REASONS[r];
 
 /** One line that says what a fact means. Built by code, so the numbers are the checked ones. */
@@ -251,7 +256,7 @@ export function factText(f: Fact): string {
     case "advance_paid": return f.amount ? `Paid ${money(f.amount)} in advance` : "Paid an advance";
     case "delivered": return "The order arrived";
     case "occasion": return `${f.what[0].toUpperCase()}${f.what.slice(1)}${f.date ? ` on ${day(f.date)}` : f.date_words ? `, ${f.date_words}` : ""}`;
-    case "lost_signal": return `Won't buy: ${lostReason(f.reason)}`;
+    case "lost_signal": return `Won't buy: ${lostReason(f.reason).toLowerCase()}`;
     case "complaint": return `Complaint: ${f.about}`;
     case "open_question": return `Waiting for an answer: ${f.question}`;
     case "owner_answer": return `You tell customers: ${f.answer}`;
@@ -299,15 +304,15 @@ export async function decide(db: Db, business: Business, id: string, { action, f
   return claimed;
 }
 
-export type Suggestion = Pick<Extraction, "id" | "type" | "fact" | "quote" | "said_at" | "status" | "recorded"> & { text: string };
+export type Suggestion = Pick<Extraction, "id" | "type" | "fact" | "message_id" | "quote" | "said_at" | "status" | "recorded"> & { text: string };
 
 /** What a lead's page shows: suggestions to decide, questions still open, and whether a chat waits to be read. */
 export async function leadSuggestions(db: Db, leadId: string) {
   const [rows, talks] = await Promise.all([
-    db.list("extractions", { eq: { lead_id: leadId }, order: { by: "said_at", ascending: false } }),
+    db.list("extractions", { eq: { lead_id: leadId }, order: { by: "said_at" } }),
     db.list("conversations", { eq: { lead_id: leadId } }),
   ]);
-  const view = (e: Extraction): Suggestion => ({ id: e.id, type: e.type, fact: e.fact, quote: e.quote, said_at: e.said_at, status: e.status, recorded: e.recorded, text: factText(e.fact) });
+  const view = (e: Extraction): Suggestion => ({ id: e.id, type: e.type, fact: e.fact, message_id: e.message_id, quote: e.quote, said_at: e.said_at, status: e.status, recorded: e.recorded, text: factText(e.fact) });
   const unread = talks.filter((t) => t.unread_since);
   const ready = (await Promise.all(unread.map(async (t) => canRead(linesOf(await db.list("messages", { eq: { conversation_id: t.id } }), t.read_until))))).some(Boolean);
   const lastOut = talks.length ? (await db.list("messages", { in: { conversation_id: talks.map((t) => t.id) }, eq: { direction: "out" }, order: { by: "sent_at", ascending: false }, limit: 1 }))[0]?.sent_at ?? "" : "";

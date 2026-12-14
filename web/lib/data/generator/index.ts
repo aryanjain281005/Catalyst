@@ -21,6 +21,16 @@ const HELLO = {
   body_b: "Hi {name}, about your {product}: is it for you, a friend or an event?",
 };
 
+/** The same greeting in the test's other wording, or null for any other text. Which lead got which one depends on the hour the demo is opened. */
+export function otherHello(text: string): string | null {
+  const bodies = [HELLO.body_a, HELLO.body_b];
+  for (const [i, body] of bodies.entries()) {
+    const found = new RegExp(`^${body.replace(/[.?]/g, "\\$&").replace("{name}", "(?<name>.+?)").replace("{product}", "(?<product>.+?)")}$`).exec(text);
+    if (found?.groups) return bodies[1 - i].replace("{name}", found.groups.name).replace("{product}", found.groups.product);
+  }
+  return null;
+}
+
 /** Small seeded random generator (mulberry32), so demo mode looks the same on every start. */
 function seeded(seed: number) {
   return () => {
