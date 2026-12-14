@@ -16,7 +16,7 @@ npm install
 npm run demo
 ```
 
-Open http://localhost:3000. You are running IMPOSTER, a sample poster shop. Its leads, orders and results are invented, and no message is ever really sent.
+Open the local address it prints, usually http://localhost:3000. You are running IMPOSTER, a sample poster shop. Its leads, orders and results are invented, and no message is ever really sent.
 
 ## Run it with your own database
 
