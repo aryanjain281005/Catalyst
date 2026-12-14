@@ -19,5 +19,14 @@ export const COPILOT_EXAMPLES = [
 ] as const;
 export const LEAD_EXAMPLES = ["Where do we stand with this lead?", "Write two follow-ups to move them forward"] as const;
 
+/** An invented conversation. The number is not a real one. */
+export const CHAT_EXAMPLE = `Nila Varma: Hi! Saw your page on insta
+Nila Varma: do you print posters for college fests?
+You: Yes we do! What size and how many?
+Nila Varma: A3, around 40. It's for our dance club's fest
+Nila Varma: need them by 10 January
+You: Sure. Can I have your number?
+Nila Varma: 00000 12345`;
+
 /** Shown when no key is set and nothing was recorded for a request. */
 export const NOT_RECORDED = "Without an AI key, this demo plays back recorded examples, and there isn't one for this request. Add a free GEMINI_API_KEY or GROQ_API_KEY to web/.env.local to write it live.";

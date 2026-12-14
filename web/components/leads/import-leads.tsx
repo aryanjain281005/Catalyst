@@ -51,7 +51,7 @@ export function ImportLeads() {
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Import leads from a CSV file</DialogTitle>
-          <DialogDescription>Needs a Name column, and Email or Phone. Source, Product, Value and Buyer type are used when present.</DialogDescription>
+          <DialogDescription>Needs a Name column, and Email or Phone. Source, Product, Value, Buyer type and Campaign are used when present.</DialogDescription>
         </DialogHeader>
         {result ? (
           <div className="grid gap-3 text-sm" role="status">

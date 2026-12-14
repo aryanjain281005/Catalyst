@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Db } from "@/lib/data/provider";
 import { BUYER_TYPES, LEAD_SOURCES, LEAD_STATUSES, type Business, type FitModel, type Lead, type LeadActivity, type LeadScore, type LeadStatus } from "@/lib/data/types";
-import { Duplicate } from "@/lib/errors";
+import { Duplicate, Refused } from "@/lib/errors";
 import { fetchFitScores, ScoringUnavailable } from "@/lib/ml/client";
 import { generate } from "@/lib/llm";
 import { ago, label, money } from "@/lib/format";
@@ -93,7 +93,7 @@ export async function scoreLeads(db: Db, leads: Lead[]) {
 }
 
 /** Saving a lead must never fail because the scoring service is asleep. */
-async function tryScoring(db: Db, leads: Lead[]) {
+export async function tryScoring(db: Db, leads: Lead[]) {
   try {
     await scoreLeads(db, leads);
     return true;
@@ -129,6 +129,7 @@ export const newLeadSchema = z
     phone: contact(phoneNumber),
     source: z.enum(LEAD_SOURCES, "Choose where this lead came from").default("website"),
     interest: z.string().trim().max(200).default(""),
+    campaign_id: z.preprocess((v) => v || null, z.uuid("Choose a campaign").nullable()),
     est_value: amount(1e9),
     buyer_type: z.preprocess((v) => v || null, z.enum(BUYER_TYPES, "Choose who is buying").nullable()),
     visits: measured(100_000).pipe(z.number().int("Visits must be a whole number").nullable()),
@@ -139,26 +140,34 @@ export const newLeadSchema = z
   .refine((l) => l.email || l.phone, { path: ["email"], message: "Add an email or a phone number" });
 export type NewLead = z.output<typeof newLeadSchema>;
 
+const ADDED: Record<Lead["origin"], string> = { form: "Added by hand", chat: "Added from a pasted chat", import: "Imported from a CSV file", landing_page: "Filled in your enquiry form" };
+
 async function addLeads(db: Db, input: NewLead[], origin: Lead["origin"]) {
   const leads = await db.insert("leads", input.map((l) => ({ ...l, origin })));
   await db.insert("lead_activities", leads.map((l) => ({
-    lead_id: l.id, type: "created" as const, body: origin === "import" ? "Imported from a CSV file" : "Added by hand", occurred_at: l.created_at,
+    lead_id: l.id, type: "created" as const, body: ADDED[origin], occurred_at: l.created_at,
   })));
   return { leads, scored: await tryScoring(db, leads) };
 }
 
 /** An email or a phone number that only one person would have. Phones match on their last ten digits. */
-const contactKeys = (l: Pick<Lead, "email" | "phone">) =>
+export const contactKeys = (l: Pick<Lead, "email" | "phone">) =>
   [l.email?.toLowerCase(), l.phone?.replace(/\D/g, "").slice(-10)].filter((k): k is string => Boolean(k));
 
+async function checkCampaign(db: Db, id: string | null) {
+  if (id && !(await db.get("campaigns", id))) throw new Refused("That campaign no longer exists. Choose another one.");
+}
+
 /** Refuses a lead that is already in the list, unless the owner says to add them anyway. */
-export async function createLead(db: Db, input: NewLead, { anyway = false } = {}) {
+export async function createLead(db: Db, input: NewLead, { anyway = false, origin = "form", note = "" }: { anyway?: boolean; origin?: "form" | "chat"; note?: string } = {}) {
+  await checkCampaign(db, input.campaign_id);
   if (!anyway) {
     const keys = contactKeys(input);
     const same = (await db.list("leads")).find((l) => contactKeys(l).some((k) => keys.includes(k)));
     if (same) throw new Duplicate(same);
   }
-  const { leads, scored } = await addLeads(db, [input], "form");
+  const { leads, scored } = await addLeads(db, [input], origin);
+  if (note) await addNote(db, leads[0].id, note);
   return { lead: leads[0], scored };
 }
 
@@ -166,13 +175,21 @@ export const MAX_IMPORT = 2000;
 
 /** Adds valid rows, and reports the rest by row number instead of failing the whole file. */
 export async function importLeads(db: Db, rows: unknown[]) {
-  const existing = await db.list("leads");
+  const [existing, campaigns] = await Promise.all([db.list("leads"), db.list("campaigns")]);
+  const campaignOf = new Map(campaigns.flatMap((c) => [[c.name.toLowerCase(), c.id], [c.code.toLowerCase(), c.id]]));
   const seen = new Set(existing.flatMap(contactKeys));
   const good: NewLead[] = [];
   const problems: { row: number; message: string }[] = [];
   let duplicates = 0;
   rows.forEach((raw, i) => {
-    const parsed = newLeadSchema.safeParse(raw);
+    const { campaign, ...row } = (raw ?? {}) as { campaign?: unknown };
+    const named = typeof campaign === "string" ? campaign.trim() : "";
+    const campaign_id = named ? campaignOf.get(named.toLowerCase()) : null;
+    if (campaign_id === undefined) {
+      problems.push({ row: i + 1, message: `You have no campaign called "${named.slice(0, 60)}"` });
+      return;
+    }
+    const parsed = newLeadSchema.safeParse({ ...row, campaign_id });
     if (!parsed.success) {
       problems.push({ row: i + 1, message: parsed.error.issues[0].message });
       return;
@@ -189,7 +206,7 @@ export async function importLeads(db: Db, rows: unknown[]) {
   return { added: good.length, duplicates, problems, scored: result.scored };
 }
 
-export const EDITABLE = ["name", "email", "phone", "source", "interest", "est_value", "buyer_type", "visits", "time_on_site", "pages_per_visit", "do_not_email"] as const satisfies (keyof NewLead)[];
+export const EDITABLE = ["name", "email", "phone", "source", "interest", "est_value", "buyer_type", "campaign_id", "visits", "time_on_site", "pages_per_visit", "do_not_email"] as const satisfies (keyof NewLead)[];
 export const leadEditSchema = z.strictObject({
   ...Object.fromEntries(EDITABLE.map((k) => [k, z.unknown().optional()])) as Record<(typeof EDITABLE)[number], z.ZodOptional<z.ZodUnknown>>,
   status: z.enum(LEAD_STATUSES, "Choose a valid stage").optional(),
@@ -205,7 +222,9 @@ export async function editLead(db: Db, id: string, { status, ...changes }: z.inf
   let updated = lead;
   if (Object.keys(changes).length > 0) {
     const current = Object.fromEntries(EDITABLE.map((k) => [k, lead[k]]));
-    updated = await db.update("leads", id, newLeadSchema.parse({ ...current, ...changes }));
+    const next = newLeadSchema.parse({ ...current, ...changes });
+    if (next.campaign_id !== lead.campaign_id) await checkCampaign(db, next.campaign_id);
+    updated = await db.update("leads", id, next);
     if (SCORED_ON.some((k) => updated[k] !== lead[k])) await tryScoring(db, [updated]);
   }
   return status ? moveLead(db, id, status, now) : updated;

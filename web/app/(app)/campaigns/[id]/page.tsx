@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AutoRefresh } from "@/components/app/auto-refresh";
+import { FormLink } from "@/components/app/form-link";
 import { LaunchButton } from "@/components/campaigns/launch-button";
+import { LogResults } from "@/components/campaigns/log-results";
 import { ContentCard } from "@/components/content/content-card";
 import { requireContext } from "@/lib/context";
-import { day, money } from "@/lib/format";
+import { ago, day, label, money } from "@/lib/format";
+import { formsOpen } from "@/lib/public-shop";
 import { getCampaign } from "@/lib/services/campaigns";
+import { siteUrl } from "@/lib/site";
+import { indiaDay } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Campaign" };
 
@@ -13,7 +19,8 @@ export default async function CampaignPage({ params }: PageProps<"/campaigns/[id
   const { db, business } = await requireContext();
   const view = await getCampaign(db, (await params).id);
   if (!view) notFound();
-  const { campaign: c, brief, segment, results: r, items, posts } = view;
+  const { campaign: c, brief, segment, results: r, items, posts, days, leads } = view;
+  const formUrl = `${await siteUrl()}/f/${business.public_slug}?c=${c.code}`;
   const draft = c.status === "draft";
   const figures = [
     ["Spent", money(r.spend)], ["Impressions", r.impressions.toLocaleString("en-IN")], ["Clicks", r.clicks.toLocaleString("en-IN")],
@@ -33,9 +40,41 @@ export default async function CampaignPage({ params }: PageProps<"/campaigns/[id
       {!draft && (
         <section aria-labelledby="results">
           <h2 id="results" className="text-4xl">{r.roi === null ? "Results" : `${money(r.revenue - r.spend)} ${r.revenue >= r.spend ? "more than" : "short of"} what it cost`}</h2>
-          {r.impressions === 0 && r.leads === 0 ? <p className="mt-2 text-sm text-muted-foreground">No results yet. Posting is simulated, so numbers only appear for sample campaigns.</p> : (
+          {r.impressions === 0 && r.leads === 0 ? <p className="mt-2 text-sm text-muted-foreground">No results yet. Share the form link and log your numbers below.</p> : (
             <dl className="mt-6 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-6">{figures.map(([name, value]) => <div key={name}><dt className="text-sm text-muted-foreground">{name}</dt><dd className="figure mt-1 text-5xl">{value}</dd></div>)}</dl>
           )}
+        </section>
+      )}
+
+      {!draft && (
+        <section aria-labelledby="capture" className="grid grid-cols-1 gap-12 lg:grid-cols-2">
+          <AutoRefresh />
+          <div>
+            <h2 id="capture">Bring leads in</h2>
+            <p className="mt-2 max-w-prose text-muted-foreground">Put this in your Instagram bio, or print the code on a poster. Everyone who fills in the form is scored and counted here.</p>
+            <FormLink url={formUrl} name={c.code.toLowerCase()} open={formsOpen()} />
+          </div>
+          <div>
+            <h2>{leads.length === 0 ? "No leads yet" : `${leads.length} lead${leads.length === 1 ? "" : "s"} so far`}</h2>
+            {leads.length === 0 ? <p className="mt-2 text-muted-foreground">New enquiries show up here within a minute.</p> : (
+              <ul className="mt-3 divide-y">
+                {leads.slice(0, 5).map((l) => (
+                  <li key={l.id} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
+                    <span className="min-w-0 truncate"><Link href={`/leads/${l.id}`} className="font-semibold underline-offset-4 hover:underline">{l.name}</Link> <span className="text-muted-foreground">{l.interest}</span></span>
+                    <span className="shrink-0 text-muted-foreground">{label(l.status)}, {ago(l.created_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      )}
+
+      {!draft && (
+        <section aria-labelledby="log">
+          <h2 id="log">Log a day&rsquo;s results</h2>
+          <p className="mt-2 max-w-prose text-muted-foreground">Copy these from your ad account. Leads, orders and revenue are counted for you. Saving the same day again replaces it.{days[0] && ` Last saved day: ${day(days[0].day)}.`}</p>
+          <LogResults id={c.id} today={indiaDay(new Date())} />
         </section>
       )}
 

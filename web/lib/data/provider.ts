@@ -10,7 +10,7 @@ export type Query<Row> = {
 };
 
 export type NewRow<T extends TableName> = Partial<Tables[T]>;
-export type BusinessInput = Omit<Business, "id" | "created_at">;
+export type BusinessInput = Omit<Business, "id" | "created_at" | "public_slug">;
 
 /**
  * The only door to stored data. Pages, API routes and the Copilot all use this

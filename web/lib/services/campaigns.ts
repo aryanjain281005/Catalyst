@@ -9,6 +9,7 @@ import { label, money } from "@/lib/format";
 import { generate } from "@/lib/llm";
 import { brandVoice, numbers, proseProblem, proseRules } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
+import { campaignCode } from "@/lib/slug";
 import { addDays, catchUp, DAY_MS, indiaDay } from "@/lib/time";
 import { listLeads, type ScoredLead } from "./leads";
 import { bestTime, PLATFORM_GUIDE, planPosts, variantProblem, variantSchema } from "./posts";
@@ -43,16 +44,39 @@ export async function listCampaigns(db: Db) {
   return { campaigns: campaigns.map((c) => ({ ...c, results: campaignResults(c.id, metrics, leads) })), unfinished: runs };
 }
 
+/** Campaigns a lead can belong to, newest first. */
+export const campaignChoices = async (db: Db) =>
+  (await db.list("campaigns", { order: { by: "created_at", ascending: false } })).map(({ id, name }) => ({ id, name }));
+
 export async function getCampaign(db: Db, id: string) {
   if (!z.uuid().safeParse(id).success) return null;
   const campaign = await db.get("campaigns", id);
   if (!campaign) return null;
   const [metrics, leads, items, posts, segment] = await Promise.all([
-    db.list("campaign_metrics", { eq: { campaign_id: id } }), db.list("leads", { eq: { campaign_id: id } }),
+    db.list("campaign_metrics", { eq: { campaign_id: id }, order: { by: "day", ascending: false } }),
+    db.list("leads", { eq: { campaign_id: id }, order: { by: "created_at", ascending: false } }),
     db.list("content_items", { eq: { campaign_id: id } }), db.list("social_posts", { eq: { campaign_id: id }, order: { by: "scheduled_at" } }),
     campaign.segment_id ? db.get("segments", campaign.segment_id) : null,
   ]);
-  return { campaign, brief: campaign.brief as Partial<Brief>, segment, results: campaignResults(id, metrics, leads), items, posts };
+  return { campaign, brief: campaign.brief as Partial<Brief>, segment, results: campaignResults(id, metrics, leads), items, posts, days: metrics, leads };
+}
+
+const count = (what: string) => z.coerce.number(`Enter the ${what}`).int(`${what[0].toUpperCase()}${what.slice(1)} must be a whole number`).min(0, `The ${what} can't be below zero`).max(1e9);
+export const resultsSchema = z.object({
+  day: z.iso.date("Choose a day"),
+  spend: z.coerce.number("Enter what you spent").min(0, "What you spent can't be below zero").max(1e9),
+  impressions: count("impressions"),
+  clicks: count("clicks"),
+});
+
+/** Saves one day of results from the ad account. Logging a day again replaces it. */
+export async function logResults(db: Db, id: string, input: z.infer<typeof resultsSchema>, now = new Date()) {
+  const campaign = await db.get("campaigns", id);
+  if (!campaign) return null;
+  if (campaign.status === "draft") throw new Refused("Launch this campaign before you log its results.");
+  if (input.day > indiaDay(now)) throw new Refused("That day hasn't happened yet.");
+  const [same] = await db.list("campaign_metrics", { eq: { campaign_id: id, day: input.day } });
+  return same ? db.update("campaign_metrics", same.id, input) : (await db.insert("campaign_metrics", [{ ...input, campaign_id: id }]))[0];
 }
 
 // --- Agents ---------------------------------------------------------------
@@ -287,7 +311,7 @@ async function saveCampaign(
     review: { ...review, revisions: run.revision_count },
   };
   const [campaign] = await db.insert("campaigns", [{
-    segment_id: run.segment_id, name: plan.name, goal: run.input.goal, brief, budget: run.input.budget,
+    segment_id: run.segment_id, name: plan.name, code: campaignCode(plan.name, (await db.list("campaigns")).map((c) => c.code)), goal: run.input.goal, brief, budget: run.input.budget,
     starts_on: start, ends_on: addDays(start, run.input.days - 1), created_by: "ai",
   }]);
   const ai = { campaign_id: campaign.id, created_by: "ai" as const, recorded };

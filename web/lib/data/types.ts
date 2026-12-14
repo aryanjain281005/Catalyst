@@ -37,6 +37,8 @@ export type Business = {
   tone: string;
   voice_examples: string;
   is_demo: boolean;
+  /** The address of its public enquiry form: /f/<public_slug>. */
+  public_slug: string;
   created_at: string;
 };
 
@@ -45,6 +47,8 @@ export type Segment = Base & { name: string; filter: { status?: LeadStatus[]; so
 export type Campaign = Base & {
   segment_id: string | null;
   name: string;
+  /** Short and unique in the business. A form link with ?c=CODE credits its leads to this campaign. */
+  code: string;
   goal: string;
   brief: Record<string, unknown>;
   budget: number;

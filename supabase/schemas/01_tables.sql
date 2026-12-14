@@ -20,6 +20,8 @@ create table public.businesses (
   tone text not null default '',
   voice_examples text not null default '',
   is_demo boolean not null default false,
+  -- The address of the public enquiry form. The app writes a readable one.
+  public_slug text not null unique default 'shop-' || substr(md5(random()::text), 1, 10) check (public_slug ~ '^[a-z0-9][a-z0-9-]{1,59}$'),
   created_at timestamptz not null default now()
 );
 
@@ -37,6 +39,8 @@ create table public.campaigns (
   business_id uuid not null references public.businesses (id) on delete cascade,
   segment_id uuid,
   name text not null,
+  -- Goes in a form link, so its leads are credited to this campaign.
+  code text not null default upper(substr(md5(random()::text), 1, 6)) check (code ~ '^[A-Z0-9]{2,12}$'),
   goal text not null default '',
   brief jsonb not null default '{}',
   budget numeric(12, 2) not null default 0 check (budget >= 0),
@@ -46,6 +50,7 @@ create table public.campaigns (
   created_by text not null default 'user' check (created_by in ('user', 'ai', 'demo')),
   created_at timestamptz not null default now(),
   unique (business_id, id),
+  unique (business_id, code),
   foreign key (business_id, segment_id) references public.segments (business_id, id) on delete set null (segment_id)
 );
 

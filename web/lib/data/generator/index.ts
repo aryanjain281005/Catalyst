@@ -106,20 +106,20 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
   ];
 
   const campaign = (
-    segment: number | null, name: string, goal: string, budget: number, from: number, to: number,
+    segment: number | null, code: string, name: string, goal: string, budget: number, from: number, to: number,
     status: "active" | "completed",
   ) => ({
     ...base(indiaTime(now, from - 1, 11)),
     segment_id: segment === null ? null : data.segments[segment].id,
-    name, goal, brief: {}, budget,
+    name, code, goal, brief: {}, budget,
     starts_on: indiaDay(indiaTime(now, from, 12)),
     ends_on: indiaDay(indiaTime(now, to, 12)),
     status, created_by: "demo" as const,
   });
   data.campaigns = [
-    campaign(1, "Hostel wall makeover", "Get first orders from students decorating their rooms", 6000, -28, -8, "completed"),
-    campaign(0, "Fest season bulk prints", "Win bulk poster orders from campus clubs", 9000, -20, 6, "active"),
-    campaign(null, "Cafe wall art", "Start conversations with local cafes about framed posters", 4500, -10, 10, "active"),
+    campaign(1, "HOSTEL", "Hostel wall makeover", "Get first orders from students decorating their rooms", 6000, -28, -8, "completed"),
+    campaign(0, "FEST", "Fest season bulk prints", "Win bulk poster orders from campus clubs", 9000, -20, 6, "active"),
+    campaign(null, "CAFE", "Cafe wall art", "Start conversations with local cafes about framed posters", 4500, -10, 10, "active"),
   ];
   const reach = [
     { impressions: [900, 1900], ctr: 0.021 },

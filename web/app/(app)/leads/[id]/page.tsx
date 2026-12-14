@@ -17,6 +17,7 @@ import type { ActivityType } from "@/lib/data/types";
 import { ago, label, money, when } from "@/lib/format";
 import { canAnswer } from "@/lib/llm/recorded";
 import { describeFact, describeOwn } from "@/lib/scoring/describe";
+import { campaignChoices } from "@/lib/services/campaigns";
 import { leadFollowups } from "@/lib/services/followups";
 import { getLead } from "@/lib/services/leads";
 
@@ -32,7 +33,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const detail = await getLead(db, (await params).id);
   if (!detail) notFound();
   const { lead, score, own, engaged, activities } = detail;
-  const sequences = await leadFollowups(db, lead);
+  const [sequences, campaigns] = await Promise.all([leadFollowups(db, lead), campaignChoices(db)]);
   const current = sequences.find((s) => s.status === "active") ?? sequences.find((s) => s.status === "draft");
   const explainable = canAnswer("lead_explanation", null, lead.name);
   const strongest = Math.max(1, ...[...(score?.contributions ?? []), ...(own?.contributions ?? [])].map((c) => Math.abs(c.impact)));
@@ -41,6 +42,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
     ["Order value", money(lead.est_value)],
     ["Buyer", lead.buyer_type ? label(lead.buyer_type) : "Not noted"],
     ["Source", label(lead.source)],
+    ["Campaign", campaigns.find((c) => c.id === lead.campaign_id)?.name ?? "None"],
     ["Email", lead.email ? `${lead.email}${lead.do_not_email ? " (opted out)" : ""}` : "None"],
     ["Phone", lead.phone ?? "None"],
     ["Last contacted", lead.last_contacted_at ? ago(lead.last_contacted_at) : "Never"],
@@ -51,7 +53,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
       <header>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link href="/leads" className="text-sm font-semibold text-primary underline-offset-4 hover:underline">All leads</Link>
-          <div className="flex flex-wrap items-center gap-3"><EditLead lead={lead} /><Link href={`/copilot?lead=${lead.id}`} className={buttonVariants({ variant: "outline" })}>Ask Copilot</Link><StageSelect id={lead.id} status={lead.status} /></div>
+          <div className="flex flex-wrap items-center gap-3"><EditLead lead={lead} campaigns={campaigns} /><Link href={`/copilot?lead=${lead.id}`} className={buttonVariants({ variant: "outline" })}>Ask Copilot</Link><StageSelect id={lead.id} status={lead.status} /></div>
         </div>
         <section aria-labelledby="scores" className="mt-6 grid grid-cols-1 items-center gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
           <div className="min-w-0">
@@ -76,7 +78,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           </div>
           <ScoreDiscs fit={lead.fit} engagement={lead.engagement} priority={lead.priority} className="mx-auto max-w-xl" />
         </section>
-        <dl className="sheet mt-10 grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-4 2xl:grid-cols-[repeat(7,auto)] 2xl:justify-between">
+        <dl className="sheet mt-10 grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-4 2xl:grid-cols-[repeat(8,auto)] 2xl:justify-between">
           {facts.map(([name, value]) => (
             <div key={name} className={`min-w-0 ${name === "Email" ? "max-sm:col-span-2" : ""}`}><dt className="text-sm text-muted-foreground">{name}</dt><dd className="mt-0.5 font-semibold wrap-anywhere">{value}</dd></div>
           ))}

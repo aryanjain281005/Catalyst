@@ -4,6 +4,8 @@ import { TooMany } from "@/lib/errors";
 /** Enough for one busy person, and too few to use up the shared free AI limits. A campaign needs 4 to 6. */
 export const AI_PER_MINUTE = 30;
 export const GUESTS_PER_HOUR = 10;
+/** Several people in one hostel or office can share an address. */
+export const ENQUIRIES_PER_TEN_MINUTES = 8;
 
 /** Counts real AI calls this business made in the last minute. They are already saved, so every server sees the same count. */
 export async function limitAi(db: Db, now = new Date()) {
@@ -11,17 +13,21 @@ export async function limitAi(db: Db, now = new Date()) {
   if (recent.filter((g) => g.provider !== "recorded").length >= AI_PER_MINUTE) throw new TooMany("That's a lot of AI requests in one minute. Wait a moment, then try again.");
 }
 
-/** Kept in memory and never saved, because an IP address is personal data. Each server counts for itself. */
-const starts = new Map<string, number[]>();
-
-export function allowGuest(ip: string, now = Date.now()) {
-  for (const [key, times] of starts) {
-    const recent = times.filter((t) => t > now - 3_600_000);
-    if (recent.length) starts.set(key, recent);
-    else starts.delete(key);
-  }
-  const mine = starts.get(ip) ?? [];
-  if (mine.length >= GUESTS_PER_HOUR) return false;
-  starts.set(ip, [...mine, now]);
-  return true;
+/** Counts in memory and never saves anything, because an IP address is personal data. Each server counts for itself. */
+function perNetwork(most: number, windowMs: number) {
+  const seen = new Map<string, number[]>();
+  return (ip: string, now = Date.now()) => {
+    for (const [key, times] of seen) {
+      const recent = times.filter((t) => t > now - windowMs);
+      if (recent.length) seen.set(key, recent);
+      else seen.delete(key);
+    }
+    const mine = seen.get(ip) ?? [];
+    if (mine.length >= most) return false;
+    seen.set(ip, [...mine, now]);
+    return true;
+  };
 }
+
+export const allowGuest = perNetwork(GUESTS_PER_HOUR, 3_600_000);
+export const allowEnquiry = perNetwork(ENQUIRIES_PER_TEN_MINUTES, 600_000);

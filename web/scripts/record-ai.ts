@@ -6,10 +6,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { askCopilot } from "@/lib/copilot";
 import { createDemoStore, demoBusinessStore } from "@/lib/data/demo";
 import type { Insight } from "@/lib/data/types";
-import { CAMPAIGN_EXAMPLE, CONTENT_EXAMPLES, COPILOT_EXAMPLES, LEAD_EXAMPLES } from "@/lib/llm/examples";
+import { CAMPAIGN_EXAMPLE, CHAT_EXAMPLE, CONTENT_EXAMPLES, COPILOT_EXAMPLES, LEAD_EXAMPLES } from "@/lib/llm/examples";
 import { recordingKey, startTape, type Recording } from "@/lib/llm/recorded";
 import { analyticsFacts, checkNarrative, getAnalytics, writeInsight } from "@/lib/services/analytics";
 import { nextStep, startRun, startRunSchema } from "@/lib/services/campaigns";
+import { chatSchema, readChat } from "@/lib/services/chat-intake";
 import { contentRequestSchema, createContent } from "@/lib/services/content";
 import { draftFollowups } from "@/lib/services/followups";
 import { explainLead, listLeads } from "@/lib/services/leads";
@@ -67,6 +68,7 @@ async function main() {
       const { goal, budget, days, platforms } = CAMPAIGN_EXAMPLE;
       await campaign(s, { segment_id: segment.id, goal, budget, days, platforms });
     }],
+    ["chat example", async (s) => console.log("   ", JSON.stringify(await readChat(s.db, s.business, chatSchema.parse({ text: CHAT_EXAMPLE }))))],
     ...CONTENT_EXAMPLES.map((c): [string, (s: Shop) => Promise<unknown>] => [`content ${c.type} ${c.topic}`, (s) => createContent(s.db, s.business, contentRequestSchema.parse(c), s.now)]),
     ...posts.flatMap((p) => (Object.keys(TWEAKS) as (keyof typeof TWEAKS)[]).map((tweak): [string, (s: Shop) => Promise<unknown>] =>
       [`captions ${p.platform} ${tweak} ${p.caption.slice(0, 20)}`, (s) => suggestCaptions(s.db, s.business, p.id, { caption: p.caption, tweak })])),

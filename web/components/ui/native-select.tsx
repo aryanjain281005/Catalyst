@@ -6,10 +6,10 @@ export function NativeSelect({ className, ...props }: React.ComponentProps<"sele
   return (
     <span className={cn("relative inline-grid", className)}>
       <select
-        className="h-10 w-full appearance-none rounded-lg border border-input bg-card pr-9 pl-3 text-base transition-colors outline-none hover:border-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 md:text-sm"
+        className="h-full min-h-10 w-full appearance-none rounded-lg border border-input bg-card pr-9 pl-3 text-base transition-colors outline-none hover:border-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 md:text-sm"
         {...props}
       />
-      <ChevronDown className="pointer-events-none absolute top-3 right-3 size-4" aria-hidden />
+      <ChevronDown className="pointer-events-none absolute inset-y-0 right-3 my-auto size-4" aria-hidden />
     </span>
   );
 }

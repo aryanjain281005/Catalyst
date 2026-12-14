@@ -37,6 +37,7 @@ export const IMPORT_FIELDS = {
   source: ["source", "lead source", "channel"],
   interest: ["interest", "interested in", "product", "requirement"],
   est_value: ["value", "estimated value", "est value", "amount", "budget"],
+  campaign: ["campaign", "campaign name", "campaign code"],
   buyer_type: ["buyer type", "buyer", "customer type", "type of customer"],
   visits: ["visits", "total visits", "totalvisits"],
   time_on_site: ["time on site", "time on site seconds", "total time spent on website"],

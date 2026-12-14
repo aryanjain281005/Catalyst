@@ -7,7 +7,7 @@ type Store = { business: Business; data: DemoData };
 /** What the database fills in by itself, for rows created while in demo mode. */
 const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
   segments: () => ({ filter: {} }),
-  campaigns: () => ({ segment_id: null, goal: "", brief: {}, budget: 0, starts_on: null, ends_on: null, status: "draft", created_by: "user" }),
+  campaigns: () => ({ code: crypto.randomUUID().slice(0, 6).toUpperCase(), segment_id: null, goal: "", brief: {}, budget: 0, starts_on: null, ends_on: null, status: "draft", created_by: "user" }),
   campaign_runs: () => ({ segment_id: null, campaign_id: null, status: "running", current_step: "supervisor", revision_count: 0 }),
   campaign_metrics: () => ({ impressions: 0, clicks: 0, spend: 0 }),
   leads: () => ({
@@ -34,7 +34,7 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
 export function createDemoStore(now = new Date()): Store {
   const id = "00000000-0000-4000-8000-000000000001";
   return {
-    business: { ...structuredClone(IMPOSTER), id, created_at: now.toISOString() },
+    business: { ...structuredClone(IMPOSTER), public_slug: "imposter", id, created_at: now.toISOString() },
     data: generateDemoData({ businessId: id, now }),
   };
 }

@@ -11,7 +11,7 @@ import { api, messageOf } from "@/lib/client-api";
 import { LEAD_SOURCES, LEAD_STATUSES, type LeadStatus } from "@/lib/data/types";
 import { label } from "@/lib/format";
 import type { ScoredLead } from "@/lib/services/leads";
-import { AddLead } from "./lead-form";
+import { AddLead, PasteChat, type CampaignChoice } from "./lead-form";
 import { Board } from "./board";
 import { ImportLeads } from "./import-leads";
 import { LeadsTable } from "./leads-table";
@@ -19,7 +19,7 @@ import { LeadsTable } from "./leads-table";
 export type Filters = { view: "table" | "board"; q: string; status: string; source: string; band: string };
 const EMPTY = { q: "", status: "open", source: "", band: "" };
 
-export function LeadsView({ leads: initial, filters: start }: { leads: ScoredLead[]; filters: Filters }) {
+export function LeadsView({ leads: initial, campaigns, filters: start }: { leads: ScoredLead[]; campaigns: CampaignChoice[]; filters: Filters }) {
   const router = useRouter();
   const [filters, setFilters] = useState(start);
   const [moved, setMoved] = useState<Record<string, LeadStatus>>({});
@@ -71,7 +71,7 @@ export function LeadsView({ leads: initial, filters: start }: { leads: ScoredLea
       <div className="max-w-lg py-12">
         <h1>No leads yet</h1>
         <p className="mt-3 mb-6 text-muted-foreground">Import a spreadsheet of people who have asked about your products, or add one by hand. Each gets a score as soon as it&rsquo;s saved.</p>
-        <div className="flex gap-2"><ImportLeads /><AddLead /></div>
+        <div className="flex flex-wrap gap-2"><ImportLeads /><PasteChat campaigns={campaigns} /><AddLead campaigns={campaigns} /></div>
       </div>
     );
   }
@@ -85,7 +85,7 @@ export function LeadsView({ leads: initial, filters: start }: { leads: ScoredLea
             Showing {shown.length === leads.length ? "everyone" : shown.length}, highest priority first
           </p>
         </div>
-        <div className="flex gap-2"><ImportLeads /><AddLead /></div>
+        <div className="flex flex-wrap gap-2"><ImportLeads /><PasteChat campaigns={campaigns} /><AddLead campaigns={campaigns} /></div>
       </header>
 
       {unscored > 0 && (

@@ -1,10 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { newSlug } from "@/lib/slug";
 import type { BusinessStore, Db, NewRow, Query } from "./provider";
 import type { Business, TableName, Tables } from "./types";
 
 const PAGE = 1000; // Supabase returns at most this many rows per request.
 const BUSINESS_COLUMNS =
-  "id, name, website, city, products, audience, tone, voice_examples, is_demo, created_at";
+  "id, name, website, city, products, audience, tone, voice_examples, is_demo, public_slug, created_at";
 
 function check<T>({ data, error }: { data: T; error: { message: string } | null }, action: string): NonNullable<T> {
   if (error) throw new Error(`Could not ${action}: ${error.message}`);
@@ -23,7 +24,7 @@ export function supabaseBusinessStore(client: SupabaseClient): BusinessStore {
       const current = await find();
       const query = current
         ? client.from("businesses").update(input).eq("id", current.id)
-        : client.from("businesses").insert(input);
+        : client.from("businesses").insert({ ...input, public_slug: newSlug(input.name) });
       return check(await query.select(BUSINESS_COLUMNS).single(), "save the business profile") as Business;
     },
     async remove() {
@@ -32,6 +33,13 @@ export function supabaseBusinessStore(client: SupabaseClient): BusinessStore {
     },
     db: (businessId) => supabaseDb(client, businessId),
   };
+}
+
+/** The business behind a public form address. Needs the service client, because the visitor has no account. */
+export async function businessBySlug(client: SupabaseClient, slug: string) {
+  const { data, error } = await client.from("businesses").select(BUSINESS_COLUMNS).eq("public_slug", slug).maybeSingle();
+  if (error) throw new Error(`Could not load the form: ${error.message}`);
+  return data && { business: data as Business, db: supabaseDb(client, data.id) };
 }
 
 /** Every business with a message or post to handle now. Needs the service client, because it looks across accounts. */
