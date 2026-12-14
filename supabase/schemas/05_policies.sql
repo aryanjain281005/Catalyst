@@ -1,0 +1,29 @@
+-- Row level security: a signed-in user reaches only their own business.
+
+alter table public.profiles enable row level security;
+create policy "Read own profile" on public.profiles
+  for select to authenticated using (user_id = (select auth.uid()));
+
+alter table public.businesses enable row level security;
+create policy "Manage own business" on public.businesses
+  for all to authenticated
+  using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()));
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array[
+    'segments', 'campaigns', 'campaign_runs', 'campaign_metrics', 'leads', 'lead_scores',
+    'scoring_rules', 'lead_activities', 'sequences', 'followup_messages', 'content_items',
+    'social_posts', 'insights', 'copilot_messages', 'ai_generations'
+  ] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format(
+      'create policy "Manage rows of own business" on public.%I for all to authenticated
+         using (business_id in (select id from public.businesses where owner_id = (select auth.uid())))
+         with check (business_id in (select id from public.businesses where owner_id = (select auth.uid())))', t);
+  end loop;
+end;
+$$;

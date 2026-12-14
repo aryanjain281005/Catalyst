@@ -1,0 +1,274 @@
+import { DAY_MS, indiaDay, indiaTime } from "@/lib/time";
+import type {
+  ActivityChannel, ActivityType, DemoData, Lead, LeadOrigin, LeadSource, LeadStatus, Platform,
+} from "../types";
+import { FIRST_NAMES, LAST_NAMES, POSTS } from "./text";
+
+export { IMPOSTER } from "./imposter";
+
+const LEAD_COUNT = 168;
+const DAYS = 30;
+
+/** Small seeded random generator (mulberry32), so demo mode looks the same on every start. */
+function seeded(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Engagement points from the plan. Editable per business in scoring_rules. */
+export const DEFAULT_SCORING_RULES: { event_type: ActivityType; points: number; daily_cap: number | null }[] = [
+  { event_type: "message_opened", points: 5, daily_cap: 2 },
+  { event_type: "site_visit", points: 5, daily_cap: 2 },
+  { event_type: "link_clicked", points: 10, daily_cap: null },
+  { event_type: "reply_received", points: 25, daily_cap: null },
+  { event_type: "quote_requested", points: 30, daily_cap: null },
+];
+
+const SOURCES: { source: LeadSource; share: number; warmth: number; origins: LeadOrigin[]; channel: ActivityChannel }[] = [
+  { source: "instagram", share: 0.36, warmth: 0.38, origins: ["landing_page", "form"], channel: "instagram" },
+  { source: "website", share: 0.24, warmth: 0.48, origins: ["landing_page", "form"], channel: "website" },
+  { source: "whatsapp", share: 0.2, warmth: 0.56, origins: ["chat"], channel: "whatsapp" },
+  { source: "referral", share: 0.12, warmth: 0.7, origins: ["form", "chat"], channel: "whatsapp" },
+  { source: "google", share: 0.08, warmth: 0.45, origins: ["landing_page"], channel: "website" },
+];
+
+const INTERESTS = [
+  { name: "Custom A3 poster", share: 0.34, value: [299, 1196] },
+  { name: "Custom A2 poster", share: 0.2, value: [499, 1996] },
+  { name: "Photo wall set", share: 0.2, value: [999, 2997] },
+  { name: "Framed poster", share: 0.12, value: [1299, 5196] },
+  { name: "Bulk event posters", share: 0.14, value: [4999, 24995] },
+];
+
+/**
+ * Builds a believable month for the demo business. All people are invented:
+ * emails use example.com and phone numbers are not real.
+ *
+ * Deliberately absent: lead scores, insights and AI text. Those only ever come
+ * from the trained model and real LLM calls.
+ */
+export function generateDemoData(options: { businessId: string; now: Date; uniqueIds?: boolean }): DemoData {
+  const { businessId, now, uniqueIds = false } = options;
+  const random = seeded(20261214);
+  const between = (min: number, max: number) => min + random() * (max - min);
+  const int = (min: number, max: number) => Math.floor(between(min, max + 1));
+  const pick = <T,>(items: readonly T[]) => items[Math.floor(random() * items.length)];
+  const weighted = <T extends { share: number }>(items: T[]) => {
+    let r = random();
+    return items.find((i) => (r -= i.share) < 0) ?? items[items.length - 1];
+  };
+  const uuid = () => {
+    if (uniqueIds) return crypto.randomUUID();
+    const hex = Array.from({ length: 32 }, () => Math.floor(random() * 16).toString(16)).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20)}`;
+  };
+  const base = (at: Date) => ({ id: uuid(), business_id: businessId, created_at: at.toISOString() });
+  const start = new Date(now.getTime() - DAYS * DAY_MS);
+
+  const data: DemoData = {
+    segments: [], campaigns: [], campaign_metrics: [], leads: [], scoring_rules: [], lead_activities: [],
+    sequences: [], followup_messages: [], content_items: [], social_posts: [],
+  };
+
+  data.scoring_rules = DEFAULT_SCORING_RULES.map((r) => ({ ...base(start), ...r, half_life_days: 14, active: true }));
+
+  data.segments = [
+    { ...base(start), name: "Campus clubs and events", filter: { interest: "Bulk event posters" } },
+    { ...base(start), name: "Instagram leads still open", filter: { source: ["instagram"], status: ["new", "contacted", "qualified"] } },
+    { ...base(start), name: "Past customers", filter: { status: ["won"] } },
+  ];
+
+  const campaign = (
+    segment: number | null, name: string, goal: string, budget: number, from: number, to: number,
+    status: "active" | "completed",
+  ) => ({
+    ...base(indiaTime(now, from - 1, 11)),
+    segment_id: segment === null ? null : data.segments[segment].id,
+    name, goal, brief: {}, budget,
+    starts_on: indiaDay(indiaTime(now, from, 12)),
+    ends_on: indiaDay(indiaTime(now, to, 12)),
+    status, created_by: "demo" as const,
+  });
+  data.campaigns = [
+    campaign(1, "Hostel wall makeover", "Get first orders from students decorating their rooms", 6000, -28, -8, "completed"),
+    campaign(0, "Fest season bulk prints", "Win bulk poster orders from campus clubs", 9000, -20, 6, "active"),
+    campaign(null, "Cafe wall art", "Start conversations with local cafes about framed posters", 4500, -10, 10, "active"),
+  ];
+  const reach = [
+    { impressions: [900, 1900], ctr: 0.021 },
+    { impressions: [700, 1500], ctr: 0.028 },
+    { impressions: [400, 900], ctr: 0.016 },
+  ];
+  data.campaigns.forEach((c, i) => {
+    const days = Math.round((Date.parse(c.ends_on!) - Date.parse(c.starts_on!)) / DAY_MS) + 1;
+    for (let d = 0; d < days; d++) {
+      const at = new Date(Date.parse(c.starts_on!) + d * DAY_MS);
+      const day = at.toISOString().slice(0, 10);
+      if (day > indiaDay(now)) break;
+      const impressions = int(reach[i].impressions[0], reach[i].impressions[1]);
+      data.campaign_metrics.push({
+        ...base(at), campaign_id: c.id, day, impressions,
+        clicks: Math.round(impressions * reach[i].ctr * between(0.7, 1.3)),
+        spend: Math.round((c.budget / days) * between(0.8, 1.1)),
+      });
+    }
+  });
+
+  const names = new Set<string>();
+  const positions: Record<string, number> = {};
+  for (let n = 0; n < LEAD_COUNT; n++) {
+    let name = "";
+    do name = `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`; while (names.has(name));
+    names.add(name);
+
+    // Arrivals lean slightly towards recent days.
+    const daysAgo = Math.floor(DAYS * Math.pow(random(), 1.2));
+    let created = indiaTime(now, -daysAgo, int(9, 22), int(0, 59));
+    if (created > now) created = new Date(now.getTime() - int(5, 120) * 60_000);
+    const age = (now.getTime() - created.getTime()) / DAY_MS;
+
+    const src = weighted(SOURCES);
+    const interest = weighted(INTERESTS);
+    const visits = src.source === "whatsapp" ? int(0, 3) : 1 + Math.floor(Math.pow(random(), 2) * 9);
+    const pages = visits ? Math.round(between(1, 5.5) * 10) / 10 : 0;
+    const timeOnSite = visits ? Math.round(visits * pages * between(18, 75)) : 0;
+    const warmth = Math.min(
+      0.97, Math.max(0.03, src.warmth + Math.min(timeOnSite / 1600, 0.3) - 0.12 + between(-0.28, 0.28)),
+    );
+
+    const running = data.campaigns.filter(
+      (c) => indiaDay(created) >= c.starts_on! && indiaDay(created) <= c.ends_on!,
+    );
+    const matching = running.find((c) =>
+      c === data.campaigns[1] ? interest.name === "Bulk event posters"
+        : c === data.campaigns[2] ? interest.name === "Framed poster"
+          : src.source === "instagram");
+    const leadId = uuid();
+    const lead: Lead = {
+      id: leadId, business_id: businessId, created_at: created.toISOString(),
+      campaign_id: matching && random() < 0.8 ? matching.id : null,
+      name,
+      email: src.source === "whatsapp" && random() < 0.6 ? null : `${name.toLowerCase().replace(" ", ".")}@example.com`,
+      phone: src.source === "instagram" && random() < 0.5 ? null : `+91 00000 ${String(10000 + n * 37).slice(-5)}`,
+      source: src.source, origin: pick(src.origins), status: "new", board_position: 0,
+      interest: interest.name,
+      est_value: Math.round(between(interest.value[0], interest.value[1])),
+      visits, time_on_site: timeOnSite, pages_per_visit: pages,
+      do_not_email: false, last_contacted_at: null, converted_at: null, is_demo: true,
+    };
+
+    const log = (type: ActivityType, channel: ActivityChannel | null, at: Date, body: string, detail = {}) => {
+      if (at > now) return false;
+      data.lead_activities.push({
+        ...base(at), lead_id: leadId, type, channel, body, detail, is_demo: true, occurred_at: at.toISOString(),
+      });
+      return true;
+    };
+    const is = (status: LeadStatus) => lead.status === status;
+    const move = (status: LeadStatus, at: Date) => {
+      if (!log("status_changed", null, at, `Moved from ${lead.status} to ${status}`, { from: lead.status, to: status })) return;
+      lead.status = status;
+      if (status === "won") lead.converted_at = at.toISOString();
+    };
+
+    log("created", src.channel, created, `Asked about: ${interest.name}`);
+    let clock = created.getTime();
+    const later = (minHours: number, maxHours: number) => new Date((clock += between(minHours, maxHours) * 3_600_000));
+    const direct: ActivityChannel = lead.email && random() < 0.45 ? "email" : "whatsapp";
+
+    // Walk the lead forward until it stalls, closes or reaches today.
+    if (age > 0.4 && random() < 0.84) {
+      const contacted = later(1, 30);
+      if (log("message_sent", direct, contacted, "Sent a first reply with sizes and prices")) {
+        lead.last_contacted_at = contacted.toISOString();
+        move("contacted", new Date(clock + 60_000));
+        if (random() < 0.35 + warmth * 0.6) log("message_opened", direct, later(0.5, 20), "Opened the first reply");
+        if (random() < warmth * 0.7) log("link_clicked", direct, later(0.1, 2), "Opened the poster catalogue");
+        if (random() < warmth * 0.7) log("site_visit", "website", later(1, 24), `Came back to look at ${interest.name}`);
+        if (random() < warmth * 1.05) {
+          if (log("reply_received", direct, later(1, 20), "Replied with a question about delivery time")) {
+            move("qualified", later(0.5, 6));
+            if (is("qualified") && random() < warmth * 1.15) {
+              if (log("quote_requested", direct, later(2, 30), `Asked for a quote: ${interest.name}`)) {
+                const quoted = later(1, 12);
+                if (log("message_sent", direct, quoted, "Sent a quote")) {
+                  lead.last_contacted_at = quoted.toISOString();
+                  move("proposal", new Date(clock + 60_000));
+                  const closes = random();
+                  if (is("proposal") && closes < 0.3 + warmth * 0.4) move("won", later(8, 72));
+                  else if (is("proposal") && closes > 0.88) move("lost", later(24, 96));
+                }
+              }
+            }
+          }
+        } else if (age > 9 && random() < 0.5) {
+          if (random() < 0.3 && log("opted_out", direct, later(24, 96), "Asked not to be contacted again")) lead.do_not_email = true;
+          move("lost", later(24, 120));
+        }
+        if (random() < 0.12) log("note", null, later(1, 10), pick(["Prefers evenings", "Wants matte finish", "Comparing with another shop", "Needs it before the weekend"]));
+      }
+    }
+    lead.board_position = positions[lead.status] = (positions[lead.status] ?? 0) + 1;
+    data.leads.push(lead);
+  }
+
+  // A few follow-up sequences in flight for leads that went quiet after a quote or a reply.
+  const quiet = data.leads.filter((l) => ["qualified", "proposal"].includes(l.status) && !l.do_not_email).slice(0, 8);
+  quiet.forEach((lead, i) => {
+    const created = indiaTime(now, -2, 15, i * 4);
+    const sequence = { ...base(created), lead_id: lead.id, campaign_id: lead.campaign_id, goal: "Bring the conversation back", status: "active" as const };
+    data.sequences.push(sequence);
+    const first = lead.name.split(" ")[0];
+    const product = lead.interest.toLowerCase();
+    const steps = [
+      `Hi ${first}, still thinking about the ${product}? Send the picture and we'll show you a free preview.`,
+      `Hi ${first}, quick one: we can hold the price on your ${product} until the weekend. Want us to?`,
+    ];
+    steps.forEach((body, s) => data.followup_messages.push({
+      ...base(created), sequence_id: sequence.id, lead_id: lead.id, step: s + 1,
+      channel: lead.email && s === 1 ? "email" : "whatsapp",
+      subject: lead.email && s === 1 ? `Your ${product}` : null,
+      body, scheduled_at: indiaTime(now, 1 + s * 3, 18, i * 5).toISOString(),
+      status: s === 0 ? "scheduled" : "draft", created_by: "demo",
+    }));
+  });
+
+  // Posts: half already out with results, half planned. Evenings do better, so
+  // the planner's "best time" calculation has a pattern to find.
+  POSTS.forEach((post, i) => {
+    const offset = -26 + i * 3;
+    const hour = [19, 13, 20, 10, 18, 21][i % 6];
+    const at = indiaTime(now, offset, hour, 30);
+    const created = indiaTime(now, Math.min(offset - 3, -1), 12);
+    const campaignId = post.campaign === null ? null : data.campaigns[post.campaign].id;
+    const item = {
+      ...base(created), campaign_id: campaignId, type: "social" as const, title: post.title, body: post.caption,
+      status: "approved" as const, created_by: "demo" as const,
+    };
+    data.content_items.push(item);
+    const platforms: Platform[] = i % 3 === 0 ? ["instagram", "facebook"] : i % 3 === 1 ? ["instagram"] : ["instagram", "linkedin"];
+    platforms.forEach((platform) => {
+      const posted = at <= now;
+      const audience = { instagram: 1500, facebook: 520, linkedin: 340, x: 260 }[platform];
+      const lift = hour >= 18 ? 1.45 : 0.8;
+      const reached = Math.round(audience * lift * between(0.75, 1.25));
+      const likes = Math.round(reached * between(0.04, 0.09));
+      data.social_posts.push({
+        ...base(created), content_item_id: item.id, campaign_id: campaignId, platform,
+        caption: post.caption, hashtags: platform === "linkedin" ? post.hashtags.slice(0, 2) : post.hashtags,
+        scheduled_at: at.toISOString(), time_reason: null,
+        status: posted ? "posted_mock" : "scheduled",
+        metrics: posted
+          ? { reach: reached, likes, comments: Math.round(likes * between(0.05, 0.16)), clicks: Math.round(reached * between(0.008, 0.025)) }
+          : {},
+        created_by: "demo",
+      });
+    });
+  });
+
+  return data;
+}

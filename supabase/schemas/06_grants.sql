@@ -1,0 +1,10 @@
+-- Grants: signed-in users only. Anonymous visitors get nothing.
+
+revoke all on all tables in schema public from anon, authenticated;
+grant select on public.profiles, public.latest_lead_scores to authenticated;
+grant select, insert, update, delete on
+  public.businesses, public.segments, public.campaigns, public.campaign_runs,
+  public.campaign_metrics, public.leads, public.lead_scores, public.scoring_rules,
+  public.lead_activities, public.sequences, public.followup_messages, public.content_items,
+  public.social_posts, public.insights, public.copilot_messages, public.ai_generations
+to authenticated;

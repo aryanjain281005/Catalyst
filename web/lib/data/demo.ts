@@ -1,0 +1,107 @@
+import { generateDemoData, IMPOSTER } from "./generator";
+import type { BusinessStore, Db, Query } from "./provider";
+import type { Business, DemoData, TableName, Tables } from "./types";
+
+type Store = { business: Business; data: DemoData };
+
+/** What the database fills in by itself, for rows created while in demo mode. */
+const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
+  segments: () => ({ filter: {} }),
+  campaigns: () => ({ segment_id: null, goal: "", brief: {}, budget: 0, starts_on: null, ends_on: null, status: "draft", created_by: "user" }),
+  campaign_metrics: () => ({ impressions: 0, clicks: 0, spend: 0 }),
+  leads: () => ({
+    campaign_id: null, email: null, phone: null, source: "website", origin: "form", status: "new", board_position: 0,
+    interest: "", est_value: 0, visits: 0, time_on_site: 0, pages_per_visit: 0, do_not_email: false,
+    last_contacted_at: null, converted_at: null, is_demo: false,
+  }),
+  scoring_rules: () => ({ daily_cap: null, half_life_days: 14, active: true }),
+  lead_activities: () => ({ channel: null, body: "", detail: {}, is_demo: false, occurred_at: new Date().toISOString() }),
+  sequences: () => ({ campaign_id: null, goal: "", status: "draft" }),
+  followup_messages: () => ({ subject: null, scheduled_at: null, status: "draft", created_by: "user" }),
+  content_items: () => ({ campaign_id: null, body: "", status: "draft", created_by: "user" }),
+  social_posts: () => ({
+    content_item_id: null, campaign_id: null, hashtags: [], scheduled_at: null, time_reason: null,
+    status: "draft", metrics: {}, created_by: "user",
+  }),
+};
+
+export function createDemoStore(now = new Date()): Store {
+  const id = "00000000-0000-4000-8000-000000000001";
+  return {
+    business: { ...structuredClone(IMPOSTER), id, created_at: now.toISOString() },
+    data: generateDemoData({ businessId: id, now }),
+  };
+}
+
+// Kept on globalThis so edits survive hot reloads. Restarting the app resets it.
+const globals = globalThis as { growthloopDemo?: Store };
+export const demoStore = () => (globals.growthloopDemo ??= createDemoStore());
+
+export function demoBusinessStore(store: Store): BusinessStore {
+  return {
+    find: async () => structuredClone(store.business),
+    async save(input) {
+      Object.assign(store.business, structuredClone(input));
+      return structuredClone(store.business);
+    },
+    async remove() {
+      throw new Error("The demo business cannot be deleted. Restart the app to reset it.");
+    },
+    db: () => demoDb(store),
+  };
+}
+
+function demoDb({ business, data }: Store): Db {
+  const rowsOf = <T extends TableName>(table: T) => data[table] as Tables[T][];
+  const find = <T extends TableName>(table: T, id: string) => rowsOf(table).find((r) => r.id === id);
+  return {
+    async list<T extends TableName>(table: T, query: Query<Tables[T]> = {}) {
+      const tests = [
+        ...entries(query.eq).map(([k, v]) => (r: Tables[T]) => r[k] === v),
+        ...entries(query.in).map(([k, v]) => (r: Tables[T]) => (v as unknown[]).includes(r[k])),
+        ...entries(query.gte).map(([k, v]) => (r: Tables[T]) => r[k] === v || compare(r[k], v, false) < 0),
+        ...entries(query.lte).map(([k, v]) => (r: Tables[T]) => r[k] === v || compare(r[k], v, true) < 0),
+      ];
+      const rows = rowsOf(table).filter((r) => tests.every((t) => t(r)));
+      if (query.order) {
+        const { by, ascending = true } = query.order;
+        rows.sort((a, b) => compare(a[by], b[by], ascending));
+      }
+      return structuredClone(rows.slice(0, query.limit));
+    },
+    async get(table, id) {
+      return structuredClone(find(table, id) ?? null);
+    },
+    async insert<T extends TableName>(table: T, rows: Partial<Tables[T]>[]) {
+      const created = rows.map((row) => ({
+        id: crypto.randomUUID(),
+        created_at: new Date().toISOString(),
+        ...DEFAULTS[table](),
+        ...row,
+        business_id: business.id,
+      })) as Tables[T][];
+      rowsOf(table).push(...structuredClone(created));
+      return created;
+    },
+    async update(table, id, patch) {
+      const row = find(table, id);
+      if (!row) throw new Error(`Could not update ${table}: not found`);
+      Object.assign(row, structuredClone(patch));
+      return structuredClone(row);
+    },
+    async remove(table, id) {
+      const i = rowsOf(table).findIndex((r) => r.id === id);
+      if (i >= 0) rowsOf(table).splice(i, 1);
+    },
+  };
+}
+
+const entries = <O extends object>(o: O | undefined) => Object.entries(o ?? {}) as [keyof O & keyof never, O[keyof O]][];
+
+/** Empty values always sort last, as they do in the Supabase provider. */
+function compare(a: unknown, b: unknown, ascending: boolean) {
+  if (a === b) return 0;
+  if (a === null || a === undefined) return 1;
+  if (b === null || b === undefined) return -1;
+  return (a < b ? -1 : 1) * (ascending ? 1 : -1);
+}

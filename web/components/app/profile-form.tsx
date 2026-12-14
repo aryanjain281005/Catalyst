@@ -1,0 +1,127 @@
+"use client";
+
+import { Plus, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+import { saveProfile } from "@/app/onboarding/actions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import type { Business } from "@/lib/data/types";
+
+type Values = {
+  name: string; website: string; city: string; audience: string; tone: string; voice_examples: string;
+  products: { name: string; price: string; unit: string }[];
+};
+type TextField = Exclude<keyof Values, "products">;
+const EMPTY_PRODUCT = { name: "", price: "", unit: "" };
+
+export function ProfileForm({ business, next, submitLabel }: { business?: Business; next?: string; submitLabel: string }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Values>({
+    name: business?.name ?? "", website: business?.website ?? "", city: business?.city ?? "",
+    audience: business?.audience ?? "", tone: business?.tone ?? "", voice_examples: business?.voice_examples ?? "",
+    products: business?.products.map((p) => ({ ...p, price: String(p.price) })) ?? [EMPTY_PRODUCT],
+  });
+  const set = (patch: Partial<Values>) => setValues((v) => ({ ...v, ...patch }));
+  const setProduct = (i: number, patch: Partial<Values["products"][number]>) =>
+    set({ products: values.products.map((p, n) => (n === i ? { ...p, ...patch } : p)) });
+
+  const field = (name: TextField) => ({
+    id: name, name, value: values[name],
+    "aria-invalid": name in errors || undefined,
+    "aria-describedby": name in errors ? `${name}-error` : undefined,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => set({ [name]: e.target.value }),
+  });
+  const error = (path: string) =>
+    errors[path] && <p id={`${path}-error`} className="text-sm text-destructive">{errors[path]}</p>;
+  const productErrors = [...new Set(Object.entries(errors).filter(([k]) => k.startsWith("products")).map(([, v]) => v))];
+
+  return (
+    <form
+      noValidate
+      className="grid gap-7 rounded-lg border bg-card p-6 lg:p-8"
+      onSubmit={(e) => {
+        e.preventDefault();
+        start(async () => {
+          const result = await saveProfile({
+            ...values,
+            products: values.products.map((p) => ({ ...p, price: p.price.trim() === "" ? NaN : p.price })),
+          });
+          if (!result.ok) {
+            setErrors(result.errors);
+            toast.error("Some answers need fixing before we can save.");
+            return;
+          }
+          setErrors({});
+          toast.success("Business profile saved");
+          if (next) router.push(next);
+        });
+      }}
+    >
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid content-start gap-2">
+          <Label htmlFor="name">Business name</Label>
+          <Input {...field("name")} autoComplete="organization" className="h-10" />
+          {error("name")}
+        </div>
+        <div className="grid content-start gap-2">
+          <Label htmlFor="city">City</Label>
+          <Input {...field("city")} className="h-10" />
+          {error("city")}
+        </div>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="website">Website <span className="font-normal text-muted-foreground">(optional)</span></Label>
+        <Input {...field("website")} type="url" placeholder="https://" className="h-10" />
+        {error("website")}
+      </div>
+
+      <fieldset className="grid gap-3">
+        <legend className="mb-2 text-sm font-medium">What you sell</legend>
+        {values.products.map((product, i) => (
+          <div key={i} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_8rem_9rem_auto]">
+            <Input aria-label={`Product ${i + 1} name`} placeholder="Product" value={product.name} className="h-10"
+              aria-invalid={`products.${i}.name` in errors || undefined} onChange={(e) => setProduct(i, { name: e.target.value })} />
+            <Input aria-label={`Product ${i + 1} price in rupees`} placeholder="Price in ₹" inputMode="decimal" value={product.price} className="h-10 max-sm:col-start-1"
+              aria-invalid={`products.${i}.price` in errors || undefined} onChange={(e) => setProduct(i, { price: e.target.value })} />
+            <Input aria-label={`Product ${i + 1} unit`} placeholder="per print" value={product.unit} className="h-10 max-sm:col-start-1"
+              onChange={(e) => setProduct(i, { unit: e.target.value })} />
+            <Button type="button" variant="ghost" size="icon" aria-label={`Remove product ${i + 1}`} disabled={values.products.length === 1}
+              className="size-10 max-sm:col-start-2 max-sm:row-start-1" onClick={() => set({ products: values.products.filter((_, n) => n !== i) })}>
+              <X />
+            </Button>
+          </div>
+        ))}
+        {productErrors.map((message) => <p key={message} className="text-sm text-destructive">{message}</p>)}
+        <Button type="button" variant="outline" className="justify-self-start" onClick={() => set({ products: [...values.products, EMPTY_PRODUCT] })}>
+          <Plus /> Add product
+        </Button>
+      </fieldset>
+
+      <div className="grid gap-2">
+        <Label htmlFor="audience">Who buys from you</Label>
+        <Textarea {...field("audience")} rows={3} />
+        {error("audience")}
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="tone">How your brand sounds</Label>
+        <Textarea {...field("tone")} rows={2} placeholder="Friendly and plain. Short sentences." />
+        {error("tone")}
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="voice_examples">
+          Lines you&rsquo;ve written before <span className="font-normal text-muted-foreground">(optional)</span>
+        </Label>
+        <Textarea {...field("voice_examples")} rows={3} />
+        <p className="text-sm text-muted-foreground">Paste a few captions or messages. The AI matches their style.</p>
+        {error("voice_examples")}
+      </div>
+      <Button type="submit" disabled={pending} className="h-10 justify-self-start px-5">{pending ? "Saving…" : submitLabel}</Button>
+    </form>
+  );
+}

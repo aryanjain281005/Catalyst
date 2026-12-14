@@ -1,0 +1,23 @@
+import { TIME_ZONE } from "./time";
+
+const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+export const money = (n: number) => rupees.format(n);
+
+const dateTime = new Intl.DateTimeFormat("en-IN", {
+  timeZone: TIME_ZONE, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
+});
+export const when = (iso: string) => dateTime.format(new Date(iso));
+
+export function ago(iso: string, now = new Date()) {
+  const minutes = Math.round((now.getTime() - Date.parse(iso)) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "yesterday" : `${days} days ago`;
+}
+
+const LABELS: Record<string, string> = { whatsapp: "WhatsApp", linkedin: "LinkedIn", x: "X" };
+/** "site_visit" becomes "Site visit". */
+export const label = (key: string) => LABELS[key] ?? (key[0].toUpperCase() + key.slice(1)).replaceAll("_", " ");

@@ -1,0 +1,156 @@
+/** Row shapes shared by the Supabase and demo providers. Mirrors supabase/schemas/01_tables.sql. */
+
+export const LEAD_STATUSES = ["new", "contacted", "qualified", "proposal", "won", "lost"] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+
+export const LEAD_SOURCES = ["instagram", "website", "whatsapp", "referral", "google", "import"] as const;
+export type LeadSource = (typeof LEAD_SOURCES)[number];
+
+export type LeadOrigin = "landing_page" | "form" | "chat" | "import";
+export type CreatedBy = "user" | "ai" | "demo";
+export type Platform = "instagram" | "facebook" | "linkedin" | "x";
+export type ActivityType =
+  | "created" | "note" | "message_sent" | "message_opened" | "link_clicked" | "reply_received"
+  | "site_visit" | "quote_requested" | "opted_out" | "status_changed" | "scored";
+export type ActivityChannel = "email" | "whatsapp" | "linkedin" | "instagram" | "website" | "phone";
+
+export type Product = { name: string; price: number; unit: string };
+
+type Base = { id: string; business_id: string; created_at: string };
+
+export type Business = {
+  id: string;
+  name: string;
+  website: string | null;
+  city: string;
+  products: Product[];
+  audience: string;
+  tone: string;
+  voice_examples: string;
+  is_demo: boolean;
+  created_at: string;
+};
+
+export type Segment = Base & { name: string; filter: { status?: LeadStatus[]; source?: LeadSource[]; interest?: string } };
+
+export type Campaign = Base & {
+  segment_id: string | null;
+  name: string;
+  goal: string;
+  brief: Record<string, unknown>;
+  budget: number;
+  starts_on: string | null;
+  ends_on: string | null;
+  status: "draft" | "active" | "completed";
+  created_by: CreatedBy;
+};
+
+export type CampaignMetric = Base & {
+  campaign_id: string;
+  day: string;
+  impressions: number;
+  clicks: number;
+  spend: number;
+};
+
+export type Lead = Base & {
+  campaign_id: string | null;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  source: LeadSource;
+  origin: LeadOrigin;
+  status: LeadStatus;
+  board_position: number;
+  interest: string;
+  est_value: number;
+  visits: number;
+  time_on_site: number;
+  pages_per_visit: number;
+  do_not_email: boolean;
+  last_contacted_at: string | null;
+  converted_at: string | null;
+  is_demo: boolean;
+};
+
+export type ScoringRule = Base & {
+  event_type: ActivityType;
+  points: number;
+  daily_cap: number | null;
+  half_life_days: number;
+  active: boolean;
+};
+
+export type LeadActivity = Base & {
+  lead_id: string;
+  type: ActivityType;
+  channel: ActivityChannel | null;
+  body: string;
+  detail: Record<string, unknown>;
+  is_demo: boolean;
+  occurred_at: string;
+};
+
+export type Sequence = Base & {
+  lead_id: string;
+  campaign_id: string | null;
+  goal: string;
+  status: "draft" | "active" | "completed" | "cancelled";
+};
+
+export type FollowupMessage = Base & {
+  sequence_id: string;
+  lead_id: string;
+  step: number;
+  channel: "email" | "whatsapp" | "linkedin";
+  subject: string | null;
+  body: string;
+  scheduled_at: string | null;
+  status: "draft" | "approved" | "scheduled" | "sent_mock" | "replied" | "cancelled";
+  created_by: CreatedBy;
+};
+
+export type ContentItem = Base & {
+  campaign_id: string | null;
+  type: "social" | "email" | "blog" | "ad";
+  title: string;
+  body: string;
+  status: "draft" | "approved";
+  created_by: CreatedBy;
+};
+
+export type SocialPost = Base & {
+  content_item_id: string | null;
+  campaign_id: string | null;
+  platform: Platform;
+  caption: string;
+  hashtags: string[];
+  scheduled_at: string | null;
+  time_reason: string | null;
+  status: "draft" | "approved" | "scheduled" | "posted_mock";
+  metrics: { reach?: number; likes?: number; comments?: number; clicks?: number };
+  created_by: CreatedBy;
+};
+
+/** Every table that belongs to a business. Later phases add their tables here. */
+export type Tables = {
+  segments: Segment;
+  campaigns: Campaign;
+  campaign_metrics: CampaignMetric;
+  leads: Lead;
+  scoring_rules: ScoringRule;
+  lead_activities: LeadActivity;
+  sequences: Sequence;
+  followup_messages: FollowupMessage;
+  content_items: ContentItem;
+  social_posts: SocialPost;
+};
+export type TableName = keyof Tables;
+
+/** Parents before children, so rows can be inserted in this order. */
+export const INSERT_ORDER = [
+  "segments", "campaigns", "campaign_metrics", "leads", "scoring_rules", "lead_activities",
+  "sequences", "followup_messages", "content_items", "social_posts",
+] as const satisfies readonly TableName[];
+
+export type DemoData = { [T in TableName]: Tables[T][] };

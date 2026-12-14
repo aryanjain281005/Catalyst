@@ -1,0 +1,15 @@
+/** The app shows and schedules everything in Indian time, wherever the server runs. */
+export const TIME_ZONE = "Asia/Kolkata";
+const IST_OFFSET_MS = 5.5 * 3_600_000;
+export const DAY_MS = 86_400_000;
+
+/** The instant of a given hour in India, counted in days from `now`. */
+export function indiaTime(now: Date, dayOffset: number, hour: number, minute = 0): Date {
+  const local = new Date(now.getTime() + IST_OFFSET_MS);
+  return new Date(
+    Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + dayOffset, hour, minute) - IST_OFFSET_MS,
+  );
+}
+
+/** YYYY-MM-DD in India. */
+export const indiaDay = (d: Date) => new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);

@@ -1,0 +1,49 @@
+import { z } from "zod";
+import { DEFAULT_SCORING_RULES, generateDemoData, IMPOSTER } from "@/lib/data/generator";
+import type { BusinessStore } from "@/lib/data/provider";
+import { INSERT_ORDER } from "@/lib/data/types";
+
+const text = (max: number) => z.string().trim().max(max, `Keep this under ${max} characters`);
+
+export const businessSchema = z.object({
+  name: text(120).min(1, "Enter your business name"),
+  website: z
+    .union([z.literal(""), z.url({ protocol: /^https?$/, error: "Enter a full link, like https://example.com" })])
+    .transform((v) => v || null),
+  city: text(80),
+  audience: text(600).min(1, "Describe who buys from you"),
+  tone: text(300).min(1, "Describe how your brand sounds"),
+  voice_examples: text(1500),
+  products: z
+    .array(z.object({
+      name: text(80).min(1, "Name every product or remove the row"),
+      price: z.coerce.number<string | number>("Enter a price").min(0, "A price cannot be negative"),
+      unit: text(40),
+    }))
+    .min(1, "Add at least one product")
+    .max(30, "Add up to 30 products"),
+});
+export type BusinessForm = z.input<typeof businessSchema>;
+
+/** Creates or updates the profile. New businesses also get the default engagement points. */
+export async function saveBusiness(store: BusinessStore, input: z.output<typeof businessSchema>) {
+  const existing = await store.find();
+  const business = await store.save({ ...input, is_demo: existing?.is_demo ?? false });
+  if (!existing) await store.db(business.id).insert("scoring_rules", DEFAULT_SCORING_RULES);
+  return business;
+}
+
+/** Fills a brand-new account with the sample business and a month of demo activity. */
+export async function createSampleBusiness(store: BusinessStore, now = new Date()) {
+  if (await store.find()) throw new Error("This account already has a business profile.");
+  const business = await store.save(IMPOSTER);
+  const db = store.db(business.id);
+  const data = generateDemoData({ businessId: business.id, now, uniqueIds: true });
+  try {
+    for (const table of INSERT_ORDER) await db.insert(table, data[table]);
+  } catch (error) {
+    await store.remove(); // Never leave a half-filled account behind.
+    throw error;
+  }
+  return business;
+}
