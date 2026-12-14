@@ -1,12 +1,13 @@
 "use client";
 
-import { LayoutDashboard, Store } from "lucide-react";
+import { LayoutDashboard, Store, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 // Each phase adds its screens here, in the order of the loop.
 const LINKS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/leads", label: "Leads", icon: Users },
   { href: "/profile", label: "Business profile", icon: Store },
 ];
 

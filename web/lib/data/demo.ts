@@ -1,6 +1,6 @@
 import { generateDemoData, IMPOSTER } from "./generator";
 import type { BusinessStore, Db, Query } from "./provider";
-import type { Business, DemoData, TableName, Tables } from "./types";
+import { INSERT_ORDER, type Business, type DemoData, type TableName, type Tables } from "./types";
 
 type Store = { business: Business; data: DemoData };
 
@@ -14,6 +14,8 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
     interest: "", est_value: 0, visits: 0, time_on_site: 0, pages_per_visit: 0, do_not_email: false,
     last_contacted_at: null, converted_at: null, is_demo: false,
   }),
+  lead_scores: () => ({ contributions: [], reason: null, next_best_action: null }),
+  ai_generations: () => ({ run_id: null, agent: null, output: null, attempts: 1, latency_ms: 0 }),
   scoring_rules: () => ({ daily_cap: null, half_life_days: 14, active: true }),
   lead_activities: () => ({ channel: null, body: "", detail: {}, is_demo: false, occurred_at: new Date().toISOString() }),
   sequences: () => ({ campaign_id: null, goal: "", status: "draft" }),
@@ -33,9 +35,14 @@ export function createDemoStore(now = new Date()): Store {
   };
 }
 
-// Kept on globalThis so edits survive hot reloads. Restarting the app resets it.
+// Kept on globalThis so edits survive hot reloads. Restarting the app resets it,
+// and so does adding a table while the app is running.
 const globals = globalThis as { growthloopDemo?: Store };
-export const demoStore = () => (globals.growthloopDemo ??= createDemoStore());
+export function demoStore() {
+  const current = globals.growthloopDemo;
+  if (current && INSERT_ORDER.every((table) => table in current.data)) return current;
+  return (globals.growthloopDemo = createDemoStore());
+}
 
 export function demoBusinessStore(store: Store): BusinessStore {
   return {

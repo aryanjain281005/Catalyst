@@ -4,7 +4,7 @@ AI-powered business growth and marketing automation, built for SVC Buildathon 20
 
 One connected loop: a lead comes in, gets scored, gets a follow-up, joins a campaign, and the results show up on the dashboard.
 
-**Status:** Phase 1 of 6 is done. See [docs/PROGRESS.md](docs/PROGRESS.md) for what works today and [docs/PLAN.md](docs/PLAN.md) for what comes next.
+**Status:** Phase 2 of 6 is done. See [docs/PROGRESS.md](docs/PROGRESS.md) for what works today and [docs/PLAN.md](docs/PLAN.md) for what comes next.
 
 ## Try it
 
@@ -18,6 +18,23 @@ npm run demo
 
 Open the local address it prints, usually http://localhost:3000. You are running IMPOSTER, a sample poster shop. Its leads, orders and results are invented, and no message is ever really sent.
 
+Sample leads already carry real scores, recorded from our trained model. Two extras are optional:
+
+- **AI explanations:** copy `web/.env.example` to `web/.env.local` and add a free Gemini or Groq key.
+- **Scoring leads you add yourself:** start the [scoring service](ml/README.md).
+
+## How lead scoring works
+
+| Score | Where it comes from |
+|---|---|
+| **Fit** | An XGBoost model trained on 7,392 leads from a public dataset. It reached a ROC-AUC of 0.825 on the 1,848 leads held back for testing ([metrics](ml/reports/metrics.json)). SHAP values show what moved each score. |
+| **Engagement** | Points for opens, clicks, replies, visits and quote requests. Each loses half its value every 14 days. |
+| **Priority** | 60% Fit and 40% Engagement. This is what the lead list sorts by. |
+
+An AI model then puts the reasons into plain English and suggests one next step. It never sets the score.
+
+The training data comes from an online education company, not a print shop. Treat Fit as a starting point until a business has enough results of its own to retrain on.
+
 ## Run it with your own database
 
 1. Create a free [Supabase](https://supabase.com) project and run [the migration](supabase/migrations/20261214000000_init.sql) in its SQL editor.
@@ -26,7 +43,7 @@ Open the local address it prints, usually http://localhost:3000. You are running
 
 ## Tests
 
-Run `npm test` in `web`. The database tests run the real migration in an in-process Postgres, including the rules that keep each business's data private. Docker is not needed.
+Run `npm test` in `web`, and `.venv/bin/pytest` in `ml` after installing `requirements-dev.txt`. The database tests run the real migration in an in-process Postgres, including the rules that keep each business's data private. Docker is not needed.
 
 ## Credits & Inspiration
 

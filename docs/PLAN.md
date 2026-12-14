@@ -184,7 +184,7 @@ Starting points, editable in settings:
 
 ### Priority
 
-`Priority = 0.6 x Fit + 0.4 x Engagement`. Hot is 70 and above, warm is 40 to 69, cold is below 40.
+`Priority = 0.6 x Fit + 0.4 x Engagement`. Hot is 60 and above, warm is 35 to 59, cold is below 35. (First planned as 70 and 40, then lowered: engagement rarely passes 65, so almost nothing could reach 70.)
 
 The lead card shows Priority, Fit and Engagement together, with the top SHAP reasons under Fit and the recent events under Engagement.
 

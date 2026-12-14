@@ -89,6 +89,7 @@ describe("database schema", () => {
     const [{ id }] = await as<{ id: string }>("authenticated", A, "select id from businesses");
     const data = generateDemoData({ businessId: id, now: new Date(), uniqueIds: true });
     for (const table of INSERT_ORDER) {
+      if (data[table].length === 0) continue;
       const columns = Object.keys(data[table][0]).join(", ");
       const rows = JSON.stringify(data[table]).replaceAll("'", "''");
       await as("authenticated", A, `insert into ${table} (${columns}) select ${columns} from jsonb_populate_recordset(null::${table}, '${rows}')`);

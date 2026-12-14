@@ -1,0 +1,54 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { DEFAULT_SCORING_RULES, generateDemoData } from "@/lib/data/generator";
+import { band, engagement, priority } from "@/lib/scoring";
+
+const now = new Date("2026-12-14T12:00:00Z");
+const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
+const rules = DEFAULT_SCORING_RULES.map((r) => ({ ...r, half_life_days: 14, active: true }));
+const score = (...events: [type: Parameters<typeof engagement>[0][number]["type"], days: number][]) =>
+  engagement(events.map(([type, d]) => ({ type, occurred_at: daysAgo(d) })), rules, now).score;
+
+describe("engagement score", () => {
+  it("is zero with no activity", () => expect(score()).toBe(0));
+  it("gives full points for something that just happened", () => expect(score(["reply_received", 0])).toBe(25));
+  it("halves points after one half-life", () => {
+    expect(score(["quote_requested", 14])).toBe(15);
+    expect(score(["quote_requested", 28])).toBe(8);
+  });
+  it("counts capped events only twice a day", () =>
+    expect(score(["message_opened", 0], ["message_opened", 0], ["message_opened", 0], ["message_opened", 0])).toBe(10));
+  it("never passes 100", () => expect(score(...Array.from({ length: 9 }, () => ["quote_requested", 0] as [ "quote_requested", number]))).toBe(100));
+  it("drops to zero after an opt-out", () => expect(score(["quote_requested", 0], ["opted_out", 0])).toBe(0));
+  it("ignores our own messages and events in the future", () => expect(score(["message_sent", 0], ["reply_received", -1])).toBe(0));
+  it("ignores rules that are switched off", () =>
+    expect(engagement([{ type: "reply_received", occurred_at: daysAgo(0) }], rules.map((r) => ({ ...r, active: false })), now).score).toBe(0));
+});
+
+describe("priority", () => {
+  it("weighs fit 60 and engagement 40", () => expect(priority(80, 50)).toBe(68));
+  it("is empty until the model has scored the lead", () => expect(priority(null, 50)).toBeNull());
+  it("sorts scores into bands", () => expect([60, 59, 35, 34].map(band)).toEqual(["hot", "warm", "warm", "cold"]));
+});
+
+describe("recorded demo scores", () => {
+  it("come from the model that is in the repository", () => {
+    const info = JSON.parse(readFileSync("../ml/artifacts/model-info.json", "utf8"));
+    const recorded = JSON.parse(readFileSync("lib/data/generator/scores.json", "utf8"));
+    expect(recorded.model_version).toBe(info.model_version);
+  });
+  it("include some leads who opted out, with no engagement", () => {
+    const data = generateDemoData({ businessId: "b", now });
+    const out = data.leads.filter((l) => l.do_not_email);
+    expect(out.length).toBeGreaterThanOrEqual(2);
+    for (const lead of out) {
+      expect(engagement(data.lead_activities.filter((a) => a.lead_id === lead.id), rules, now).score).toBe(0);
+    }
+  });
+  it("cover every demo lead at any time of day", () => {
+    for (const time of ["2026-12-14T00:10:00Z", "2026-12-14T17:00:00Z", "2027-03-02T09:30:00Z"]) {
+      const data = generateDemoData({ businessId: "b", now: new Date(time) });
+      expect(data.lead_scores).toHaveLength(data.leads.length);
+    }
+  });
+});

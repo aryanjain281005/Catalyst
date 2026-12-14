@@ -1,0 +1,6 @@
+# Runtime only. This is all the hosted scoring service installs.
+fastapi>=0.115
+numpy>=2.0
+uvicorn>=0.32
+xgboost-cpu>=2.1; sys_platform == "linux"
+xgboost>=2.1; sys_platform != "linux"

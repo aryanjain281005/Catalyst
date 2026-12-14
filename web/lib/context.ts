@@ -1,5 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { cache } from "react";
 import { demoBusinessStore, demoStore } from "@/lib/data/demo";
 import type { BusinessStore, Db } from "@/lib/data/provider";
@@ -13,6 +14,7 @@ export type Context = { mode: "demo" | "live"; user: User; business: Business; s
 
 /** The signed-in user and their business store, or null when signed out. */
 export const getSession = cache(async () => {
+  await connection(); // Without this, demo builds freeze pages at build time.
   if (isDemoMode()) {
     return { mode: "demo" as const, user: { name: "Demo owner", email: "demo@example.com" }, store: demoBusinessStore(demoStore()) };
   }

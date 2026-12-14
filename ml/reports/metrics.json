@@ -1,0 +1,85 @@
+{
+  "model_version": "fit-68479762",
+  "trained_at": "2026-12-14T08:45:31+00:00",
+  "dataset": {
+    "name": "Lead Scoring Dataset (X Education), kaggle.com/datasets/amritachatterjee09/lead-scoring-dataset",
+    "licence": "Listed as unknown on Kaggle, so the file is not redistributed",
+    "sha256": "1426dffd94246b8c7f08d1080d9c04115a0c4b67eadcba1ed9d2fa10d3762802",
+    "rows": 9240,
+    "columns": 37,
+    "conversion_rate": 0.3854,
+    "train_rows": 7392,
+    "test_rows": 1848,
+    "rows_per_source": {
+      "chat": 1757,
+      "direct": 2543,
+      "other": 314,
+      "referral": 534,
+      "search": 4034,
+      "social": 58
+    }
+  },
+  "features": [
+    "visits",
+    "time_on_site",
+    "pages_per_visit",
+    "do_not_email",
+    "source"
+  ],
+  "caps": {
+    "visits": 17,
+    "time_on_site": 1840,
+    "pages_per_visit": 9
+  },
+  "models": {
+    "Logistic regression": {
+      "settings": {
+        "logisticregression__alpha": 1
+      },
+      "cv_auc_mean": 0.8017,
+      "cv_auc_std": 0.0095,
+      "test_auc": 0.7958,
+      "test_average_precision": 0.6947,
+      "test_brier": 0.1752
+    },
+    "XGBoost": {
+      "settings": {
+        "max_depth": 2,
+        "min_child_weight": 10,
+        "n_estimators": 200
+      },
+      "cv_auc_mean": 0.8261,
+      "cv_auc_std": 0.0093,
+      "test_auc": 0.8254,
+      "test_average_precision": 0.7422,
+      "test_brier": 0.1593
+    }
+  },
+  "chosen": "XGBoost",
+  "at_threshold": {
+    "threshold": 0.35,
+    "precision": 0.7197,
+    "recall": 0.7177,
+    "f1": 0.7187,
+    "confusion_matrix": {
+      "true_negative": 937,
+      "false_positive": 199,
+      "false_negative": 201,
+      "true_positive": 511
+    }
+  },
+  "top_fifth": {
+    "conversion_rate": 0.8022,
+    "lift": 2.08
+  },
+  "test_auc_on_feature_combinations_not_in_training": {
+    "rows": 1171,
+    "auc": 0.8258
+  },
+  "cv_auc_if_we_had_used": {
+    "live_model": 0.8267,
+    "plus_lead_origin": 0.8271,
+    "plus_last_activity": 0.8761,
+    "plus_staff_columns": 0.9582
+  }
+}

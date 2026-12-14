@@ -1,11 +1,12 @@
 import type { Db } from "@/lib/data/provider";
+import { listLeads, topLeads } from "./leads";
 import { LEAD_SOURCES, LEAD_STATUSES } from "@/lib/data/types";
 import { DAY_MS } from "@/lib/time";
 
 /** Headline numbers for the dashboard. Everything is counted from stored rows. */
 export async function getOverview(db: Db, now = new Date()) {
   const [leads, activities, posts, messages] = await Promise.all([
-    db.list("leads"),
+    listLeads(db, now),
     db.list("lead_activities", { order: { by: "occurred_at", ascending: false }, limit: 8 }),
     db.list("social_posts", { eq: { status: "scheduled" }, gte: { scheduled_at: now.toISOString() }, order: { by: "scheduled_at" }, limit: 4 }),
     db.list("followup_messages", { eq: { status: "scheduled" } }),
@@ -15,6 +16,7 @@ export async function getOverview(db: Db, now = new Date()) {
   const closed = won.length + leads.filter((l) => l.status === "lost").length;
   const names = new Map(leads.map((l) => [l.id, l.name]));
   return {
+    first: topLeads(leads, 5),
     total: leads.length,
     newThisWeek: leads.filter((l) => l.created_at >= weekAgo).length,
     revenue: won.reduce((sum, l) => sum + l.est_value, 0),

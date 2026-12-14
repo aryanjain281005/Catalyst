@@ -73,6 +73,32 @@ export type Lead = Base & {
   is_demo: boolean;
 };
 
+export type FitFeature = "visits" | "time_on_site" | "pages_per_visit" | "do_not_email" | "source";
+/** A SHAP value in log-odds: above zero raised the score, below zero lowered it. */
+export type Contribution = { feature: FitFeature; impact: number };
+
+export type LeadScore = Base & {
+  lead_id: string;
+  fit_score: number;
+  model_version: string;
+  contributions: Contribution[];
+  reason: string | null;
+  next_best_action: string | null;
+};
+
+export type AiGeneration = Base & {
+  run_id: string | null;
+  kind: string;
+  agent: string | null;
+  provider: string;
+  model: string;
+  input_hash: string;
+  output: unknown;
+  attempts: number;
+  latency_ms: number;
+  ok: boolean;
+};
+
 export type ScoringRule = Base & {
   event_type: ActivityType;
   points: number;
@@ -138,19 +164,21 @@ export type Tables = {
   campaigns: Campaign;
   campaign_metrics: CampaignMetric;
   leads: Lead;
+  lead_scores: LeadScore;
   scoring_rules: ScoringRule;
   lead_activities: LeadActivity;
   sequences: Sequence;
   followup_messages: FollowupMessage;
   content_items: ContentItem;
   social_posts: SocialPost;
+  ai_generations: AiGeneration;
 };
 export type TableName = keyof Tables;
 
 /** Parents before children, so rows can be inserted in this order. */
 export const INSERT_ORDER = [
-  "segments", "campaigns", "campaign_metrics", "leads", "scoring_rules", "lead_activities",
-  "sequences", "followup_messages", "content_items", "social_posts",
+  "segments", "campaigns", "campaign_metrics", "leads", "lead_scores", "scoring_rules", "lead_activities",
+  "sequences", "followup_messages", "content_items", "social_posts", "ai_generations",
 ] as const satisfies readonly TableName[];
 
 export type DemoData = { [T in TableName]: Tables[T][] };

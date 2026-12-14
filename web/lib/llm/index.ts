@@ -1,0 +1,76 @@
+import { createHash } from "node:crypto";
+import type { z } from "zod";
+import type { Db } from "@/lib/data/provider";
+import { parseReply, providerSchema } from "./json";
+import { PROVIDERS, type Message, type Provider, type Quality } from "./providers";
+
+const ATTEMPTS = 2;
+const TIMEOUT_MS: Record<Quality, number> = { fast: 15_000, smart: 40_000 };
+
+export class AiUnavailable extends Error {}
+
+export type Task<T> = {
+  kind: string;
+  schema: z.ZodType<T>;
+  system: string;
+  prompt: string;
+  quality?: Quality;
+  agent?: string;
+  runId?: string;
+  /** Extra rules in code. Return what is wrong, or null when the answer is fine. */
+  check?: (value: T) => string | null;
+};
+
+/**
+ * Asks a model for JSON that matches a schema. Repeated questions come from the
+ * saved answers. A bad reply is sent back once with the problem explained, then
+ * the next provider is tried. Every outcome is recorded in ai_generations.
+ */
+export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] = PROVIDERS): Promise<T> {
+  const { kind, schema, system, prompt, quality = "fast", agent = null, runId = null, check } = task;
+  const accept = (text: string) => {
+    const parsed = parseReply(text, schema);
+    const problem = parsed.ok ? check?.(parsed.value) : null;
+    return problem ? { ok: false as const, error: problem } : parsed;
+  };
+  const jsonSchema = providerSchema(schema);
+  const input_hash = createHash("sha256").update(JSON.stringify([kind, system, prompt, jsonSchema])).digest("hex");
+
+  const [saved] = await db.list("ai_generations", { eq: { kind, input_hash, ok: true }, limit: 1 });
+  if (saved) {
+    const reused = accept(JSON.stringify(saved.output));
+    if (reused.ok) return reused.value;
+  }
+
+  const usable = providers.filter((p) => p.available());
+  if (usable.length === 0) {
+    throw new AiUnavailable("AI writing needs a key. Add GEMINI_API_KEY or GROQ_API_KEY to web/.env.local, then try again.");
+  }
+
+  for (const provider of usable) {
+    const started = Date.now();
+    const messages: Message[] = [{ role: "user", text: prompt }];
+    const record = (attempts: number, output: unknown, ok: boolean) =>
+      db.insert("ai_generations", [{
+        kind, agent, run_id: runId, provider: provider.name, model: provider.model(quality),
+        input_hash, output, attempts, latency_ms: Date.now() - started, ok,
+      }]);
+    let attempt = 0;
+    try {
+      while (attempt++ < ATTEMPTS) {
+        const text = await provider.complete({ system, messages, schema: jsonSchema, quality, signal: AbortSignal.timeout(TIMEOUT_MS[quality]) });
+        const result = accept(text);
+        if (result.ok) {
+          await record(attempt, result.value, true);
+          return result.value;
+        }
+        messages.push({ role: "assistant", text }, { role: "user", text: `That reply can't be used. ${result.error}\nSend the corrected JSON only.` });
+      }
+      await record(ATTEMPTS, null, false);
+    } catch (error) {
+      console.error(`${provider.name} failed on ${kind}`, error);
+      await record(attempt, null, false);
+    }
+  }
+  throw new AiUnavailable("The AI couldn't write this just now. Nothing was changed, so you can try again in a minute.");
+}

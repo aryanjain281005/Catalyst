@@ -2,12 +2,14 @@ import { DAY_MS, indiaDay, indiaTime } from "@/lib/time";
 import type {
   ActivityChannel, ActivityType, DemoData, Lead, LeadOrigin, LeadSource, LeadStatus, Platform,
 } from "../types";
+import { recordedScore } from "./recorded-scores";
 import { FIRST_NAMES, LAST_NAMES, POSTS } from "./text";
 
 export { IMPOSTER } from "./imposter";
 
 const LEAD_COUNT = 168;
 const DAYS = 30;
+const SEED = 20261214;
 
 /** Small seeded random generator (mulberry32), so demo mode looks the same on every start. */
 function seeded(seed: number) {
@@ -48,12 +50,13 @@ const INTERESTS = [
  * Builds a believable month for the demo business. All people are invented:
  * emails use example.com and phone numbers are not real.
  *
- * Deliberately absent: lead scores, insights and AI text. Those only ever come
- * from the trained model and real LLM calls.
+ * Lead scores are recorded output of the trained model for exactly these leads
+ * (npm run record-scores). Insights and AI text are deliberately absent: those
+ * only ever come from real LLM calls.
  */
 export function generateDemoData(options: { businessId: string; now: Date; uniqueIds?: boolean }): DemoData {
   const { businessId, now, uniqueIds = false } = options;
-  const random = seeded(20261214);
+  let random = seeded(SEED);
   const between = (min: number, max: number) => min + random() * (max - min);
   const int = (min: number, max: number) => Math.floor(between(min, max + 1));
   const pick = <T,>(items: readonly T[]) => items[Math.floor(random() * items.length)];
@@ -70,7 +73,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
   const start = new Date(now.getTime() - DAYS * DAY_MS);
 
   const data: DemoData = {
-    segments: [], campaigns: [], campaign_metrics: [], leads: [], scoring_rules: [], lead_activities: [],
+    segments: [], campaigns: [], campaign_metrics: [], leads: [], lead_scores: [], ai_generations: [], scoring_rules: [], lead_activities: [],
     sequences: [], followup_messages: [], content_items: [], social_posts: [],
   };
 
@@ -121,6 +124,8 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
   const names = new Set<string>();
   const positions: Record<string, number> = {};
   for (let n = 0; n < LEAD_COUNT; n++) {
+    // Each lead has its own random stream, so its facts never depend on the time of day.
+    random = seeded(SEED + (n + 1) * 7919);
     let name = "";
     do name = `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`; while (names.has(name));
     names.add(name);
@@ -128,7 +133,8 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
     // Arrivals lean slightly towards recent days.
     const daysAgo = Math.floor(DAYS * Math.pow(random(), 1.2));
     let created = indiaTime(now, -daysAgo, int(9, 22), int(0, 59));
-    if (created > now) created = new Date(now.getTime() - int(5, 120) * 60_000);
+    const minutesAgo = int(5, 120); // Drawn every time, so the stream below never shifts.
+    if (created > now) created = new Date(now.getTime() - minutesAgo * 60_000);
     const age = (now.getTime() - created.getTime()) / DAY_MS;
 
     const src = weighted(SOURCES);
@@ -206,7 +212,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
             }
           }
         } else if (age > 9 && random() < 0.5) {
-          if (random() < 0.3 && log("opted_out", direct, later(24, 96), "Asked not to be contacted again")) lead.do_not_email = true;
+          if (random() < 0.45 && log("opted_out", direct, later(24, 96), "Asked not to be contacted again")) lead.do_not_email = true;
           move("lost", later(24, 120));
         }
         if (random() < 0.12) log("note", null, later(1, 10), pick(["Prefers evenings", "Wants matte finish", "Comparing with another shop", "Needs it before the weekend"]));
@@ -214,7 +220,10 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
     }
     lead.board_position = positions[lead.status] = (positions[lead.status] ?? 0) + 1;
     data.leads.push(lead);
+    const recorded = recordedScore(lead);
+    if (recorded) data.lead_scores.push({ ...base(created), lead_id: leadId, ...recorded, reason: null, next_best_action: null });
   }
+  random = seeded(SEED + 1);
 
   // A few follow-up sequences in flight for leads that went quiet after a quote or a reply.
   const quiet = data.leads.filter((l) => ["qualified", "proposal"].includes(l.status) && !l.do_not_email).slice(0, 8);
