@@ -8,6 +8,13 @@ const dateTime = new Intl.DateTimeFormat("en-IN", {
 });
 export const when = (iso: string) => dateTime.format(new Date(iso));
 
+const clock = new Intl.DateTimeFormat("en-IN", { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit" });
+/** Only the time of day, as "9:41 pm". */
+export const timeOf = (iso: string) => clock.format(new Date(iso));
+const fullDay = new Intl.DateTimeFormat("en-IN", { timeZone: TIME_ZONE, day: "numeric", month: "short", year: "numeric" });
+/** "20 Nov 2026" */
+export const fullDate = (iso: string) => fullDay.format(new Date(iso));
+
 const dayOnly = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short" });
 /** A YYYY-MM-DD day as "5 Jan". */
 export const day = (d: string) => dayOnly.format(new Date(d));

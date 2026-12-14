@@ -24,7 +24,7 @@ The demo business is IMPOSTER, a sample shop that prints custom posters. All its
 
 | Required feature | Where it is in Catalyst |
 |---|---|
-| Intelligent lead management | Leads: table, board, CSV import, record with timeline |
+| Intelligent lead management | Leads: table, board, WhatsApp chat and CSV import, record with conversation and timeline |
 | AI lead scoring | Fit, Engagement and Priority scores, with reasons |
 | Automated follow-up assistant | Follow-ups: AI message plans across WhatsApp, email, Instagram and LinkedIn, and tests of two versions |
 | AI content marketing assistant | Content: posts, emails, blog posts and ads in the brand's voice, in English, Hindi or Hinglish |
@@ -51,7 +51,9 @@ The task is to build one platform that manages leads, scores them, automates fol
 
 Catalyst starts with a **business profile**: products, prices, audience, tone and sample lines. Every AI feature works from it.
 
-**Capture.** Customers fill in a public enquiry form, which the owner shares as a link or a QR code. Each campaign has its own link, so its leads are credited to it. The owner can also paste a WhatsApp or Instagram chat, and AI fills in the lead form for them to check. An Instagram username is enough to save a lead. Leads can be added by hand or imported from a CSV, with a preview, duplicate detection and errors listed by row. They appear as a table with filters and as a drag-and-drop board. Leads, follow-ups and campaign results download as CSV files.
+**Capture.** Customers fill in a public enquiry form, which the owner shares as a link or a QR code. Each campaign has its own link, so its leads are credited to it. The owner can also paste a WhatsApp or Instagram chat, and AI fills in the lead form for them to check. An Instagram username is enough to save a lead, and the pasted chat is saved with them. Leads can be added by hand or imported from a CSV, with a preview, duplicate detection and errors listed by row. They appear as a table with filters and as a drag-and-drop board. Leads, follow-ups and campaign results download as CSV files.
+
+**Import WhatsApp chats.** Most of a small shop's sales history is in WhatsApp. The owner exports a chat from the phone and drops one or many files into the app. Code reads the Android and iPhone formats, 12 and 24 hour clocks, Hindi and emoji. It works out the order of day and month from the whole file, and asks when both orders are possible. A preview shows which lead each chat belongs to before anything is saved. The same file never adds a message twice. When a chat shows that a customer has replied, their waiting follow-ups stop. Each file is saved whole or not at all, and can be taken out again.
 
 **Score.** Each lead gets three numbers. Fit comes from a trained model and says how much this lead resembles ones that bought. Engagement adds points for recent actions and fades over time. Priority combines them and sorts the list. The lead's page shows which facts raised or lowered the score, and AI puts that into plain English with one next step.
 
@@ -77,7 +79,9 @@ Catalyst starts with a **business profile**: products, prices, audience, tone an
 
 **Data layer.** Services talk to a small data interface with two versions. One uses Supabase. The other keeps the sample business in memory, so anyone can run the project without creating an account.
 
-**Database.** Postgres on Supabase with 19 tables. Row level security is on for every table, so a signed-in user can only reach rows of their own business, even if application code has a mistake. Two server jobs have no signed-in user and use a secret key instead: the public form and scheduled sending. Both work on one business at a time.
+**Database.** Postgres on Supabase with 22 tables. Row level security is on for every table, so a signed-in user can only reach rows of their own business, even if application code has a mistake. Two server jobs have no signed-in user and use a secret key instead: the public form and scheduled sending. Both work on one business at a time.
+
+**Private by default.** Chats hold personal data, and India's Digital Personal Data Protection Act asks a business to keep only what it needs. Phone numbers, email addresses and UPI IDs are taken out of each message before it is saved. The owner can choose to keep the original text too. Either way, only the cleaned copy may ever go to an AI service.
 
 **Work on time.** Once a minute, a job in the database (`pg_cron`) looks for approved messages and posts whose time has come. If there are any, it calls the app with a secret. So email goes out with no page open.
 
@@ -131,7 +135,7 @@ We built the core loop first, then added depth. Each phase ended with a working 
 5. If anything fails, the reply goes back with the reason. After three attempts the next model takes over.
 6. The result is saved as a draft for a person to approve.
 
-**How we tested.** There are 499 automated tests: 475 for the web app and 24 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check in all three languages, the campaign steps, scheduled sending, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the main steps of the tour against the demo or a live address, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
+**How we tested.** There are 566 automated tests: 542 for the web app and 24 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check in all three languages, the campaign steps, scheduled sending, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the main steps of the tour against the demo or a live address, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
 
 ## 7. AI/ML Model Details
 
@@ -229,6 +233,8 @@ The licence is listed as unknown on Kaggle. We link to the dataset and don't inc
 
 The sample business is generated by our own code: 168 leads, 30 days of activity, 3 campaigns and 23 social posts. Names are invented, emails use example.com and phone numbers are not real. The Fit scores shown for these leads are real output of the trained model.
 
+81 of the demo leads have an invented WhatsApp chat in English, Hinglish or Hindi. Each chat follows the lead's own timeline and quotes the lead's own order value. Three sample export files, for Android, iPhone and Hinglish, are in `web/public/samples`.
+
 ## 9. API Integrations
 
 ### Outside services
@@ -246,6 +252,9 @@ The sample business is generated by our own code: 168 leads, 30 days of activity
 
 | Route | Purpose |
 |---|---|
+| `POST /api/chat-imports` | Preview or import WhatsApp export files, up to 10 MB |
+| `GET /api/chat-imports`, `DELETE /{id}` | List imports, or take one out again |
+| `GET, POST /api/leads/{id}/conversation` | Read a lead's chats, or add pasted messages |
 | `POST /api/leads`, `/api/leads/import` | Add or import leads |
 | `POST /api/public/leads` | Take an enquiry from the public form. No sign-in, so it has its own limits and a trap for bots |
 | `POST /api/leads/from-chat` | Read a pasted chat into a lead form. Saves nothing |

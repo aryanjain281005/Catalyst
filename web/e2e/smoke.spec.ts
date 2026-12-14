@@ -49,3 +49,24 @@ test("a visitor can go from the front page to a planned campaign", async ({ page
 
   expect(problems).toEqual([]);
 });
+
+test("a WhatsApp export becomes a lead with its conversation, once", async ({ page }) => {
+  await page.goto("/leads");
+  if (page.url().includes("/login")) {
+    await page.getByRole("button", { name: "Open the demo" }).click();
+    await page.waitForURL(/\/dashboard/, { timeout: 30_000 });
+    await page.goto("/leads");
+  }
+  const bring = async () => {
+    await page.getByRole("button", { name: "Import chats" }).click();
+    await page.locator("input[type=file][multiple]").setInputFiles("public/samples/WhatsApp Chat - Zoya Contractor.txt");
+    await page.getByRole("button", { name: "Import 1 chat" }).click();
+  };
+  await bring();
+  await expect(page.getByText("13 new messages, added as a lead")).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await bring();
+  await expect(page.getByText("Nothing new, all of it was here already")).toBeVisible();
+  await page.getByRole("link", { name: "Zoya Contractor" }).click();
+  await expect(page.getByRole("region", { name: "WhatsApp chat with Zoya Contractor" })).toContainText("Paid 500 just now");
+});

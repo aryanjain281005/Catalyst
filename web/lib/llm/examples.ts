@@ -46,6 +46,8 @@ You sent
 Lovely. When do you need them?
 before 5 January pls
 Seen`;
+/** Invented WhatsApp exports in public/samples: Android, iPhone, and one in Hinglish. The first matches a demo lead by phone number. */
+export const SAMPLE_EXPORTS = ["WhatsApp Chat with +91 00000 15365.txt", "WhatsApp Chat - Zoya Contractor.txt", "WhatsApp Chat with Imran Cafe Chaukhat.txt"];
 export const CHAT_EXAMPLES = { whatsapp: CHAT_EXAMPLE, instagram: INSTAGRAM_CHAT_EXAMPLE };
 
 /** Shown when no key is set and nothing was recorded for a request. */

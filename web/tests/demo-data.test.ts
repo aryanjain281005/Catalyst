@@ -31,6 +31,37 @@ describe("demo data", () => {
     }
   });
 
+  it("gives plenty of leads a chat that matches their timeline, in three languages", () => {
+    expect(data.conversations.length).toBeGreaterThanOrEqual(55);
+    const leads = new Map(data.leads.map((l) => [l.id, l]));
+    const said = Map.groupBy(data.messages, (m) => m.conversation_id);
+    for (const talk of data.conversations) {
+      const lead = leads.get(talk.lead_id)!;
+      const rows = said.get(talk.id)!;
+      const at = rows.map((m) => m.sent_at);
+      expect(at).toEqual(at.toSorted());
+      expect(at[0] >= lead.created_at && at.at(-1)! <= now.toISOString()).toBe(true);
+      expect([talk.first_at, talk.last_at]).toEqual([at[0], at.at(-1)]);
+      // Every amount in a quote is the lead's own order value.
+      const quoted = data.lead_activities.some((a) => a.lead_id === lead.id && a.body === "Sent a quote" && a.channel === "whatsapp");
+      if (quoted) expect(rows.some((m) => m.direction === "out" && m.body.includes(`₹${lead.est_value.toLocaleString("en-IN")}`)), lead.name).toBe(true);
+      // Nothing waiting to go out may be older than the customer's last words.
+      const waiting = data.followup_messages.filter((m) => m.lead_id === lead.id && ["draft", "scheduled", "due"].includes(m.status));
+      for (const m of waiting) expect((talk.last_in_at ?? "") <= m.created_at, lead.name).toBe(true);
+    }
+    const words = data.messages.map((m) => m.body).join("\n");
+    expect(words).toMatch(/How many days/);
+    expect(words).toMatch(/kitne/i);
+    expect(words).toMatch(/चाहिए/);
+  });
+
+  it("says the same in its chats on every day", () => {
+    const later = generateDemoData({ businessId: "b", now: new Date("2027-02-03T09:00:00Z") });
+    const words = (d: typeof data) => new Map(d.conversations.map((c) => [c.title, d.messages.filter((m) => m.conversation_id === c.id).map((m) => m.body)]));
+    const [a, b] = [words(data), words(later)];
+    for (const [name, rows] of a) expect(b.get(name)?.slice(0, 2), name).toEqual(rows.slice(0, 2));
+  });
+
   it("labels everything as demo data and uses no real contact details", () => {
     expect(data.leads.every((l) => l.is_demo)).toBe(true);
     expect(data.leads.every((l) => !l.email || l.email.endsWith("@example.com"))).toBe(true);

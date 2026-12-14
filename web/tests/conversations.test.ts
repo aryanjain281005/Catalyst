@@ -74,7 +74,8 @@ describe("importing a chat", () => {
     const byPhone = ASHA.replaceAll("Asha Verma:", "+91 98765 43210:");
     expect(await preview([file("WhatsApp Chat with +91 98765 43210.txt", byPhone)])).toMatchObject([{ lead: { id: lead.id } }]);
     await run([file("WhatsApp Chat with +91 98765 43210.txt", byPhone)]);
-    expect((await db.list("messages", { eq: { direction: "in" } })).every((m) => m.sender_label === "")).toBe(true);
+    const [talk] = await db.list("conversations", { eq: { lead_id: lead.id } });
+    expect((await db.list("messages", { eq: { conversation_id: talk.id, direction: "in" } })).map((m) => m.sender_label)).toEqual(["", "", "", ""]);
     expect((await db.get("leads", lead.id))?.status).toBe("contacted");
     const other = (await createLead(db, newLeadSchema.parse({ name: "Asha Verma", email: "x@y.in" }))).lead;
     expect(await preview([file("WhatsApp Chat with Asha Verma.txt", ASHA)])).toMatchObject([{ lead: { id: other.id } }]);

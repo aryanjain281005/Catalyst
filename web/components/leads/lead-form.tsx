@@ -61,7 +61,7 @@ const read = (form: HTMLFormElement) => {
 };
 
 /** Saves a new lead. When someone with the same contact is already there, offers to open them instead. */
-function NewLead({ campaigns, draft, onSaved }: { campaigns: CampaignChoice[]; draft?: ChatDraft; onSaved: () => void }) {
+function NewLead({ campaigns, draft, chat, onSaved }: { campaigns: CampaignChoice[]; draft?: ChatDraft; chat?: { text: string; channel: string }; onSaved: () => void }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [same, setSame] = useState<{ id: string; name: string } | null>(null);
@@ -70,8 +70,9 @@ function NewLead({ campaigns, draft, onSaved }: { campaigns: CampaignChoice[]; d
   const add = (form: HTMLFormElement, anyway = false) => start(async () => {
     reset();
     try {
-      const { lead, scored } = await api<{ lead: Lead; scored: boolean }>("/api/leads", "POST", { ...read(form), anyway, origin: draft ? "chat" : "form" });
+      const { lead, scored, chat_lost } = await api<{ lead: Lead; scored: boolean; chat_lost?: boolean }>("/api/leads", "POST", { ...read(form), anyway, origin: draft ? "chat" : "form", ...(chat && { chat: { ...chat, customer: draft?.name ?? "" } }) });
       toast.success(scored ? `${lead.name} added and scored` : `${lead.name} added. Scoring is unavailable, so score them later.`);
+      if (chat_lost) toast.warning("The chat itself wasn't saved. Paste it again on this page, under Conversation.");
       onSaved();
       router.push(`/leads/${lead.id}`);
     } catch (e) {
@@ -128,12 +129,12 @@ export function PasteChat({ campaigns }: { campaigns: CampaignChoice[] }) {
       <DialogContent className="max-h-[92dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{draft ? "Check what we found" : "Turn a chat into a lead"}</DialogTitle>
-          <DialogDescription>{draft ? "Correct anything that's wrong, then add the lead." : "Paste a WhatsApp or Instagram conversation. Phone numbers, email addresses and @usernames are taken out before the AI reads it."}</DialogDescription>
+          <DialogDescription>{draft ? "Correct anything that's wrong, then add the lead. The chat is saved with them." : "Paste a WhatsApp or Instagram conversation. Phone numbers, email addresses and @usernames are taken out before the AI reads it."}</DialogDescription>
         </DialogHeader>
         {draft ? (
           <>
             {draft.recorded && <p className="text-sm"><RecordedTag /></p>}
-            <NewLead campaigns={campaigns} draft={draft} onSaved={() => close(false)} />
+            <NewLead campaigns={campaigns} draft={draft} chat={{ text, channel }} onSaved={() => close(false)} />
           </>
         ) : (
           <form className="grid gap-4" onSubmit={(e) => {

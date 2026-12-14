@@ -194,7 +194,7 @@ function demoDb({ business, data }: Store): Db {
         measure(talk);
         const replied = new Set(data.lead_activities.filter((a) => a.lead_id === person && a.type === "reply_received").map((a) => indiaDay(new Date(a.occurred_at))));
         await this.insert("lead_activities", plan.replies.filter((at) => !replied.has(indiaDay(new Date(at)))).map((at) => ({
-          lead_id: person, type: "reply_received" as const, channel: plan.channel, body: `Replied on ${plan.channel === "whatsapp" ? "WhatsApp" : "Instagram"}`, detail: { import_id: file }, occurred_at: at,
+          lead_id: person, type: "reply_received" as const, channel: plan.channel, body: "Replied in the chat", detail: { import_id: file }, occurred_at: at,
         })));
         const lead = find("leads", person)!;
         if (plan.last_out_at && !is_new) {

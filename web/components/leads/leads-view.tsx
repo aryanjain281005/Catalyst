@@ -15,6 +15,7 @@ import type { LeadFilters, LeadPage } from "@/lib/services/lead-list";
 import type { ScoredLead } from "@/lib/services/leads";
 import { AddLead, PasteChat, type CampaignChoice } from "./lead-form";
 import { Board } from "./board";
+import { ImportChats } from "./import-chats";
 import { ImportLeads } from "./import-leads";
 import { LeadsTable } from "./leads-table";
 
@@ -95,8 +96,8 @@ export function LeadsView({ data, campaigns, filters: current }: { data: LeadPag
     return (
       <div className="max-w-lg py-12">
         <h1>No leads yet</h1>
-        <p className="mt-3 mb-6 text-muted-foreground">Import a spreadsheet of people who have asked about your products, or add one by hand. Each gets a score as soon as it&rsquo;s saved.</p>
-        <div className="flex flex-wrap gap-2"><ImportLeads /><PasteChat campaigns={campaigns} /><AddLead campaigns={campaigns} /></div>
+        <p className="mt-3 mb-6 text-muted-foreground">Import your WhatsApp chats or a spreadsheet of people who asked about your products, or add one by hand. Each gets a score as soon as it&rsquo;s saved.</p>
+        <div className="flex flex-wrap gap-2"><ImportChats /><ImportLeads /><PasteChat campaigns={campaigns} /><AddLead campaigns={campaigns} /></div>
       </div>
     );
   }
@@ -111,7 +112,7 @@ export function LeadsView({ data, campaigns, filters: current }: { data: LeadPag
             {data.found > 0 && <DownloadCsv href={`/api/export/leads?${toParams(current)}`}>Download {data.found === data.total ? "all" : `these ${data.found}`} as CSV</DownloadCsv>}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2"><ImportLeads /><PasteChat campaigns={campaigns} /><AddLead campaigns={campaigns} /></div>
+        <div className="flex flex-wrap gap-2"><ImportChats /><ImportLeads /><PasteChat campaigns={campaigns} /><AddLead campaigns={campaigns} /></div>
       </header>
 
       {unscored > 0 && (

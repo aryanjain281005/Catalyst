@@ -112,6 +112,9 @@ Last updated: 2026-12-14
 ### Growth plan (docs/GROWTH-PLAN.md is kept out of the repository)
 - S1, time limit. One AI task could run for about 77 seconds, because a busy provider added a wait and a second full try. Now each try gets only the time that is left, nothing starts with under 3 seconds left, and a provider that ignores the stop signal is dropped. Tested with stuck, slow and busy providers: `generate()` ends within 45 seconds and a chat turn within 30. Everything the Copilot does for one question shares 52 seconds
 - S1, duplicates. `leads.phone_key` holds the last ten digits, filled in by the database. Adding, importing and the enquiry form now look people up by index instead of reading every lead. The warning with "add anyway" is unchanged
+- M1, WhatsApp chat import. Leads, Import chats takes .txt and .zip exports, shows a preview, and saves each chat whole or not at all (one database function). Importing again adds nothing. Matches by earlier chat, phone, then exact name. Asks when dates or the owner's name are unclear. A reply in a chat stops that lead's waiting follow-ups, and is checked again before anything is sent
+- M1, lead page has a Conversation tab with search, next to the timeline. "Paste a chat" now keeps the chat, and messages can be pasted onto any lead
+- M1, demo: 81 invented chats that follow each lead's timeline, and three sample exports for the tour. Tests compare the demo store with the real SQL step by step, including rollback and access rules. The smoke test imports one file
 
 ## In progress
 - Growth plan, step S0 (make the project public and live). Done on 14 Dec 2026: production build and scoring tests pass, no secrets in the unpushed commits, and `main` passes its 271 tests and the smoke test. Blocked: the smoke test on `stricter-ai-checks` stops at the weekly summary, because its recordings wait for the free AI limit. `main` (Catalyst, up to enquiry forms) was pushed to GitHub on 14 Dec 2026. Not done: merge and push this branch, deploy
@@ -119,6 +122,7 @@ Last updated: 2026-12-14
 - Branch `stricter-ai-checks`: 16 tests of the recorded demo fail until the old AI recordings are made again. The stricter checks refuse some of them, for good reason: wrong counts, stalling and invented hours. The free AI limits were used up on 14 Dec 2026. `npm run record-ai -- --stale` in `web` redoes only those. `main` keeps the last version where the demo plays everything
 
 ## Next
+- Growth plan M2: read facts from chats with the customer's own words as evidence
 - Deploy, then add the live link to the README and the submission form
 
 ## Not verified yet
@@ -137,7 +141,8 @@ Last updated: 2026-12-14
 
 ## Limits to state in the documentation
 - WhatsApp, LinkedIn and social posts need the owner's click. Their official APIs need a business approval we don't have.
-- Replies are logged by hand, because the app can't read the owner's inbox.
+- The app can't read the owner's inbox. Replies arrive when the owner imports or pastes a chat, or logs them by hand.
+- WhatsApp exports carry no phone number unless the contact isn't saved, so most chats are matched by name. The preview shows the match before anything is saved.
 - Groq's free limit is 8,000 tokens a minute, about one campaign. If Gemini is also overloaded, a step can fail and needs the "Try this step again" button.
 - Code catches invented prices, discounts, evidence and delivery times, but not every vague claim, such as "draws repeat visitors". That is why a person approves everything.
 - The Copilot shows each step as it happens, but the answer appears all at once, not word by word.

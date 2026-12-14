@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RecordedTag } from "@/components/app/recorded";
+import { ChatAndTimeline } from "@/components/leads/conversation";
 import { DraftButton } from "@/components/followups/draft-button";
 import { SequenceCard } from "@/components/followups/sequence-card";
 import { ExplainButton, NoteForm, ScoreButton, StageSelect } from "@/components/leads/lead-actions";
@@ -18,6 +19,7 @@ import { ago, label, money, when } from "@/lib/format";
 import { canAnswer } from "@/lib/llm/recorded";
 import { describeFact, describeOwn } from "@/lib/scoring/describe";
 import { campaignChoices } from "@/lib/services/campaigns";
+import { leadChats } from "@/lib/services/conversations";
 import { leadFollowups } from "@/lib/services/followups";
 import { getLead } from "@/lib/services/leads";
 
@@ -33,7 +35,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const detail = await getLead(db, (await params).id);
   if (!detail) notFound();
   const { lead, score, own, engaged, activities } = detail;
-  const [sequences, campaigns] = await Promise.all([leadFollowups(db, lead), campaignChoices(db)]);
+  const [sequences, campaigns, chats] = await Promise.all([leadFollowups(db, lead), campaignChoices(db), leadChats(db, lead.id)]);
   const current = sequences.find((s) => s.status === "active") ?? sequences.find((s) => s.status === "draft");
   const explainable = canAnswer("lead_explanation", null, lead.name);
   const strongest = Math.max(1, ...[...(score?.contributions ?? []), ...(own?.contributions ?? [])].map((c) => Math.abs(c.impact)));
@@ -144,8 +146,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           </section>
         </div>
 
-        <section aria-labelledby="timeline" className="sheet h-fit p-5 sm:p-6">
-          <h2 id="timeline" className="mb-4 text-xl">Timeline</h2>
+        <ChatAndTimeline lead={{ id: lead.id, name: lead.name }} chats={chats}>
           <NoteForm id={lead.id} />
           <ol className="mt-6">
             {activities.map((a, i) => {
@@ -162,7 +163,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
               );
             })}
           </ol>
-        </section>
+        </ChatAndTimeline>
       </div>
     </div>
   );

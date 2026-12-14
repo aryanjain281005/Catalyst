@@ -134,7 +134,7 @@ begin
       where id = talk;
     -- One reply a day counts towards engagement, and never one that is already on the timeline.
     insert into public.lead_activities (business_id, lead_id, type, channel, body, detail, occurred_at)
-      select shop, person, 'reply_received', via, 'Replied on ' || case via when 'whatsapp' then 'WhatsApp' else 'Instagram' end, jsonb_build_object('import_id', file), r.at
+      select shop, person, 'reply_received', via, 'Replied in the chat', jsonb_build_object('import_id', file), r.at
       from (select value::timestamptz as at from jsonb_array_elements_text(plan -> 'replies')) r
       where not exists (
         select from public.lead_activities a where a.business_id = shop and a.lead_id = person and a.type = 'reply_received'

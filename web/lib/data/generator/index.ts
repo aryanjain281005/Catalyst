@@ -3,6 +3,7 @@ import type {
   ActivityChannel, ActivityType, BuyerType, DemoData, Lead, LeadOrigin, LeadSource, LeadStatus, MessageTest, Platform, Version,
 } from "../types";
 import { fill } from "@/lib/outreach";
+import { chatFor } from "./chats";
 import { recordedScore } from "./recorded-scores";
 import { FIRST_NAMES, LAST_NAMES, POSTS } from "./text";
 
@@ -29,6 +30,9 @@ function seeded(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Has no chat yet, because the Android sample in public/samples is theirs. */
+const SAMPLE_LEAD = "Sneha Kulkarni";
 
 /** Engagement points from the plan. Editable per business in scoring_rules. */
 export const DEFAULT_SCORING_RULES: { event_type: ActivityType; points: number; daily_cap: number | null }[] = [
@@ -350,6 +354,22 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
         created_by: "demo", recorded: false,
       });
     });
+  });
+
+  // The WhatsApp chats behind those timelines. Last, and with their own numbers, so nothing above moves.
+  const logs = Map.groupBy(data.lead_activities, (a) => a.lead_id);
+  const hellos = new Map(data.followup_messages.filter((m) => m.test_id).map((m) => [m.lead_id, m.body]));
+  data.leads.forEach((lead, i) => {
+    if (lead.name === SAMPLE_LEAD) return;
+    random = seeded(SEED + (i + 1) * 15_485);
+    const rows = chatFor(lead, logs.get(lead.id) ?? [], hellos.get(lead.id) ?? null, random, now);
+    if (rows.length === 0) return;
+    const talk = {
+      ...base(new Date(rows[0].sent_at)), lead_id: lead.id, channel: "whatsapp" as const, title: lead.name,
+      first_at: rows[0].sent_at, last_at: rows.at(-1)!.sent_at, last_in_at: rows.findLast((m) => m.direction === "in")?.sent_at ?? null,
+    };
+    data.conversations.push(talk);
+    data.messages.push(...rows.map((m, n) => ({ ...base(new Date(m.sent_at)), conversation_id: talk.id, import_id: null, ...m, original: null, time_known: true, dedupe_key: `demo-${n}` })));
   });
 
   return data;
