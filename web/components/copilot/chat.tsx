@@ -3,8 +3,10 @@
 import { ArrowUp, Check, LoaderCircle, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { RecordedTag } from "@/components/app/recorded";
 import { Button } from "@/components/ui/button";
 import { messageOf } from "@/lib/client-api";
+import { NOT_RECORDED } from "@/lib/llm/examples";
 import type { CopilotEvent, Step, Turn } from "@/lib/copilot";
 import { ToolCard } from "./cards";
 
@@ -83,7 +85,7 @@ export function Chat({ thread, turns, suggestions, lead }: Props) {
             <h2 className="w-fit max-w-full rounded-lg bg-primary px-4 py-2.5 font-sans text-base font-medium break-words text-primary-foreground [font-stretch:100%]">{t.question}</h2>
             {t.steps.map((s) => <StepView key={s.id} step={s} />)}
             <div aria-live="polite">
-              {t.answer ? <p className="max-w-prose text-lg leading-relaxed whitespace-pre-line">{t.answer}</p>
+              {t.answer ? <><p className="max-w-prose text-lg leading-relaxed whitespace-pre-line">{t.answer}</p>{t.answer !== NOT_RECORDED && <RecordedTag className="mt-2" />}</>
                 : t.id === live?.id && t.steps.every((s) => s.ok !== null) ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" aria-hidden /> Thinking…</p>
                   : t.id !== live?.id && <p className="text-sm text-muted-foreground">This answer was cut off. Ask again to carry on.</p>}
             </div>

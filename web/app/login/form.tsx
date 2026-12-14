@@ -1,15 +1,16 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { signIn, signUp, type AuthState } from "@/app/auth/actions";
+import { useActionState, useState, useTransition } from "react";
+import { signIn, signUp, startGuestDemo, type AuthState } from "@/app/auth/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function LoginForm({ linkError }: { linkError: boolean }) {
+export function LoginForm({ linkError, guest }: { linkError: boolean; guest: boolean }) {
   const [creating, setCreating] = useState(false);
   return (
     <>
+      {guest && <GuestDemo />}
       <h2 className="text-3xl">{creating ? "Create your account" : "Sign in"}</h2>
       {linkError && !creating && (
         <p role="alert" className="mt-4 text-sm text-destructive">
@@ -24,6 +25,19 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
         </button>
       </p>
     </>
+  );
+}
+
+function GuestDemo() {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState("");
+  return (
+    <div className="mb-10 rounded-lg bg-accent p-5 text-accent-foreground">
+      <h2 className="text-xl">Just looking around?</h2>
+      <p className="mt-1 text-sm">Open a sample poster shop with a month of invented leads. You get your own copy, with no account needed.</p>
+      <Button className="mt-4 h-10 px-4" disabled={pending} onClick={() => start(async () => setError((await startGuestDemo())?.error ?? ""))}>{pending ? "Setting up your copy…" : "Open the demo"}</Button>
+      {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+    </div>
   );
 }
 

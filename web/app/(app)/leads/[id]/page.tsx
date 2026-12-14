@@ -4,6 +4,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { RecordedTag } from "@/components/app/recorded";
 import { DraftButton } from "@/components/followups/draft-button";
 import { SequenceCard } from "@/components/followups/sequence-card";
 import { ExplainButton, NoteForm, ScoreButton, StageSelect } from "@/components/leads/lead-actions";
@@ -67,7 +68,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
                 <>
                   <p className="mt-2 font-medium">{score.next_best_action}</p>
                   <p className="mt-3 text-sm text-muted-foreground">{score.reason}</p>
-                  <p className="mt-3 mb-4 text-xs text-muted-foreground">Written by AI from the facts on this page.</p>
+                  <p className="mt-3 mb-4 text-xs text-muted-foreground"><RecordedTag className="mr-2" />Written by AI from the facts on this page.</p>
                   <ExplainButton id={lead.id} again />
                 </>
               ) : (

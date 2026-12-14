@@ -90,7 +90,7 @@ describe("generate", () => {
   });
 
   it("gives a clear error when there is no key or nothing works", async () => {
-    await expect(generate(db, task, [])).rejects.toThrow(/needs a key/);
+    await expect(generate(db, task, [])).rejects.toThrow(/GEMINI_API_KEY or GROQ_API_KEY/);
     await expect(generate(db, task, [provider("a", new Error("down"))])).rejects.toBeInstanceOf(AiUnavailable);
   });
 });

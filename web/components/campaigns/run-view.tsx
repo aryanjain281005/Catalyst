@@ -4,6 +4,7 @@ import { Check, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { RecordedTag } from "@/components/app/recorded";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { api, messageOf } from "@/lib/client-api";
 import { AGENTS, type Agent, type AiGeneration, type CampaignRun } from "@/lib/data/types";
@@ -55,7 +56,7 @@ export function RunProgress({ run, steps }: { run: CampaignRun; steps: Step[] })
         const again = steps.slice(0, i).some((x) => x.agent === agent);
         return (
           <Row key={s.id} last={done && i === steps.length - 1} icon={<Check className="size-4" />} tone="bg-primary text-primary-foreground" title={`${ROLE[agent].name}${again ? ", second round" : ""}`}
-            note={`${s.model.split("/").at(-1)}, ${(s.latency_ms / 1000).toFixed(1)} s${s.attempts > 1 ? `, corrected ${s.attempts - 1 === 1 ? "once" : `${s.attempts - 1} times`}` : ""}`}>
+            note={<>{`${s.model.split("/").at(-1)}, ${(s.latency_ms / 1000).toFixed(1)} s${s.attempts > 1 ? `, corrected ${s.attempts - 1 === 1 ? "once" : `${s.attempts - 1} times`}` : ""}`}<RecordedTag className="ml-2" /></>}>
             <Output agent={agent} output={s.output} />
           </Row>
         );
@@ -80,7 +81,7 @@ export function RunProgress({ run, steps }: { run: CampaignRun; steps: Step[] })
   );
 }
 
-function Row({ icon, tone, title, note, last, children }: { icon: React.ReactNode; tone: string; title: string; note: string; last: boolean; children?: React.ReactNode }) {
+function Row({ icon, tone, title, note, last, children }: { icon: React.ReactNode; tone: string; title: string; note: React.ReactNode; last: boolean; children?: React.ReactNode }) {
   return (
     <li className="relative flex gap-4 pb-8">
       {!last && <span className="absolute top-10 bottom-1 left-[1.1rem] w-px bg-border" aria-hidden />}

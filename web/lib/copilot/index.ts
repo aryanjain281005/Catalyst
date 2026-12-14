@@ -83,6 +83,7 @@ async function instructions(db: Db, business: Business, lead_id: string | null, 
     "Use tools for anything about leads, results, follow-ups or campaigns. Never answer those from memory. Don't ask permission to look something up: just do it. Write drafts only when asked to write, draft or follow up.",
     "If you need a lead's id, search first. When asked to both find leads and write to them, do both before you answer.",
     "Answer in at most three short sentences of plain text, with no lists, markdown or ids. The owner already sees each result as a card, so say what it means and what to do next instead of repeating it.",
+    "Don't say how long ago something happened, such as hours, days or yesterday. The cards show that live, and chats are read again later.",
     "Write numbers as digits, exactly as the tools give them. Don't calculate new ones.",
     "Never say something was scheduled, sent, launched or approved. You can only prepare drafts. The owner's click does the rest.",
     "You don't know anyone's gender. Use names or they/them.",
@@ -122,6 +123,7 @@ export async function* askCopilot(
 
   await save({ id, role: "user", content: message });
   const messages = [...replay(before), { role: "user" as const, text: message }];
+  const lead = lead_id ? await db.get("leads", lead_id) : null;
   const system = await instructions(db, business, lead_id, now);
   const said = messages.flatMap((m) => (m.role === "user" ? [m.text] : [])).join("\n");
   let corrected = false;
@@ -133,7 +135,7 @@ export async function* askCopilot(
         answer = "This took more steps than I can do at once. What I found so far is above. Ask me to carry on from there.";
         break;
       }
-      const reply = await converse(db, { system, messages, tools: TOOL_SPECS }, chat);
+      const reply = await converse(db, { system, messages, tools: TOOL_SPECS, about: [message, lead?.name ?? "", round] }, chat);
       const text = plain(reply.text);
       if (reply.calls.length === 0) {
         const problem = checkAnswer(text, [system, said, ...messages.flatMap((m) => (m.role === "tool" ? [m.result] : []))]);

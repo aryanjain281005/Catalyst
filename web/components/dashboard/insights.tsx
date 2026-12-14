@@ -3,6 +3,7 @@
 import { Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useAction } from "@/components/app/use-action";
+import { RecordedTag, useRecorded } from "@/components/app/recorded";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/client-api";
 import type { Insight } from "@/lib/data/types";
@@ -13,6 +14,7 @@ const GO: Record<Insight["narrative"]["points"][number]["go_to"], string> = {
 
 export function Insights({ insight, written }: { insight: Insight | null; written: string | null }) {
   const [pending, run] = useAction();
+  const recorded = useRecorded();
   const write = (
     <Button variant={insight ? "secondary" : "default"} disabled={pending} onClick={() => run(async () => {
       await api("/api/insights/generate", "POST");
@@ -44,7 +46,7 @@ export function Insights({ insight, written }: { insight: Insight | null; writte
           </li>
         ))}
       </ul>
-      <p className="mt-5 text-xs">Written by AI {written}. Code checked every number against your records.</p>
+      <p className="mt-5 flex flex-wrap items-center gap-2 text-xs"><RecordedTag /> Written by AI {recorded ? "in an earlier run on the same numbers" : written}. Code checked every number against your records.</p>
     </section>
   );
 }

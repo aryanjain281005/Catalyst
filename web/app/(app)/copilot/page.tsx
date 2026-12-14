@@ -5,14 +5,10 @@ import { Chat } from "@/components/copilot/chat";
 import { buttonVariants } from "@/components/ui/button";
 import { requireContext } from "@/lib/context";
 import { getThread, listThreads } from "@/lib/copilot";
+import { COPILOT_EXAMPLES, LEAD_EXAMPLES } from "@/lib/llm/examples";
 
 export const metadata: Metadata = { title: "Copilot" };
 
-const SUGGESTIONS = [
-  "Who should I contact first today?", "Write follow-ups for my two hottest quiet leads",
-  "Which campaign made the most money?", "Plan a campaign for campus clubs before the January fests",
-];
-const ABOUT_LEAD = ["Where do we stand with this lead?", "Write two follow-ups to move them forward"];
 
 const uuid = (value: unknown) => (z.uuid().safeParse(value).success ? (value as string) : null);
 
@@ -29,7 +25,7 @@ export default async function CopilotPage({ searchParams }: PageProps<"/copilot"
           <h1 className="text-4xl">Growth Copilot</h1>
           {turns.length > 0 && <Link href="/copilot" className={buttonVariants({ variant: "outline" })}>New chat</Link>}
         </header>
-        <Chat thread={thread} turns={turns} suggestions={lead ? ABOUT_LEAD : SUGGESTIONS} lead={lead && { id: lead.id, name: lead.name }} />
+        <Chat thread={thread} turns={turns} suggestions={[...(lead ? LEAD_EXAMPLES : COPILOT_EXAMPLES)]} lead={lead && { id: lead.id, name: lead.name }} />
       </div>
       {threads.length > 0 && (
         <nav aria-label="Recent chats" className="order-first xl:order-none xl:pt-2">

@@ -1,14 +1,14 @@
-# GrowthLoop (working title)
+# GrowthLoop
 
-AI-powered business growth and marketing automation, built for SVC Buildathon 2026, Problem Statement 02.
+AI-powered business growth and marketing automation for small businesses. Built for the SVC Tech AI Buildathon 2026, Problem Statement 02.
 
-One connected loop: a lead comes in, gets scored, gets a follow-up, joins a campaign, and the results show up on the dashboard.
+One connected loop: a lead comes in, gets scored, gets a follow-up, joins a campaign, and the results show up on the dashboard. A **Growth Copilot** works across all of it from one chat. AI prepares the work, and a person approves it.
 
-**Status:** Phase 5 of 6 is done. See [docs/PROGRESS.md](docs/PROGRESS.md) for what works today and [docs/PLAN.md](docs/PLAN.md) for what comes next.
+![Dashboard](docs/images/screenshots/1-dashboard.png)
 
-## Try it
+## Try it in three commands
 
-You need Node.js 22 or newer. Demo mode needs no accounts or keys.
+You need Node.js 22 or newer. No accounts or keys are needed.
 
 ```bash
 cd web
@@ -16,34 +16,83 @@ npm install
 npm run demo
 ```
 
-Open the local address it prints, usually http://localhost:3000. You are running IMPOSTER, a sample poster shop. Its leads, orders and results are invented, and no message is ever really sent.
+Open http://localhost:3000. You are running IMPOSTER, a sample poster shop. Its leads, orders and results are invented, and no message is ever really sent.
 
-Sample leads already carry real scores, recorded from our trained model. Two extras are optional:
+Without an AI key, the AI features play back answers recorded from real runs on this sample data, marked "Recorded output". To write new ones, copy `web/.env.example` to `web/.env.local`, add a free [Gemini](https://aistudio.google.com/apikey) or [Groq](https://console.groq.com/keys) key, and start again.
 
-- **AI features (Copilot, follow-ups, campaigns, content, weekly summary and score explanations):** copy `web/.env.example` to `web/.env.local` and add a free Gemini or Groq key.
-- **Scoring leads you add yourself:** start the [scoring service](ml/README.md).
+**A two-minute tour**
 
-## How lead scoring works
+1. **Copilot:** choose "Write follow-ups for my two hottest quiet leads", then approve one.
+2. **Leads:** open the first lead and choose "Explain this score".
+3. **Campaigns:** start a new one with the recorded example, and watch four agents build it.
+4. **Calendar:** drag a post to another day, or open one to edit it.
+5. **Dashboard:** choose "Write this week's summary".
+
+## What it does
+
+| Feature | In the app |
+|---|---|
+| Lead management | Table and drag-and-drop board, CSV import with duplicate detection, record page with timeline |
+| AI lead scoring | Fit from a trained model, Engagement from recent actions, Priority from both, with reasons |
+| Follow-up assistant | AI plans across WhatsApp, email and LinkedIn. Approve, edit, stop, log replies |
+| Content assistant | Posts, emails, blog posts and ads in the brand's voice |
+| Social planner | Month and week calendar, previews per platform, suggested times with the reason |
+| Campaign generator | Supervisor, researcher, writer and reviewer agents, each step shown live |
+| Analytics dashboard | Week on week results, funnel, sources, campaign profit, weekly AI summary |
+| Growth Copilot | A chat with six tools over your own records, a visible tool log and approval cards |
+
+<table>
+<tr><td><img src="docs/images/screenshots/8-copilot.png" alt="Growth Copilot"></td><td><img src="docs/images/screenshots/3-lead-score.png" alt="Lead score with reasons"></td></tr>
+<tr><td><img src="docs/images/screenshots/5-campaign-agents.png" alt="Campaign agents"></td><td><img src="docs/images/screenshots/7-calendar.png" alt="Social calendar"></td></tr>
+</table>
+
+## How it works
+
+![System architecture](docs/images/architecture.png)
+
+The full write-up is in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md), also as a [PDF](docs/GrowthLoop-Documentation.pdf).
+
+### Lead scoring
 
 | Score | Where it comes from |
 |---|---|
-| **Fit** | An XGBoost model trained on 7,392 leads from a public dataset. It reached a ROC-AUC of 0.825 on the 1,848 leads held back for testing ([metrics](ml/reports/metrics.json)). SHAP values show what moved each score. |
-| **Engagement** | Points for opens, clicks, replies, visits and quote requests. Each loses half its value every 14 days. |
-| **Priority** | 60% Fit and 40% Engagement. This is what the lead list sorts by. |
+| **Fit** | An XGBoost model trained on 7,392 leads from a public dataset. It reached a ROC-AUC of 0.825 on the 1,848 leads held back for testing ([metrics](ml/reports/metrics.json)). SHAP values show what moved each score |
+| **Engagement** | Points for opens, clicks, replies, visits and quote requests. Each loses half its value every 14 days |
+| **Priority** | 60% Fit and 40% Engagement. This is what the lead list sorts by |
 
-An AI model then puts the reasons into plain English and suggests one next step. It never sets the score.
+The language model never sets a score. It only explains one.
 
 The training data comes from an online education company, not a print shop. Treat Fit as a starting point until a business has enough results of its own to retrain on.
 
-## Run it with your own database
+### Keeping the AI honest
 
-1. Create a free [Supabase](https://supabase.com) project and run [the migration](supabase/migrations/20261214000000_init.sql) in its SQL editor.
-2. Copy `web/.env.example` to `web/.env.local` and fill in the project URL and publishable key.
-3. Run `npm run dev` in `web`, then create an account.
+- Every reply must match a schema. Code then checks prices, numbers, links and claims, and sends bad replies back with the reason.
+- The weekly summary and the campaign researcher must cite a fact from your records, and may only use numbers that are in it.
+- The Copilot has no tool that schedules, sends or launches. It shows a card, and you click.
+- Its tools leave out surnames, phone numbers and emails. It does see lead notes and whatever you type.
+
+## Optional extras
+
+**Score leads you add yourself.** Start the [scoring service](ml/README.md). The sample leads already carry real scores from the model.
+
+**Use your own database.** Create a free [Supabase](https://supabase.com) project, run [the migration](supabase/migrations/20261214000000_init.sql) in its SQL editor, fill in the two Supabase values in `web/.env.local`, and run `npm run dev` in `web`.
+
+**Put it online.** See [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Project layout
+
+| Folder | What is in it |
+|---|---|
+| `web/app`, `web/components` | Screens and API routes |
+| `web/lib/services` | Business rules, shared by the screens and the Copilot |
+| `web/lib/copilot`, `web/lib/llm` | Copilot tools, language model providers, reply checks, recorded answers |
+| `web/lib/data` | One data interface with a Supabase and an in-memory version, plus the sample data generator |
+| `ml` | Training, reports and the FastAPI scoring service |
+| `supabase` | Database schema, access rules and migration |
 
 ## Tests
 
-Run `npm test` in `web`, and `.venv/bin/pytest` in `ml` after installing `requirements-dev.txt`. The database tests run the real migration in an in-process Postgres, including the rules that keep each business's data private. Docker is not needed.
+Run `npm test` in `web`. For the scoring service, install `requirements-dev.txt` and run `.venv/bin/pytest` in `ml`. The database tests run the real migration in an in-process Postgres, including the rules that keep each business's data private. Docker is not needed.
 
 ## Credits & Inspiration
 
@@ -56,3 +105,5 @@ These open-source projects shaped our design. We studied their ideas and wrote o
 | [Twenty](https://github.com/twentyhq/twenty) | Mostly AGPL-3.0 | The same records as a table and a Kanban pipeline, record page with an activity timeline |
 | [Postiz](https://github.com/gitroomhq/postiz-app) | AGPL-3.0 | Social calendar with drag to reschedule, per-platform post preview, AI help while writing |
 | [Mautic](https://github.com/mautic/mautic) | GPL-3.0 | Points-based engagement scoring |
+
+The training data is the [Lead Scoring Dataset](https://www.kaggle.com/datasets/amritachatterjee09/lead-scoring-dataset) on Kaggle. Its licence is not stated, so it is linked, not included.

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { z } from "zod";
 import type { Db } from "@/lib/data/provider";
 import { parseReply, providerSchema } from "./json";
+import { findRecordings, isRecordedMode, NO_KEY, NOT_RECORDED, record as tape, recordingKey } from "./recorded";
 import { Busy, PROVIDERS, type ChatMessage, type ChatProvider, type ChatReply, type Message, type Provider, type Quality, type ToolSpec } from "./providers";
 
 const ATTEMPTS = 3;
@@ -17,6 +18,8 @@ export class AiUnavailable extends Error {}
 
 export type Task<T> = {
   kind: string;
+  /** What the request is about, in stable words. Finds a recorded answer when the demo has no key. */
+  about?: (string | number)[];
   schema: z.ZodType<T>;
   system: string;
   prompt: string;
@@ -42,13 +45,21 @@ async function patiently<T>(ask: () => Promise<T>) {
 
 function withKeys<P extends { available(): boolean }>(providers: P[]) {
   const usable = providers.filter((p) => p.available());
-  if (usable.length === 0) throw new AiUnavailable("This AI feature needs a key. Add GEMINI_API_KEY or GROQ_API_KEY to web/.env.local, then try again.");
+  if (usable.length === 0) throw new AiUnavailable(isRecordedMode() ? NOT_RECORDED : NO_KEY);
   return usable;
 }
 
 /** One turn of a chat that may use tools. Falls back to the next provider in the middle of a chat if needed. */
-export async function converse(db: Db, request: { system: string; messages: ChatMessage[]; tools: ToolSpec[] }, providers: ChatProvider[] = PROVIDERS): Promise<ChatReply> {
+export async function converse(db: Db, { about, ...request }: { system: string; messages: ChatMessage[]; tools: ToolSpec[]; about: (string | number)[] }, providers: ChatProvider[] = PROVIDERS): Promise<ChatReply> {
   const input_hash = createHash("sha256").update(JSON.stringify(request)).digest("hex");
+  const key = recordingKey("copilot", ...about);
+  const [played] = providers.some((p) => p.available()) ? [] : findRecordings(key);
+  if (played) {
+    const { text, calls } = played.output as ChatReply;
+    await db.insert("ai_generations", [{ kind: "copilot", provider: "recorded", model: played.model, input_hash, output: played.output, latency_ms: played.latency_ms, ok: true }]);
+    // Call ids must be new each time, because the same recording can play twice in one chat.
+    return { text, calls: calls.map((c) => ({ ...c, id: crypto.randomUUID() })) };
+  }
   for (const provider of withKeys(providers)) {
     const started = Date.now();
     const record = (output: unknown, ok: boolean) => db.insert("ai_generations", [{
@@ -58,6 +69,7 @@ export async function converse(db: Db, request: { system: string; messages: Chat
       const reply = await patiently(() => provider.chat({ ...request, signal: AbortSignal.timeout(CHAT_TIMEOUT_MS) }));
       if (!reply.text && reply.calls.length === 0) throw new Error("The reply was empty");
       await record({ text: reply.text, calls: reply.calls.map(({ name, args }) => ({ name, args })) }, true);
+      tape({ key, provider: provider.name, model: provider.model("fast"), latency_ms: Date.now() - started, output: { text: reply.text, calls: reply.calls.map(({ id, name, args }) => ({ id, name, args })) } });
       return reply;
     } catch (error) {
       console.error(`${provider.name} failed on copilot`, error);
@@ -73,7 +85,7 @@ export async function converse(db: Db, request: { system: string; messages: Chat
  * the next provider is tried. Every outcome is recorded in ai_generations.
  */
 export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] = PROVIDERS): Promise<T> {
-  const { kind, schema, system, prompt, quality = "fast", agent = null, runId = null, fresh = false, check } = task;
+  const { kind, about = [], schema, system, prompt, quality = "fast", agent = null, runId = null, fresh = false, check } = task;
   const accept = (text: string) => {
     const parsed = parseReply(text, schema);
     const problem = parsed.ok ? check?.(parsed.value) : null;
@@ -88,6 +100,15 @@ export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] =
     if (reused.ok) return reused.value;
   }
 
+  const key = recordingKey(kind, agent, ...about);
+  if (!providers.some((p) => p.available())) {
+    for (const played of findRecordings(key)) {
+      const reused = accept(JSON.stringify(played.output));
+      if (!reused.ok) continue; // Recorded at another time of day, when the numbers were different.
+      await db.insert("ai_generations", [{ kind, agent, run_id: runId, provider: "recorded", model: played.model, input_hash, output: reused.value, latency_ms: played.latency_ms, ok: true }]);
+      return reused.value;
+    }
+  }
   const usable = withKeys(providers);
 
   const begun = Date.now();
@@ -108,6 +129,7 @@ export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] =
         const result = accept(text);
         if (result.ok) {
           await record(attempt, result.value, true);
+          tape({ key, provider: provider.name, model: provider.model(quality), latency_ms: Date.now() - started, output: result.value });
           return result.value;
         }
         console.warn(`${provider.name} reply to ${kind}${agent ? `/${agent}` : ""} was sent back: ${result.error}`);

@@ -3,6 +3,7 @@
 import { BriefcaseBusiness, Mail, MessageCircle, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { RecordedTag } from "@/components/app/recorded";
 import { useAction } from "@/components/app/use-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +39,7 @@ export function SequenceCard({ sequence, showLead = true }: { sequence: Sequence
         <div className="min-w-0">
           {showLead && <h3 className="text-lg"><Link href={`/leads/${sequence.lead.id}`} className="underline-offset-4 hover:underline">{sequence.lead.name}</Link></h3>}
           <p className="text-sm text-muted-foreground">{sequence.goal}{showLead && sequence.lead.interest && `, about ${sequence.lead.interest}`}</p>
+          {sequence.messages.some((m) => m.created_by === "ai") && <RecordedTag className="mt-1.5" />}
         </div>
         {sequence.status === "draft" && (
           <div className="flex gap-2">

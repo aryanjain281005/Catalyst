@@ -84,6 +84,7 @@ export async function draftFollowups(db: Db, business: Business, input: z.infer<
 
   const { messages } = await generate(db, {
     kind: "followup_sequence",
+    about: [lead.name, input.goal, input.count],
     fresh: true,
     schema: replySchema,
     system: [

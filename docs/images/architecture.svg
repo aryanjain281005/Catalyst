@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" font-family="Archivo, Helvetica, Arial, sans-serif" role="img" aria-label="GrowthLoop system architecture">
+<defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3a2d8f"/></marker><marker id="b" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="#3a2d8f"/></marker></defs>
+<rect width="1400" height="900" fill="#ffffff"/>
+<rect x="40" y="40" width="900" height="66" rx="10" fill="#241a5e" stroke="#241a5e" stroke-width="1.5"/>
+<text x="64" y="80" font-size="20" font-weight="700" fill="#fff" text-anchor="start">Business owner, in a browser</text>
+<text x="916" y="80" font-size="16" font-weight="400" fill="#d9d5f5" text-anchor="end">reviews and approves every message, post and campaign</text>
+<path d="M490 106V158" fill="none" stroke="#3a2d8f" stroke-width="2.2" marker-end="url(#h)" marker-start="url(#b)"/>
+<text x="506" y="138" font-size="15" font-weight="500" fill="#4a4868" text-anchor="start">HTTPS</text>
+<rect x="40" y="162" width="900" height="470" rx="14" fill="#f4f5fb" stroke="#3a2d8f" stroke-width="1.5"/>
+<text x="64" y="196" font-size="20" font-weight="700" fill="#1c1b33" text-anchor="start">Web app: Next.js 16, React 19, TypeScript</text>
+<rect x="64" y="216" width="852" height="96" rx="10" fill="#fff" stroke="#c9cbdc" stroke-width="1.5"/>
+<text x="84" y="244" font-size="17" font-weight="700" fill="#1c1b33" text-anchor="start">Screens</text>
+<rect x="84" y="258" width="106.8" height="36" rx="7" fill="#e9e6f7" stroke="#e9e6f7" stroke-width="1.5"/>
+<text x="137.4" y="282" font-size="16" font-weight="500" fill="#241a5e" text-anchor="middle">Dashboard</text>
+<rect x="204.8" y="258" width="88.39999999999999" height="36" rx="7" fill="#e9e6f7" stroke="#e9e6f7" stroke-width="1.5"/>
+<text x="249.0" y="282" font-size="16" font-weight="500" fill="#241a5e" text-anchor="middle">Copilot</text>
+<rect x="307.2" y="258" width="70.0" height="36" rx="7" fill="#e9e6f7" stroke="#e9e6f7" stroke-width="1.5"/>
+<text x="342.2" y="282" font-size="16" font-weight="500" fill="#241a5e" text-anchor="middle">Leads</text>
+<rect x="391.2" y="258" width="116.0" height="36" rx="7" fill="#e9e6f7" stroke="#e9e6f7" stroke-width="1.5"/>
+<text x="449.2" y="282" font-size="16" font-weight="500" fill="#241a5e" text-anchor="middle">Follow-ups</text>
+<rect x="521.2" y="258" width="106.8" height="36" rx="7" fill="#e9e6f7" stroke="#e9e6f7" stroke-width="1.5"/>
+<text x="574.6" y="282" font-size="16" font-weight="500" fill="#241a5e" text-anchor="middle">Campaigns</text>
+<rect x="642.0" y="258" width="88.39999999999999" height="36" rx="7" fill="#e9e6f7" stroke="#e9e6f7" stroke-width="1.5"/>
+<text x="686.2" y="282" font-size="16" font-weight="500" fill="#241a5e" text-anchor="middle">Content</text>
+<rect x="744.4" y="258" width="97.6" height="36" rx="7" fill="#e9e6f7" stroke="#e9e6f7" stroke-width="1.5"/>
+<text x="793.1999999999999" y="282" font-size="16" font-weight="500" fill="#241a5e" text-anchor="middle">Calendar</text>
+<path d="M490 312V342" fill="none" stroke="#3a2d8f" stroke-width="2.2" marker-end="url(#h)"/>
+<rect x="64" y="346" width="852" height="52" rx="10" fill="#fff" stroke="#c9cbdc" stroke-width="1.5"/>
+<text x="84" y="378" font-size="17" font-weight="700" fill="#1c1b33" text-anchor="start">API routes</text>
+<text x="190" y="378" font-size="16" font-weight="400" fill="#4a4868" text-anchor="start">sign-in check, input validation with zod, clear errors</text>
+<path d="M290 398V430" fill="none" stroke="#3a2d8f" stroke-width="2.2" marker-end="url(#h)"/>
+<rect x="64" y="434" width="480" height="174" rx="10" fill="#fff" stroke="#c9cbdc" stroke-width="1.5"/>
+<text x="84" y="462" font-size="17" font-weight="700" fill="#1c1b33" text-anchor="start">Services, one set of business rules</text>
+<text x="84" y="490" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">Leads, scoring and engagement points</text>
+<text x="84" y="515" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">Follow-up plans, approval and mock sending</text>
+<text x="84" y="540" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">Campaign agents: supervisor, researcher, writer, reviewer</text>
+<text x="84" y="565" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">Content, calendar and best posting time</text>
+<text x="84" y="590" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">Analytics facts, counted in code</text>
+<rect x="600" y="434" width="316" height="174" rx="10" fill="#fff" stroke="#cc1a63" stroke-width="1.5"/>
+<text x="620" y="462" font-size="17" font-weight="700" fill="#1c1b33" text-anchor="start">AI layer</text>
+<text x="620" y="490" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">Copilot loop with six tools</text>
+<text x="620" y="515" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">JSON checked against a schema</text>
+<text x="620" y="540" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">Code rejects invented numbers,</text>
+<text x="620" y="565" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">prices and claims, then asks again</text>
+<text x="620" y="590" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">Next provider if one fails</text>
+<path d="M544 521H596" fill="none" stroke="#3a2d8f" stroke-width="2.2" marker-end="url(#h)" marker-start="url(#b)"/>
+<rect x="1060" y="434" width="300" height="174" rx="14" fill="#fdeef4" stroke="#cc1a63" stroke-width="1.5"/>
+<text x="1082" y="464" font-size="17" font-weight="700" fill="#1c1b33" text-anchor="start">Language models, free tier</text>
+<text x="1082" y="496" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">1. Gemini 3.5 Flash-Lite</text>
+<text x="1082" y="524" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">2. Groq, gpt-oss-120b</text>
+<text x="1082" y="552" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">3. Groq, gpt-oss-20b</text>
+<text x="1082" y="588" font-size="15" font-weight="500" fill="#8f1247" text-anchor="start">No key: recorded answers</text>
+<path d="M916 521H1056" fill="none" stroke="#3a2d8f" stroke-width="2.2" marker-end="url(#h)" marker-start="url(#b)"/>
+<text x="986" y="508" font-size="15" font-weight="500" fill="#4a4868" text-anchor="middle">prompt, tools</text>
+<path d="M180 632V706" fill="none" stroke="#3a2d8f" stroke-width="2.2" marker-end="url(#h)" marker-start="url(#b)"/>
+<text x="196" y="664" font-size="15" font-weight="500" fill="#4a4868" text-anchor="start">signed-in user's</text>
+<text x="196" y="683" font-size="15" font-weight="500" fill="#4a4868" text-anchor="start">own rows only</text>
+<rect x="40" y="710" width="420" height="150" rx="14" fill="#e8f5f9" stroke="#0087ad" stroke-width="1.5"/>
+<text x="64" y="742" font-size="19" font-weight="700" fill="#1c1b33" text-anchor="start">Supabase: Postgres and Auth</text>
+<text x="64" y="772" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">17 tables, row level security on each one</text>
+<text x="64" y="797" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">Demo mode swaps in an in-memory store</text>
+<text x="64" y="822" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">behind the same data interface</text>
+<path d="M700 632V706" fill="none" stroke="#3a2d8f" stroke-width="2.2" marker-end="url(#h)" marker-start="url(#b)"/>
+<text x="716" y="664" font-size="15" font-weight="500" fill="#4a4868" text-anchor="start">lead facts out, score and</text>
+<text x="716" y="683" font-size="15" font-weight="500" fill="#4a4868" text-anchor="start">SHAP reasons back</text>
+<rect x="520" y="710" width="420" height="150" rx="14" fill="#e8f5f9" stroke="#0087ad" stroke-width="1.5"/>
+<text x="544" y="742" font-size="19" font-weight="700" fill="#1c1b33" text-anchor="start">Scoring service: Python, FastAPI</text>
+<text x="544" y="772" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">XGBoost model, 5 facts per lead</text>
+<text x="544" y="797" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">Fit score from 0 to 100</text>
+<text x="544" y="822" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">SHAP value for each fact</text>
+<rect x="1060" y="710" width="300" height="150" rx="14" fill="#f4f5fb" stroke="#c9cbdc" stroke-width="1.5"/>
+<text x="1082" y="742" font-size="19" font-weight="700" fill="#1c1b33" text-anchor="start">Training, offline</text>
+<text x="1082" y="772" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">9,240 public leads</text>
+<text x="1082" y="797" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">Logistic regression vs XGBoost</text>
+<text x="1082" y="822" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">Metrics and charts saved</text>
+<path d="M1060 785H944" fill="none" stroke="#3a2d8f" stroke-width="2.2" marker-end="url(#h)"/>
+<text x="1002" y="772" font-size="15" font-weight="500" fill="#4a4868" text-anchor="middle">model file</text>
+<rect x="1060" y="40" width="300" height="272" rx="14" fill="#fff8e1" stroke="#f2b705" stroke-width="1.5"/>
+<text x="1082" y="72" font-size="19" font-weight="700" fill="#1c1b33" text-anchor="start">The loop</text>
+<text x="1082" y="104" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">1. A lead arrives</text>
+<text x="1082" y="133" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">2. It gets a score</text>
+<text x="1082" y="162" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">3. It gets a follow-up</text>
+<text x="1082" y="191" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">4. It joins a campaign</text>
+<text x="1082" y="220" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">5. AI writes the content</text>
+<text x="1082" y="249" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">6. Posts go on the calendar</text>
+<text x="1082" y="278" font-size="16" font-weight="400" fill="#33314f" text-anchor="start">7. Results reach the dashboard</text>
+</svg>

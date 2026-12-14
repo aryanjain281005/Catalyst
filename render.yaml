@@ -1,0 +1,14 @@
+# The lead scoring service on Render's free plan. The web app runs on Vercel.
+services:
+  - type: web
+    name: growthloop-scoring
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: ml
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8

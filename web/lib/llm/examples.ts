@@ -1,0 +1,22 @@
+/** Requests with a recorded AI answer, offered as one-click examples when the demo has no AI key. */
+export const CAMPAIGN_EXAMPLE = {
+  segment: "Campus clubs and events", goal: "Win bulk poster orders from campus clubs before the January fests",
+  budget: 5000, days: 14, platforms: ["instagram", "linkedin"],
+} as const;
+
+export const CONTENT_EXAMPLES = [
+  { type: "social", topic: "Making a small hostel room feel like yours", platforms: ["instagram"] },
+  { type: "social", topic: "Getting posters ready for a college fest without the last-minute rush", platforms: ["instagram", "linkedin"] },
+  { type: "email", topic: "Turning a favourite trip photo into a framed poster", platforms: [] },
+  { type: "blog", topic: "How to choose the right poster size for your wall", platforms: [] },
+  { type: "ad", topic: "Custom A3 posters for students", platforms: [] },
+] as const;
+
+export const COPILOT_EXAMPLES = [
+  "Who should I contact first today?", "Write follow-ups for my two hottest quiet leads",
+  "Which campaign made the most money?", "Plan a campaign for campus clubs before the January fests",
+] as const;
+export const LEAD_EXAMPLES = ["Where do we stand with this lead?", "Write two follow-ups to move them forward"] as const;
+
+/** Shown when no key is set and nothing was recorded for a request. */
+export const NOT_RECORDED = "Without an AI key, this demo plays back recorded examples, and there isn't one for this request. Add a free GEMINI_API_KEY or GROQ_API_KEY to web/.env.local to write it live.";

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { useRecorded } from "@/components/app/recorded";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, messageOf } from "@/lib/client-api";
 import { LEAD_SOURCES, LEAD_STATUSES, PLATFORMS, type CampaignRun } from "@/lib/data/types";
 import { label } from "@/lib/format";
+import { CAMPAIGN_EXAMPLE } from "@/lib/llm/examples";
 
 type Props = { segments: { id: string; name: string; count: number }[]; products: string[] };
 
@@ -18,6 +20,9 @@ export function NewCampaign({ segments, products }: Props) {
   const [segment, setSegment] = useState(segments.find((s) => s.count > 0)?.id ?? "new");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
+  const [goal, setGoal] = useState("");
+  const recorded = useRecorded();
+  const example = segments.find((s) => s.name === CAMPAIGN_EXAMPLE.segment);
   return (
     <form className="grid max-w-2xl gap-8" onSubmit={(e) => {
       e.preventDefault();
@@ -57,7 +62,8 @@ export function NewCampaign({ segments, products }: Props) {
           </div>
         )}
       </fieldset>
-      <div className="grid gap-2"><Label htmlFor="goal" className="text-lg font-bold [font-stretch:78%]">What should it achieve?</Label><Textarea id="goal" name="goal" rows={2} required minLength={5} maxLength={300} placeholder="Win bulk poster orders from campus clubs before the January fests" className="bg-card" /></div>
+      <div className="grid gap-2"><Label htmlFor="goal" className="text-lg font-bold [font-stretch:78%]">What should it achieve?</Label><Textarea id="goal" name="goal" value={goal} onChange={(e) => setGoal(e.target.value)} rows={2} required minLength={5} maxLength={300} placeholder="Win bulk poster orders from campus clubs before the January fests" className="bg-card" />
+        {recorded && example && <p className="text-sm text-muted-foreground">Recorded example: <button type="button" onClick={() => { setSegment(example.id); setGoal(CAMPAIGN_EXAMPLE.goal); }} className="text-left font-medium text-primary underline-offset-4 hover:underline">{CAMPAIGN_EXAMPLE.goal}</button></p>}</div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid gap-2"><Label htmlFor="budget">Budget in ₹</Label><Input id="budget" name="budget" type="number" min={0} step={100} defaultValue={5000} required className="bg-card" /></div>
         <div className="grid gap-2"><Label htmlFor="days">Length in days</Label><Input id="days" name="days" type="number" min={3} max={60} defaultValue={14} required className="bg-card" /></div>

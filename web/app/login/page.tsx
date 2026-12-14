@@ -28,7 +28,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <section className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm">
           <Logo className="mb-10 lg:hidden" />
-          <LoginForm linkError={error === "link"} />
+          <LoginForm linkError={error === "link"} guest={process.env.GUEST_DEMO === "true"} />
         </div>
       </section>
     </main>

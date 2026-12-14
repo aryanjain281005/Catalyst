@@ -1,0 +1,290 @@
+---
+title: GrowthLoop
+subtitle: AI-powered business growth and marketing automation
+---
+
+SVC Tech AI Buildathon 2026, Problem Statement 02
+
+## 1. Project Overview
+
+GrowthLoop helps a small business turn enquiries into orders. It collects leads, works out which ones deserve attention today, writes the follow-ups, plans campaigns, writes the posts and shows what earned money.
+
+What makes it different is that these are not seven separate tools. They share one set of records and form one loop:
+
+**lead → score → follow-up → campaign → content → calendar → dashboard**
+
+On top sits the Growth Copilot, a chat that can search those same records and prepare work. Ask it to "write follow-ups for my two hottest quiet leads" and it finds the leads, reads their history, writes the messages and shows them with an approve button.
+
+Two rules hold everywhere:
+
+- **A person decides.** AI output is always a draft. Nothing is scheduled, launched or sent until the owner clicks.
+- **AI may not invent facts.** Code checks what the AI writes before anyone sees it, and sends it back when it contains a made-up price, number or promise.
+
+The demo business is IMPOSTER, a sample shop that prints custom posters. All its leads, orders and results are invented and labelled as demo data.
+
+| Required feature | Where it is in GrowthLoop |
+|---|---|
+| Intelligent lead management | Leads: table, board, CSV import, record with timeline |
+| AI lead scoring | Fit, Engagement and Priority scores, with reasons |
+| Automated follow-up assistant | Follow-ups: AI message plans across WhatsApp, email and LinkedIn |
+| AI content marketing assistant | Content: posts, emails, blog posts and ads in the brand's voice |
+| Social media content planner | Calendar: month and week, drag to move, previews, best time |
+| AI marketing campaign generator | Campaigns: four AI agents build a full campaign |
+| Business analytics dashboard | Dashboard: funnel, sources, campaign profit, weekly AI summary |
+| Extra: Growth Copilot | A chat that uses six tools on the business's own records |
+
+## 2. Problem Statement
+
+Small businesses get enquiries from Instagram, WhatsApp, their website and friends of customers. Most owners track these in their head or in a spreadsheet. That causes four problems:
+
+1. **No order of importance.** Every enquiry looks the same, so a serious buyer waits behind someone who was only browsing.
+2. **Forgotten follow-ups.** A lead goes quiet after a quote, and nobody writes again.
+3. **Marketing without memory.** Posts and campaigns are made from scratch, without looking at what past ones earned.
+4. **Scattered tools.** Customer records, email, design and scheduling sit in different products that don't share data, and each costs money.
+
+General AI chat tools help with writing, but they don't know the business. They can't say which lead to call, and they make up prices and discounts.
+
+The task is to build one platform that manages leads, scores them, automates follow-ups, creates and plans content, generates campaigns and reports results.
+
+## 3. Proposed Solution
+
+GrowthLoop starts with a **business profile**: products, prices, audience, tone and sample lines. Every AI feature works from it.
+
+**Capture.** Leads are added by hand or imported from a CSV, with a preview, duplicate detection and errors listed by row. They appear as a table with filters and as a drag-and-drop board.
+
+**Score.** Each lead gets three numbers. Fit comes from a trained model and says how much this lead resembles ones that bought. Engagement adds points for recent actions and fades over time. Priority combines them and sorts the list. The lead's page shows which facts raised or lowered the score, and AI puts that into plain English with one next step.
+
+**Follow up.** The owner picks a goal. AI writes one to four messages using the lead's history and the brand voice. The owner edits, approves or discards them. A logged reply stops the remaining messages. An opt-out stops all contact.
+
+**Campaign.** The owner gives a goal, a group of leads and a budget. Four agents do the work in view: a supervisor plans, a researcher reads the business's own records, a writer creates posts, an email and an ad, and a reviewer approves the draft or sends it back once.
+
+**Content and calendar.** Single posts, emails, blog posts and ads can be written on demand. Posts land on a calendar at a suggested time, with the reason shown. They can be dragged to another day, edited beside a preview, and rewritten by AI.
+
+**Learn.** The dashboard shows this week against last week, where leads drop out, which sources and campaigns bring money, and who needs attention. On request, AI picks the three points most worth acting on this week, each linked to the fact behind it.
+
+**Ask.** The Growth Copilot reaches all of this from one chat. Each tool it uses is shown with its inputs, result and time taken.
+
+Messages and posts are sent in demo only. Nothing leaves the app, and the screens say so.
+
+## 4. System Architecture
+
+![System architecture](images/architecture.png)
+
+**Web app.** One Next.js application holds the screens, the API routes and the business rules. The rules live in a single service layer. The screens and the Copilot call the same functions, so both follow the same limits.
+
+**Data layer.** Services talk to a small data interface with two versions. One uses Supabase. The other keeps the sample business in memory, so anyone can run the project without creating an account.
+
+**Database.** Postgres on Supabase with 17 tables. Row level security is on for every table, so a signed-in user can only reach rows of their own business, even if application code has a mistake.
+
+**Scoring service.** A small FastAPI service loads the trained model and returns a score and the reasons for it. Scores are saved in the database, so every screen keeps working if this service is asleep.
+
+**AI layer.** Every AI request goes through one function. It sends the request, checks the reply, asks for a correction if needed, moves to the next model if one fails, and records the outcome.
+
+**Campaign runs.** Each agent step is its own request, and its result is saved. A long campaign doesn't depend on one long connection, and a failed step can be retried alone.
+
+## 5. Technologies and Tools Used
+
+| Area | Technology | Why we chose it |
+|---|---|---|
+| Web app | Next.js 16, React 19, TypeScript | Screens and API in one project |
+| Design | Tailwind CSS 4, shadcn/ui, Lucide icons | Accessible building blocks we could restyle |
+| Charts | Recharts and plain HTML | Interactive where it helps, light elsewhere |
+| Calendar and board | dnd-kit | Drag and drop for mouse, touch and keyboard |
+| Validation | Zod | One definition checks both user input and AI replies |
+| Database and sign-in | Supabase (Postgres, Auth) | Row level security and a free plan |
+| Machine learning | Python, scikit-learn, XGBoost, SHAP | Strong on table data, with reasons per lead |
+| Scoring service | FastAPI, Uvicorn | Small, typed and fast to start |
+| Language models | Gemini 3.5 Flash-Lite, gpt-oss-120b and gpt-oss-20b on Groq | Free tiers, with two fallbacks |
+| Tests | Vitest, PGlite, pytest | Database rules tested on real Postgres without Docker |
+
+Every service has a free plan that is enough for this project.
+
+We also studied five open-source projects for ideas: Atomic CRM, its CopilotKit fork, Twenty, Postiz and Mautic. No code was copied from them. The README lists what each one inspired.
+
+## 6. Implementation Methodology
+
+We built the core loop first, then added depth. Each phase ended with a working product, passing tests and an updated progress log.
+
+| Phase | Result |
+|---|---|
+| 0. Plan | Scope, database design, scoring approach and research on similar products |
+| 1. Foundation | App, sign-in, business profile, database with access rules, demo mode |
+| 2. Leads and scoring | Model training, scoring service, lead list, board, import and record page |
+| 3. Follow-ups | AI message plans, approval, scheduling and mock sending |
+| 4. Campaigns | Four agents, content assistant, calendar and campaign results |
+| 5. Insight | Dashboard, weekly AI summary and Growth Copilot |
+| 6. Delivery | Keyless demo, polish, README and this document |
+
+**How we handled AI output.** A request that asks for text follows the same path each time:
+
+1. Code gathers the facts from the database. The AI never queries data on its own outside its tools.
+2. The prompt carries those facts, the brand profile and a schema for the reply.
+3. The reply is parsed and checked against the schema.
+4. Code checks the meaning: prices must exist in the product list, numbers must appear in the cited fact, and discounts, delivery promises, links and unfilled blanks are refused.
+5. If anything fails, the reply goes back with the reason. After three attempts the next model takes over.
+6. The result is saved as a draft for a person to approve.
+
+**How we tested.** 167 automated tests pass: 151 for the web app and 16 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check, the campaign steps, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width.
+
+## 7. AI/ML Model Details
+
+### Lead scoring: three numbers
+
+| Score | Source |
+|---|---|
+| **Fit** (0 to 100) | Trained XGBoost model. Uses only facts known when a lead arrives |
+| **Engagement** (0 to 100) | Points for actions: open 5, return visit 5, link click 10, reply 25, quote request 30. Each loses half its value every 14 days. An opt-out sets it to 0 |
+| **Priority** | 60% Fit plus 40% Engagement. Hot from 60, warm from 35, otherwise cold |
+
+Two scores are more useful than one. A lead can be a perfect match and silent, or very active and unlikely to buy. Each needs a different next step.
+
+### The Fit model
+
+We compared logistic regression with XGBoost. Settings were chosen by cross-validation on the training split, and the test split was used once.
+
+| Held-out test, 1,848 leads | Logistic regression | XGBoost (used) |
+|---|---|---|
+| ROC-AUC | 0.7958 | **0.8254** |
+| Average precision | 0.6947 | **0.7422** |
+| Brier score (lower is better) | 0.1752 | **0.1593** |
+| Cross-validated ROC-AUC | 0.8017 ± 0.0095 | 0.8261 ± 0.0093 |
+
+At the threshold of 0.35, chosen on training data only, precision is 0.720, recall is 0.718 and F1 is 0.719. Of the fifth of test leads that scored highest, 80.2% converted, which is 2.08 times the average rate.
+
+<div class="pair">
+
+![ROC curve](../ml/reports/roc.png)
+
+![Calibration](../ml/reports/calibration.png)
+
+</div>
+
+**Reasons for every score.** The service returns a SHAP value for each fact, which says how far it moved this lead's score up or down. The lead page shows them as bars.
+
+<div class="pair">
+
+![Average effect of each fact](../ml/reports/shap_summary.png)
+
+![Confusion matrix](../ml/reports/confusion.png)
+
+</div>
+
+**We refused an easier, better-looking number.** The dataset has columns that sales staff filled in after talking to the lead, such as tags and lead quality. Adding them lifts cross-validated ROC-AUC from 0.827 to 0.958, but that information doesn't exist when a lead arrives. A model using it would look excellent and fail in real use, so we left those columns out.
+
+**Built-in common sense.** The model is limited so that more time on the site never lowers a score, and opting out of email never raises one.
+
+### Generative AI
+
+| Task | What the AI does | What code enforces |
+|---|---|---|
+| Score explanation | Turns the reasons into plain English with one next step | No guessed gender |
+| Follow-ups | Writes 1 to 4 messages | Channels, length, prices, no discounts, no talk of tracking |
+| Campaign agents | Plan, research, write, review | Findings cite a numbered fact and use only its numbers |
+| Content and captions | Posts, emails, blog posts, ads, rewrites | Platform limits, prices, no invented evidence |
+| Weekly summary | Picks three points | Each cites a different fact, with matching numbers |
+| Copilot | Chooses tools and answers | Numbers must come from results. It can't claim to have sent anything |
+
+Quick tasks go to Gemini 3.5 Flash-Lite first, then gpt-oss-120b and gpt-oss-20b on Groq. Across the 97 live answers we recorded for the keyless demo, the middle response time was 1.5 seconds and nine in ten took 4 seconds or less. That includes corrections by the model that answered, but not time lost on a model that failed first.
+
+The Copilot has six tools: search leads, read a lead, read results, draft follow-ups, prepare drafts for approval and prepare a campaign. None of them can send, schedule or launch. The tools leave out surnames, phone numbers and email addresses before anything goes to a language model.
+
+## 8. Dataset Information
+
+### Training data
+
+| | |
+|---|---|
+| Name | Lead Scoring Dataset, X Education |
+| Source | Kaggle: amritachatterjee09/lead-scoring-dataset |
+| Size | 9,240 leads, 37 columns |
+| Converted | 38.5% |
+| Split | 7,392 for training, 1,848 for testing, keeping the same conversion rate |
+| Facts used | Lead source, visits, time on site, pages per visit, opted out of email |
+
+The licence is listed as unknown on Kaggle. We link to the dataset and don't include it in our repository.
+
+**Cleaning.** Source names were joined into six groups. Very large values were capped at fixed limits. Missing values are handled by the model. Columns filled in by staff, and ones that describe behaviour after a lead arrived, were left out.
+
+**Limits.** The data comes from an online education company, not a poster shop. Fit is a good way to rank leads, not a promise of how likely one is to buy. Only 58 of the rows came from social media, so the effect of Instagram is weakly supported. A business should retrain the model once it has enough closed leads of its own.
+
+### Demo data
+
+The sample business is generated by our own code: 168 leads, 30 days of activity, 3 campaigns and 23 social posts. Names are invented, emails use example.com and phone numbers are not real. The Fit scores shown for these leads are real output of the trained model.
+
+## 9. API Integrations
+
+### Outside services
+
+| Service | Used for | If it fails |
+|---|---|---|
+| Gemini API | Writing, agents, Copilot tool calls | Groq takes over, even in the middle of a chat |
+| Groq API | Second and third model | A clear message and a retry button. Nothing is lost |
+| Supabase | Database, sign-in, access rules | Demo mode runs without it |
+| Our scoring service | Fit score and SHAP values | Leads are saved and can be scored later |
+
+### Our main API routes
+
+| Route | Purpose |
+|---|---|
+| `POST /api/leads`, `/api/leads/import` | Add or import leads |
+| `POST /api/leads/score` | Score leads that have no score |
+| `POST /api/leads/{id}/explain` | Explain a score and suggest a next step |
+| `POST /api/followups/generate` | Draft a message plan |
+| `PATCH /api/sequences/{id}` | Approve or stop a plan |
+| `POST /api/campaign-runs`, `/{id}/next` | Start a campaign and run the next agent |
+| `POST /api/content/generate` | Write a post, email, blog post or ad |
+| `PATCH /api/posts/{id}` | Edit, move or approve a post |
+| `POST /api/insights/generate` | Write the weekly summary |
+| `GET /api/analytics` | All dashboard numbers |
+| `POST /api/copilot` | Chat, streamed step by step |
+
+The scoring service has three routes: `GET /health`, `GET /model-info` and `POST /score`, which takes up to 1,000 leads at once.
+
+Keys stay on the server in environment files and are never sent to the browser. The repository contains only an example file with empty values.
+
+## 10. Screenshots of the Application
+
+All screens show the IMPOSTER sample business. New AI text in them comes from live model calls. The older sample posts and messages are demo data.
+
+![1. Analytics dashboard. This week against last week, and an AI summary whose numbers are checked by code.](images/screenshots/1-dashboard.png)
+
+![2. Lead management. Every lead sorted by priority, with Fit and Engagement side by side.](images/screenshots/2-leads.png)
+
+![3. AI lead scoring. The three scores, the facts behind them, one next step and the full timeline.](images/screenshots/3-lead-score.png)
+
+![4. Follow-up assistant. A plan across WhatsApp and email, waiting for approval. Leads gone quiet are on the right.](images/screenshots/4-follow-ups.png)
+
+![5. Campaign generator. Four agents at work, with the model, time and corrections shown for each.](images/screenshots/5-campaign-agents.png)
+
+![6. Content assistant. An email and social posts written in the brand voice, ready to edit or approve.](images/screenshots/6-content.png)
+
+![7. Social media planner. Drag posts between days. Suggested times come from past results.](images/screenshots/7-calendar.png)
+
+![8. Growth Copilot. One request finds two quiet leads and drafts their messages, with approve buttons.](images/screenshots/8-copilot.png)
+
+## 11. Challenges Faced
+
+**A tempting data leak.** The dataset has columns that staff filled in while working on a lead. Using them would have raised our ROC-AUC from 0.827 to 0.958. They hint at the answer and don't exist when a lead arrives, so we measured their effect, reported it and left them out.
+
+**AI that invents.** In our test runs, drafts cited evidence that didn't exist, reused our sample lines word for word and mentioned what people did online. Better prompts helped but were not enough. Code now checks every text and returns it with the exact reason.
+
+**Free limits.** Gemini was often overloaded and Groq allows 8,000 tokens a minute, about one campaign. We added short waits, two fallback models, a time budget and single-step retries.
+
+**One test caught the checker itself.** When the Copilot used a wrong number, our correction message repeated that number, so the second attempt counted it as known. An automated test exposed this before release.
+
+**Keeping people in control.** The Copilot is given no tool that schedules or launches. It shows a card, and the same button as on the normal screen does the work.
+
+**Running without accounts.** Trying the project should not need several sign-ups. Demo mode keeps the sample business in memory, ships real model scores, and plays back recorded answers from real AI runs when no key is set. Those are marked as recorded output.
+
+**Scores that looked too low.** Our first limit for a hot lead was 70, which almost no lead could reach, because engagement rarely passes 65. We looked at the spread and moved it to 60.
+
+## 12. Future Enhancements
+
+1. **Real sending.** Connect WhatsApp Business, email and social platforms, with a background job so messages go out when nobody has the app open.
+2. **Automatic lead capture.** Web forms, Instagram messages and WhatsApp chats as direct sources.
+3. **A model per business.** Retrain Fit on the owner's own closed leads once there are enough, and watch for drift.
+4. **Learned engagement points.** Replace our chosen points and the 60/40 balance with values learned from real outcomes.
+5. **Testing variations.** Send two versions of a message and keep the better one.
+6. **Indian languages.** Follow-ups and posts in Hindi, Tamil and others.
+7. **Team accounts.** Several people per business, with roles and assigned leads.
+8. **Poster images.** Generate artwork for posts, using the brand's style.

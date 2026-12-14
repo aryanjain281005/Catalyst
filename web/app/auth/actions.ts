@@ -4,6 +4,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isDemoMode } from "@/lib/env";
+import { supabaseBusinessStore } from "@/lib/data/supabase";
+import { createSampleBusiness } from "@/lib/services/business";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthState = { error?: string; notice?: string; email?: string; name?: string };
@@ -43,6 +45,28 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   if (error) return { error: error.message, email, name };
   if (!data.session) return { notice: `We sent a confirmation link to ${email}. Open it in this browser to continue.` };
   redirect("/onboarding");
+}
+
+/** Gives a visitor their own private copy of the sample business, without an account. Needs anonymous sign-ins in Supabase. */
+export async function startGuestDemo(): Promise<{ error: string } | void> {
+  if (process.env.GUEST_DEMO !== "true") return { error: "The guest demo is switched off here. Create an account instead." };
+  const client = await createClient();
+  const { data } = await client.auth.getUser();
+  if (!data.user) {
+    const { error } = await client.auth.signInAnonymously({ options: { data: { full_name: "Guest" } } });
+    if (error) {
+      console.error("Guest sign-in failed", error);
+      return { error: "The guest demo can't start right now. Try again in a few minutes, or create an account." };
+    }
+  }
+  const store = supabaseBusinessStore(client);
+  try {
+    if (!(await store.find())) await createSampleBusiness(store);
+  } catch (error) {
+    console.error("Loading the guest demo failed", error);
+    return { error: "The sample business could not be loaded. Try again." };
+  }
+  redirect("/dashboard");
 }
 
 export async function signOut() {

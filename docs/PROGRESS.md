@@ -56,14 +56,25 @@ Last updated: 2026-12-14
 - Chats are saved and can be reopened. Their cards show the current state, so an old chat never offers a button that no longer applies
 - 134 web tests. Real chats tried with Gemini and Groq, in a production build, on desktop and at phone width
 
+### Phase 6
+- The demo runs without any keys. It plays back 97 answers recorded from real Gemini and Groq runs on the sample data, marked "Recorded output". Requests with no recording say so instead of inventing one. `npm run record-ai` in `web` records them again
+- Saved lead explanations no longer quote ages such as "17 hours ago", which would go out of date
+- Weekly summary advice about contacting leads can only link to leads or follow-ups
+- A page for wrong addresses, a logo icon, and an optional guest demo button for the live version
+- README, [DOCUMENTATION.md](DOCUMENTATION.md) with its PDF (`docs/build-pdf.sh` rebuilds it), architecture diagram, [SUBMISSION.md](SUBMISSION.md), [SHOTLIST.md](SHOTLIST.md) and eight screenshots taken with live AI
+- [DEPLOY.md](DEPLOY.md) and `render.yaml`, ready to use
+- 151 web tests and 16 scoring service tests
+
 ## In progress
 - Nothing
 
 ## Next
-- Phase 6: polish, recorded AI output for running without a key, README, deployment, documentation and screenshots
+- Push to a public GitHub repository, deploy, then add both links to the README and the submission form
 
 ## Not verified yet
 - Signing up on the live database, and loading the sample business into a real account. This needs a person to create an account and open the confirmation email. The screens inside the app have only been tested in demo mode for the same reason.
+- The guest demo button. It needs anonymous sign-ins switched on in Supabase.
+- Deployment. `render.yaml` and the steps in DEPLOY.md have not been run.
 
 ## Needed from the team
 - Days left, hours per day, team size

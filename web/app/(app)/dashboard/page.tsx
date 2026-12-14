@@ -69,7 +69,7 @@ export default async function DashboardPage() {
                   <span className="text-2xl leading-none font-semibold tabular-nums">{l.priority}</span>
                 </div>
                 <div className="my-3"><ScoreBars fit={l.fit} engagement={l.engagement} /></div>
-                <div className="flex items-center justify-between text-xs text-muted-foreground"><BandTag band={l.band} />{l.last_contacted_at ? `Contacted ${ago(l.last_contacted_at)}` : "Never contacted"}</div>
+                <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><BandTag band={l.band} /><span className="text-right">{l.last_contacted_at ? `Contacted ${ago(l.last_contacted_at)}` : "Never contacted"}</span></div>
               </li>
             ))}
           </ol>

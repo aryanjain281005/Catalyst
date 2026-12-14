@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { RecordedTag } from "@/components/app/recorded";
 import { useAction } from "@/components/app/use-action";
 import { PlatformTag, PostStatus } from "@/components/calendar/platform";
 import { PostEditor } from "@/components/calendar/post-editor";
@@ -33,6 +34,7 @@ export function ContentCard({ item, posts, campaign, name }: Props) {
         <div className="min-w-0">
           <h3 className="text-lg">{item.title}</h3>
           <p className="text-sm text-muted-foreground">{KIND[item.type]}{campaign && ` for ${campaign}`}</p>
+          {item.created_by === "ai" && <RecordedTag className="mt-1.5" />}
         </div>
         {!social && <span className={`rounded-sm px-2 py-0.5 text-xs font-medium ${item.status === "draft" ? "bg-yellow/35" : "bg-accent text-accent-foreground"}`}>{item.status === "draft" ? "Draft" : "Approved"}</span>}
       </header>

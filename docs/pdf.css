@@ -1,0 +1,23 @@
+@page { size: A4; margin: 18mm 17mm; }
+* { box-sizing: border-box; }
+body { margin: 0; max-width: none; color: #1b1838; font: 10.5pt/1.5 "Helvetica Neue", Arial, sans-serif; }
+header { padding: 12mm 10mm; margin-bottom: 8mm; border-radius: 3mm; background: #231a5c; color: #fff; }
+header h1 { margin: 0; font-size: 34pt; line-height: 1.1; color: #fff; }
+header .subtitle { margin: 3mm 0 0; font-size: 14pt; }
+h2 { margin: 9mm 0 3mm; padding-top: 2mm; font-size: 18pt; line-height: 1.2; color: #3b2c8f; break-after: avoid; }
+#screenshots-of-the-application { break-before: page; }
+h3 { margin: 6mm 0 2mm; font-size: 12.5pt; break-after: avoid; }
+p, ul, ol { margin: 0 0 3mm; }
+li { margin-bottom: 1.2mm; }
+table { width: 100%; margin: 2mm 0 5mm; border-collapse: collapse; font-size: 9.5pt; line-height: 1.4; }
+th, td { padding: 1.8mm 2.5mm; border-bottom: .3mm solid #d9dce8; text-align: left; vertical-align: top; }
+thead th { background: #e9e6f6; } thead tr:has(th:empty) { display: none; }
+tr, figure, .pair { break-inside: avoid; }
+code { font-size: 9pt; overflow-wrap: anywhere; }
+a { color: #3b2c8f; }
+figure { margin: 0 0 7mm; text-align: center; }
+img { max-width: 100%; max-height: 104mm; }
+#screenshots-of-the-application ~ figure img { border: .3mm solid #d9dce8; }
+figcaption { margin-top: 1.5mm; font-size: 9.5pt; color: #5b5f7e; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-items: end; }
+.pair img { max-height: 70mm; }

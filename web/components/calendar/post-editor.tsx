@@ -2,6 +2,7 @@
 
 import { Sparkles } from "lucide-react";
 import { useState, useTransition } from "react";
+import { RecordedTag } from "@/components/app/recorded";
 import { useAction } from "@/components/app/use-action";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -88,11 +89,11 @@ function Editor({ post, name, onClose }: { post: SocialPost; name: string; onClo
                 </div>
                 {thinking && <p className="text-sm text-muted-foreground" role="status">Writing three options…</p>}
                 {!thinking && ideas.length > 0 && (
-                  <ul className="grid gap-2">
+                  <><RecordedTag className="justify-self-start" /><ul className="grid gap-2">
                     {ideas.map((idea) => (
                       <li key={idea}><button type="button" onClick={() => { setCaption(idea); setIdeas([]); }} className="w-full rounded-md bg-accent px-3 py-2 text-left text-sm outline-none hover:ring-2 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring"><span className="block">{idea}</span><span className="mt-1 block text-xs font-medium text-primary">Use this one</span></button></li>
                     ))}
-                  </ul>
+                  </ul></>
                 )}
               </div>
               <div className="grid gap-2"><Label htmlFor="post-tags">Hashtags</Label><Input id="post-tags" value={tags} onChange={(e) => setTags(e.target.value)} /></div>
