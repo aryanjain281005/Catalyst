@@ -99,6 +99,7 @@ Last updated: 2026-12-14
 - A dashboard without leads offers three ways to add some. The calendar has a tray for drafts without a day: drag one onto a day, or drop a post there to take it off. Tested in code, not yet looked at in a browser
 - When the Copilot can't answer, the error shows above the message box and is never saved as an answer. Lookups and drafts from that question stay in the chat. Sign-up emails use the site's own address instead of a request header. The unused second model tier is gone
 - Deleting a post or a piece of content asks once more, in place. Once a person rewrites AI text, it counts as theirs
+- Settings page: change the points for each kind of activity, how fast they fade and the most per day, and see how many leads moved between hot, warm and cold. Make, change and delete the groups campaigns are written for, with a live count
 
 ## In progress
 - Improvement plan phase 3, left to do: guard the tool result in `chat.tsx` and stop saving Copilot errors as answers, `siteUrl()` in `signUp`, a settings page for engagement points and lead groups, remove the unused `smart` model tier, confirm before deleting a post, and set `created_by` to `user` after an edit. Then phase 4, the documentation, screenshots and PDF

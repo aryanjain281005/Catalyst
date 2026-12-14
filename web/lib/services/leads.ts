@@ -50,6 +50,12 @@ export async function listLeads(db: Db, now = new Date()): Promise<ScoredLead[]>
     .sort((a, b) => (b.priority ?? -1) - (a.priority ?? -1));
 }
 
+/** Clears what the AI wrote about the scores, after something changed how they are worked out. */
+export async function forgetExplanations(db: Db) {
+  const written = (await db.list("lead_scores")).filter((s) => s.reason);
+  await Promise.all(written.map((s) => db.update("lead_scores", s.id, { reason: null, next_best_action: null, recorded: false })));
+}
+
 export type LeadDetail = { lead: ScoredLead; score: LeadScore | null; own: OwnFit | null; engaged: Engagement; activities: LeadActivity[] };
 
 export async function getLead(db: Db, id: string, now = new Date()): Promise<LeadDetail | null> {
