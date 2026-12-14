@@ -1,6 +1,5 @@
-export type Quality = "fast" | "smart";
 export type Message = { role: "user" | "assistant"; text: string };
-export type Request = { system: string; messages: Message[]; schema: Record<string, unknown>; quality: Quality; signal: AbortSignal };
+export type Request = { system: string; messages: Message[]; schema: Record<string, unknown>; signal: AbortSignal };
 
 /** A tool the model may ask for, with its arguments as JSON Schema. */
 export type ToolSpec = { name: string; description: string; parameters: Record<string, unknown> };
@@ -15,7 +14,7 @@ export type ChatReply = { text: string; calls: ToolCall[] };
 
 interface Service {
   name: string;
-  model(quality: Quality): string;
+  model(): string;
   available(): boolean;
 }
 export interface Provider extends Service {
@@ -71,11 +70,11 @@ const callId = () => `call_${crypto.randomUUID().slice(0, 8)}`;
 
 const gemini: Provider & ChatProvider = {
   name: "gemini",
-  model: (quality) => (quality === "fast" ? "gemini-3.5-flash-lite" : "gemini-3.8-flash"),
+  model: () => "gemini-3.5-flash-lite",
   available: () => Boolean(process.env.GEMINI_API_KEY),
-  async complete({ system, messages, schema, quality, signal }) {
+  async complete({ system, messages, schema, signal }) {
     const data = await post(
-      `https://generativelanguage.googleapis.com/v1beta/models/${this.model(quality)}:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${this.model()}:generateContent`,
       { "x-goog-api-key": process.env.GEMINI_API_KEY! },
       {
         systemInstruction: { parts: [{ text: system }] },
@@ -88,7 +87,7 @@ const gemini: Provider & ChatProvider = {
   },
   async chat({ system, messages, tools, signal }) {
     const data = await post(
-      `https://generativelanguage.googleapis.com/v1beta/models/${this.model("fast")}:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${this.model()}:generateContent`,
       { "x-goog-api-key": process.env.GEMINI_API_KEY! },
       {
         systemInstruction: { parts: [{ text: system }] },
@@ -110,12 +109,12 @@ const groq = (model: string): Provider & ChatProvider => ({
   name: "groq",
   model: () => model,
   available: () => Boolean(process.env.GROQ_API_KEY),
-  async complete({ system, messages, schema, quality, signal }) {
+  async complete({ system, messages, schema, signal }) {
     const data = await post(
       "https://api.groq.com/openai/v1/chat/completions",
       { authorization: `Bearer ${process.env.GROQ_API_KEY}` },
       {
-        model: this.model(quality),
+        model,
         messages: [{ role: "system", content: system }, ...messages.map((m) => ({ role: m.role, content: m.text }))],
         reasoning_effort: "low", // Long reasoning uses up the free token limit before the answer is finished.
         response_format: { type: "json_schema", json_schema: { name: "reply", strict: true, schema } },

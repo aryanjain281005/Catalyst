@@ -4,13 +4,13 @@ import type { Db } from "@/lib/data/provider";
 import type { Rejection } from "@/lib/data/types";
 import { parseReply, providerSchema } from "./json";
 import { findRecordings, NO_KEY, NOT_RECORDED, record as tape, recordingKey } from "./recorded";
-import { Busy, PROVIDERS, type ChatMessage, type ChatProvider, type ChatReply, type Message, type Provider, type Quality, type ToolSpec } from "./providers";
+import { Busy, PROVIDERS, type ChatMessage, type ChatProvider, type ChatReply, type Message, type Provider, type ToolSpec } from "./providers";
 
 const ATTEMPTS = 3;
 /** Hosting stops a request at 60 seconds, so nothing new starts after this. */
 const BUDGET_MS = 40_000;
 const LONGEST_WAIT_MS = 8_000;
-const TIMEOUT_MS: Record<Quality, number> = { fast: 15_000, smart: 40_000 };
+const TIMEOUT_MS = 15_000;
 
 /** A person is watching a chat, so switch provider sooner. Normal replies take 1 to 3 seconds. */
 const CHAT_TIMEOUT_MS = 8_000;
@@ -26,7 +26,6 @@ export type Task<T> = {
   schema: z.ZodType<T>;
   system: string;
   prompt: string;
-  quality?: Quality;
   agent?: string;
   runId?: string;
   /** Always ask again, for text a person may want a new version of. */
@@ -84,13 +83,13 @@ export async function converse(
   for (const provider of withKeys(providers, playback !== "never")) {
     const started = Date.now();
     const record = (output: unknown, ok: boolean) => db.insert("ai_generations", [{
-      kind: "copilot", provider: provider.name, model: provider.model("fast"), input_hash, output, latency_ms: Date.now() - started, ok,
+      kind: "copilot", provider: provider.name, model: provider.model(), input_hash, output, latency_ms: Date.now() - started, ok,
     }]);
     try {
       const reply = await patiently(() => provider.chat({ ...request, signal: AbortSignal.timeout(CHAT_TIMEOUT_MS) }));
       if (!reply.text && reply.calls.length === 0) throw new Error("The reply was empty");
       const [row] = await record({ text: reply.text, calls: reply.calls.map(({ name, args }) => ({ name, args })) }, true);
-      const entry = tape({ key, provider: provider.name, model: provider.model("fast"), latency_ms: Date.now() - started, output: { text: reply.text, calls: reply.calls.map(({ id, name, args }) => ({ id, name, args })) }, rejections: [] });
+      const entry = tape({ key, provider: provider.name, model: provider.model(), latency_ms: Date.now() - started, output: { text: reply.text, calls: reply.calls.map(({ id, name, args }) => ({ id, name, args })) }, rejections: [] });
       return { ...reply, recorded: false, reject: (reason: string) => refuse(row.id, reason, entry) };
     } catch (error) {
       console.error(`${provider.name} failed on copilot`, error);
@@ -109,7 +108,7 @@ export async function converse(
  * `recorded` is true when the answer is a saved one from an earlier run.
  */
 export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] = PROVIDERS): Promise<{ value: T; recorded: boolean }> {
-  const { kind, about = [], sample = false, schema, system, prompt, quality = "fast", agent = null, runId = null, fresh = false, check } = task;
+  const { kind, about = [], sample = false, schema, system, prompt, agent = null, runId = null, fresh = false, check } = task;
   const accept = (text: string) => {
     const parsed = parseReply(text, schema);
     const problem = parsed.ok ? check?.(parsed.value) : null;
@@ -152,18 +151,18 @@ export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] =
     const record = (attempts: number, output: unknown, ok: boolean) =>
       db.insert("ai_generations", [{
         rejections, caught: caught(rejections),
-        kind, agent, run_id: runId, provider: provider.name, model: provider.model(quality),
+        kind, agent, run_id: runId, provider: provider.name, model: provider.model(),
         input_hash, output, attempts, latency_ms: Date.now() - started, ok,
       }]);
     let attempt = 0;
     try {
       while (attempt < ATTEMPTS && Date.now() - begun < BUDGET_MS) {
         attempt++;
-        const text = await patiently(() => provider.complete({ system, messages, schema: jsonSchema, quality, signal: AbortSignal.timeout(TIMEOUT_MS[quality]) }));
+        const text = await patiently(() => provider.complete({ system, messages, schema: jsonSchema, signal: AbortSignal.timeout(TIMEOUT_MS) }));
         const result = accept(text);
         if (result.ok) {
           await record(attempt, result.value, true);
-          tape({ key, provider: provider.name, model: provider.model(quality), latency_ms: Date.now() - started, output: result.value, rejections });
+          tape({ key, provider: provider.name, model: provider.model(), latency_ms: Date.now() - started, output: result.value, rejections });
           return { value: result.value, recorded: false };
         }
         rejections.push({ kind: result.kind, reason: result.error.slice(0, 500) });

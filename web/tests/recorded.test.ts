@@ -32,7 +32,7 @@ async function chat({ db, business, now }: Awaited<ReturnType<typeof shop>>, mes
   let answer = "";
   const steps: string[] = [];
   for await (const e of askCopilot(db, business, { id: crypto.randomUUID(), thread_id: crypto.randomUUID(), message, lead_id }, now)) {
-    if (e.type === "answer") answer = e.text;
+    if (e.type !== "step") answer = e.text;
     else if (e.step.ok !== null) steps.push(`${e.step.name} ${e.step.ok}`);
   }
   return { answer, steps };

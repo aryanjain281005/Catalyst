@@ -8,7 +8,6 @@ import { Poster } from "@/components/app/poster";
 import { RecordedTag } from "@/components/app/recorded";
 import { Button } from "@/components/ui/button";
 import { messageOf } from "@/lib/client-api";
-import { NOT_RECORDED } from "@/lib/llm/examples";
 import type { CopilotEvent, Step, Turn } from "@/lib/copilot";
 import { ToolCard } from "./cards";
 
@@ -56,9 +55,16 @@ export function Chat({ thread, turns, suggestions, lead }: Props) {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, thread_id, message: question, lead_id: lead?.id ?? null }),
       });
       if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? "Something went wrong. Try again.");
+      let failed: Extract<CopilotEvent, { type: "failed" }> | null = null;
       for await (const e of events(response)) {
         if (e.type === "answer") change(() => ({ answer: e.text, recorded: e.recorded }));
+        else if (e.type === "failed") failed = e;
         else change((t) => ({ steps: t.steps.some((s) => s.id === e.step.id) ? t.steps.map((s) => (s.id === e.step.id ? e.step : s)) : [...t.steps, e.step] }));
+      }
+      if (failed) {
+        setError(failed.text);
+        setDraft(question);
+        if (!failed.kept) return setLive(null);
       }
       setLive((t) => (t?.id === id ? { ...t, busy: false } : t));
       // Load the saved copy, so its buttons stay in step with the rest of the app.
@@ -92,9 +98,9 @@ export function Chat({ thread, turns, suggestions, lead }: Props) {
             <h2 className="max-w-full text-3xl break-words sm:text-4xl">{t.question}</h2>
             {t.steps.map((s) => <StepView key={s.id} step={s} />)}
             <div aria-live="polite">
-              {t.answer ? <><p className="max-w-prose text-lg leading-relaxed whitespace-pre-line">{t.answer}</p>{t.recorded && t.answer !== NOT_RECORDED && <RecordedTag className="mt-2" />}</>
+              {t.answer ? <><p className="max-w-prose text-lg leading-relaxed whitespace-pre-line">{t.answer}</p>{t.recorded && <RecordedTag className="mt-2" />}</>
                 : t.id === live?.id && t.steps.every((s) => s.ok !== null) ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" aria-hidden /> Thinking…</p>
-                  : t.id !== live?.id && <p className="text-sm text-muted-foreground">This answer was cut off. Ask again to carry on.</p>}
+                  : t.id !== live?.id && <p className="text-sm text-muted-foreground">{t.steps.length > 0 ? "There is no written answer, but the results above are saved." : "This question has no answer. Ask it again if you still need one."}</p>}
             </div>
           </article>
         ))}
@@ -117,6 +123,15 @@ export function Chat({ thread, turns, suggestions, lead }: Props) {
   );
 }
 
+/** Tool results are saved as JSON. Anything else is shown as it is. */
+function pretty(result: string) {
+  try {
+    return JSON.stringify(JSON.parse(result), null, 1);
+  } catch {
+    return result;
+  }
+}
+
 function StepView({ step: s }: { step: Step }) {
   return (
     <div className="grid grid-cols-1 gap-2">
@@ -127,7 +142,7 @@ function StepView({ step: s }: { step: Step }) {
         </summary>
         <dl className="mt-2 grid gap-2 rounded-md bg-secondary/70 p-3 text-xs">
           <div><dt className="font-medium">Tool</dt><dd className="font-mono break-all">{s.name} {JSON.stringify(s.args)}</dd></div>
-          {s.result && <div><dt className="font-medium">What the AI was told</dt><dd className="max-h-48 overflow-y-auto font-mono break-words whitespace-pre-wrap">{JSON.stringify(JSON.parse(s.result), null, 1)}</dd></div>}
+          {s.result && <div><dt className="font-medium">What the AI was told</dt><dd className="max-h-48 overflow-y-auto font-mono break-words whitespace-pre-wrap">{pretty(s.result)}</dd></div>}
         </dl>
       </details>
       {s.card && <ToolCard card={s.card} />}

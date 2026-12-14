@@ -117,7 +117,9 @@ describe("copilot", () => {
     const fixed = await ask("Leads?", model(call("get_analytics", { topic: "week" }), say("You got 9999 leads."), say("It was a busy week.")));
     expect(fixed.at(-1)).toMatchObject({ text: "It was a busy week." });
     const stuck = await ask("Leads?", model(say("You got 9999 leads."), say("Really, 9999.")));
-    expect(stuck.at(-1)).toMatchObject({ text: expect.stringMatching(/couldn't put that into words/) });
+    expect(stuck.at(-1)).toMatchObject({ type: "failed", kept: false, text: expect.stringMatching(/another way/) });
+    const looked = await ask("Leads?", model(call("get_analytics", { topic: "week" }), say("You got 9999 leads."), say("Really, 9999.")));
+    expect(looked.at(-1)).toMatchObject({ type: "failed", kept: true, text: expect.stringMatching(/results shown above/) });
   });
 
   it("carries on with the next provider in the middle of a chat", async () => {
@@ -127,12 +129,16 @@ describe("copilot", () => {
     expect(second.seen[0].messages.map((x) => x.role)).toEqual(["user", "assistant", "tool"]);
   });
 
-  it("stops after a few rounds, and keeps the chat readable when the AI is down", async () => {
+  it("stops after a few rounds, and never saves an error as an answer", async () => {
     const loop = model(...Array.from({ length: 20 }, () => call("get_analytics", { topic: "week" })));
-    expect((await ask("Loop", loop)).at(-1)).toMatchObject({ text: expect.stringMatching(/more steps/) });
+    expect((await ask("Loop", loop)).at(-1)).toMatchObject({ type: "failed", kept: true, text: expect.stringMatching(/more steps/) });
     expect(loop.chat).toHaveBeenCalledTimes(6);
-    expect((await ask("Hello?", model(new Error("down")))).at(-1)).toMatchObject({ text: expect.stringMatching(/busy/) });
-    expect((await getThread(db, thread_id)).map((t) => t.answer.length > 0)).toEqual([true, true]);
+    expect((await ask("Hello?", model(new Error("down")))).at(-1)).toMatchObject({ type: "failed", kept: false, text: expect.stringMatching(/busy/) });
+    // The lookups stay. The question that led to nothing is gone, so the next one isn't answered together with it.
+    expect((await getThread(db, thread_id)).map((t) => [t.question, t.steps.length, t.answer])).toEqual([["Loop", 6, ""]]);
+    const next = model(say("Hi."));
+    await ask("Hi", next);
+    expect(next.seen[0].messages.filter((x) => x.role === "user").map((x) => x.text)).toEqual(["Loop", "Hi"]);
   });
 
   it("remembers recent turns with their tool results, and drops calls that never finished", async () => {

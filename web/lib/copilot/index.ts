@@ -25,7 +25,9 @@ export type Ask = z.output<typeof askSchema>;
 
 export type Step = { id: string; label: string; name: string; args: Record<string, unknown>; ok: boolean | null; ms: number; result: string; card: Card | null };
 export type Turn = { id: string; question: string; steps: Step[]; answer: string; recorded: boolean };
-export type CopilotEvent = { type: "step"; step: Step } | { type: "answer"; text: string; recorded: boolean };
+export type CopilotEvent = { type: "step"; step: Step } | { type: "answer"; text: string; recorded: boolean }
+  /** No answer came. `kept` is true when lookups or drafts from this question were saved. The message itself never is. */
+  | { type: "failed"; text: string; kept: boolean };
 
 // --- Reading chats --------------------------------------------------------
 
@@ -59,10 +61,12 @@ export function replay(rows: CopilotMessage[]): ChatMessage[] {
   const starts = rows.flatMap((r, i) => (r.role === "user" ? [i] : []));
   const remembered = starts.at(-REMEMBERED_TURNS) ?? 0;
   const full = starts.at(-FULL_TURNS) ?? 0;
+  // A question nobody answered would make the model answer two at once.
+  const ignored = new Set(rows.flatMap((r, i) => (r.role === "user" && (rows[i + 1]?.role ?? "user") === "user" ? [r.id] : [])));
   const answered = new Set(rows.filter((r) => r.role === "tool").map((r) => r.tool_calls[0].id));
   return rows.slice(remembered).flatMap((r, i): ChatMessage[] => {
     const recent = i + remembered >= full;
-    if (r.role === "user") return [{ role: "user", text: r.content }];
+    if (r.role === "user") return ignored.has(r.id) ? [] : [{ role: "user", text: r.content }];
     if (r.role === "tool") return recent ? [{ role: "tool", id: r.tool_calls[0].id, name: r.tool_calls[0].name, result: r.content }] : [];
     // A call whose result never got saved would make the provider reject the whole chat.
     const calls = recent ? r.tool_calls.filter((c) => answered.has(c.id)).map(({ id, name, args, signature }) => ({ id, name, args, signature })) : [];
@@ -139,11 +143,13 @@ export async function* askCopilot(
   let corrected = false;
   let recorded = false;
   let answer = "";
+  let failure = "";
+  let kept = false;
   try {
-    for (let round = 0; !answer; round++) {
+    for (let round = 0; !answer && !failure; round++) {
       const late = round >= MAX_ROUNDS || Date.now() - began > BUDGET_MS;
       if (late) {
-        answer = "This took more steps than I can do at once. What I found so far is above. Ask me to carry on from there.";
+        failure = "This took more steps than I can do at once. What I found so far is above. Ask me to carry on from there.";
         break;
       }
       const reply = await converse(db, {
@@ -161,7 +167,8 @@ export async function* askCopilot(
           messages.push({ role: "assistant", text, calls: [] }, { role: "user", text: `Correct your answer. ${problem} Reply with the corrected answer only.` });
           continue;
         }
-        answer = problem ? "I couldn't put that into words reliably, so please go by the results shown above." : text;
+        if (problem) failure = `The AI couldn't put that into words reliably. ${kept ? "Go by the results shown above." : "Try asking it another way."}`;
+        else answer = text;
         break;
       }
       messages.push({ role: "assistant", text, calls: reply.calls });
@@ -173,14 +180,20 @@ export async function* askCopilot(
         const { ok, tell, card } = await runTool({ db, business, now, said, providers: writers }, call.name, call.args);
         const result = JSON.stringify(tell);
         const row = await save({ role: "tool", content: result, tool_calls: [{ id: call.id, name: call.name, args: call.args, ok, ms: Date.now() - started, card }] });
+        kept = true;
         messages.push({ role: "tool", id: call.id, name: call.name, result });
         yield { type: "step", step: await toStep(db, row) };
       }
     }
   } catch (error) {
-    // The chat stays readable, and whatever was already prepared is kept.
-    answer = error instanceof AiUnavailable ? error.message : "Something went wrong on our side. Anything shown above was saved.";
+    failure = error instanceof AiUnavailable ? error.message : `Something went wrong on our side.${kept ? " What is shown above was saved." : " Try again."}`;
     if (!(error instanceof AiUnavailable)) console.error(error);
+  }
+  if (failure) {
+    // What was looked up or drafted stays in the chat. A question that led to nothing doesn't.
+    if (!kept) await db.remove("copilot_messages", id);
+    yield { type: "failed", text: failure, kept };
+    return;
   }
   await save({ role: "assistant", content: answer, recorded });
   yield { type: "answer", text: answer, recorded };

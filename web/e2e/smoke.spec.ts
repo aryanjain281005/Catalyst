@@ -33,7 +33,7 @@ test("a visitor can go from the front page to a planned campaign", async ({ page
     await page.goto("/copilot");
     await page.getByRole("button", { name: "Which campaign made the most money?" }).click();
     await expect(page.getByRole("heading", { name: "Campaign results" })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText("This answer was cut off")).toHaveCount(0);
+    await expect(page.getByText("There is no written answer")).toHaveCount(0);
   });
 
   await test.step("four agents build a campaign, and launching fills the calendar", async () => {

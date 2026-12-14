@@ -16,7 +16,7 @@ export const POST = route(async ({ db, business }, request) => {
         for await (const event of events) controller.enqueue(line(event));
       } catch (error) {
         console.error(error);
-        controller.enqueue(line({ type: "answer", text: "Something went wrong on our side. Reload the page to see what was saved." }));
+        controller.enqueue(line({ type: "failed", text: "Something went wrong on our side. Reload the page to see what was saved.", kept: true }));
       }
       controller.close();
     },

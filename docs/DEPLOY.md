@@ -31,7 +31,7 @@ This lets visitors open the sample business without an account. Each one gets a 
 | `SUPABASE_URL` | Your project address |
 | `SUPABASE_PUBLISHABLE_KEY` | The publishable key. Never the secret one |
 | `SUPABASE_SECRET_KEY` | The secret key. Only the server uses it, for scheduled sending and public enquiry forms |
-| `SITE_URL` | Your Vercel address, such as `https://your-site.vercel.app`. Form links and QR codes use it |
+| `SITE_URL` | Your Vercel address, such as `https://your-site.vercel.app`. Form links, QR codes and sign-up emails use it |
 | `CRON_SECRET` | Long random text. Make it with `openssl rand -hex 32` |
 | `GEMINI_API_KEY`, `GROQ_API_KEY` | Your free keys |
 | `ML_SERVICE_URL` | The Render address, with no slash at the end |

@@ -7,6 +7,7 @@ import { isDemoMode } from "@/lib/env";
 import { allowGuest } from "@/lib/limits";
 import { supabaseBusinessStore } from "@/lib/data/supabase";
 import { createSampleBusiness } from "@/lib/services/business";
+import { siteUrl } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthState = { error?: string; notice?: string; email?: string; name?: string };
@@ -38,10 +39,9 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   if (!name) return { error: "Enter your name", email };
   const parsed = credentials.safeParse({ email, password: form.get("password") });
   if (!parsed.success) return { error: parsed.error.issues[0].message, email, name };
-  const origin = (await headers()).get("origin") ?? "http://localhost:3000";
   const { data, error } = await (await createClient()).auth.signUp({
     ...parsed.data,
-    options: { data: { full_name: name }, emailRedirectTo: `${origin}/auth/callback` },
+    options: { data: { full_name: name }, emailRedirectTo: `${await siteUrl()}/auth/callback` },
   });
   if (error) return { error: error.message, email, name };
   if (!data.session) return { notice: `We sent a confirmation link to ${email}. Open it in this browser to continue.` };

@@ -36,8 +36,7 @@ type Shop = Awaited<ReturnType<typeof shop>>;
 
 async function chat({ db, business, now }: Shop, message: string, lead_id: string | null = null) {
   let answer = "";
-  for await (const e of askCopilot(db, business, { id: crypto.randomUUID(), thread_id: crypto.randomUUID(), message, lead_id }, now)) if (e.type === "answer") answer = e.text;
-  if (/AI is busy|went wrong|more steps|reliably|recorded examples/.test(answer)) throw new Error(answer);
+  for await (const e of askCopilot(db, business, { id: crypto.randomUUID(), thread_id: crypto.randomUUID(), message, lead_id }, now)) if (e.type === "failed") throw new Error(e.text); else if (e.type === "answer") answer = e.text;
   return answer;
 }
 async function campaign({ db, business, now }: Shop, input: unknown) {
