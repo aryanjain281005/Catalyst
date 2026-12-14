@@ -28,7 +28,7 @@ export default function Home() {
           <div className="mt-8 grid grid-cols-1 items-center gap-12 lg:mt-12 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
             <div>
               <h1 className="text-[clamp(3.75rem,1.6rem+8.6vw,9.75rem)] leading-[0.82]">Know who to call first</h1>
-              <p className="mt-8 max-w-lg text-xl leading-snug">GrowthLoop scores every lead, writes the follow-up, builds the campaign and shows what earned money. Made for small businesses without a marketing team.</p>
+              <p className="mt-8 max-w-lg text-xl leading-snug">Catalyst scores every lead, writes the follow-up, builds the campaign and shows what earned money. Made for small businesses without a marketing team.</p>
               <div className="mt-8"><Link href="/dashboard" className={solid}>Open the dashboard</Link></div>
             </div>
             <Mixer />
@@ -38,6 +38,7 @@ export default function Home() {
 
       <section aria-labelledby="steps" className="mx-auto max-w-[90rem] px-4 py-20 sm:px-8 lg:px-12 lg:py-28">
         <h2 id="steps" className="max-w-4xl text-[clamp(2.75rem,1.8rem+4vw,6rem)] leading-[0.88]">One loop, from first hello to paid order</h2>
+        <p className="mt-6 max-w-xl text-lg">A catalyst speeds up a reaction without taking it over. AI does the legwork at every step, and you make every decision.</p>
         <ol className="mt-12 grid grid-cols-1 overflow-hidden rounded-lg sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((s) => (
             <li key={s.name} className={`flex flex-col justify-between gap-12 p-6 last:sm:max-lg:col-span-2 last:lg:col-span-2 lg:min-h-72 ${s.ink}`}>

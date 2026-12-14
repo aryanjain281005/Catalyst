@@ -1,5 +1,7 @@
 # Progress
 
+The product is called Catalyst. Until 14 December 2026 it was called GrowthLoop, so older commits and the Supabase project still use that name.
+
 Last updated: 2026-12-14
 
 ## Done
@@ -81,6 +83,7 @@ Last updated: 2026-12-14
 
 ### Improvement plan, phase 1: critical fixes
 - Fit no longer treats unknown website data as zero. Website numbers can be empty in the database, and a lead without them is scored by a second model that uses only the lead source (held-out ROC-AUC 0.642, in `ml/reports/metrics.json`). The lead page says what each score is based on, and code rejects AI text about website behaviour nobody measured. Leads added by hand in the keyless demo get this model's real recorded score. 174 web tests and 23 scoring service tests
+- Renamed the product to Catalyst everywhere, matching the repository
 
 ## In progress
 - Nothing

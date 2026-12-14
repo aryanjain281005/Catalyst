@@ -1,5 +1,5 @@
 ---
-title: GrowthLoop
+title: Catalyst
 subtitle: AI-powered business growth and marketing automation
 ---
 
@@ -7,7 +7,7 @@ SVC Tech AI Buildathon 2026, Problem Statement 02
 
 ## 1. Project Overview
 
-GrowthLoop helps a small business turn enquiries into orders. It collects leads, works out which ones deserve attention today, writes the follow-ups, plans campaigns, writes the posts and shows what earned money.
+Catalyst helps a small business turn enquiries into orders. It collects leads, works out which ones deserve attention today, writes the follow-ups, plans campaigns, writes the posts and shows what earned money.
 
 What makes it different is that these are not seven separate tools. They share one set of records and form one loop:
 
@@ -15,14 +15,14 @@ What makes it different is that these are not seven separate tools. They share o
 
 On top sits the Growth Copilot, a chat that can search those same records and prepare work. Ask it to "write follow-ups for my two hottest quiet leads" and it finds the leads, reads their history, writes the messages and shows them with an approve button.
 
-Two rules hold everywhere:
+The name is the idea: a catalyst speeds up a reaction without taking it over. Two rules hold everywhere:
 
 - **A person decides.** AI output is always a draft. Nothing is scheduled, launched or sent until the owner clicks.
 - **AI may not invent facts.** Code checks what the AI writes before anyone sees it, and sends it back when it contains a made-up price, number or promise.
 
 The demo business is IMPOSTER, a sample shop that prints custom posters. All its leads, orders and results are invented and labelled as demo data.
 
-| Required feature | Where it is in GrowthLoop |
+| Required feature | Where it is in Catalyst |
 |---|---|
 | Intelligent lead management | Leads: table, board, CSV import, record with timeline |
 | AI lead scoring | Fit, Engagement and Priority scores, with reasons |
@@ -48,7 +48,7 @@ The task is to build one platform that manages leads, scores them, automates fol
 
 ## 3. Proposed Solution
 
-GrowthLoop starts with a **business profile**: products, prices, audience, tone and sample lines. Every AI feature works from it.
+Catalyst starts with a **business profile**: products, prices, audience, tone and sample lines. Every AI feature works from it.
 
 **Capture.** Leads are added by hand or imported from a CSV, with a preview, duplicate detection and errors listed by row. They appear as a table with filters and as a drag-and-drop board.
 

@@ -15,7 +15,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     <main className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
       <section className="relative isolate hidden overflow-hidden bg-yellow p-12 text-key lg:flex lg:flex-col lg:justify-between">
         <span className="halftone absolute right-0 bottom-0 -z-10 aspect-square h-[80%] text-[#ffb800]" aria-hidden />
-        <Link href="/" aria-label="GrowthLoop front page" className="w-fit"><Logo /></Link>
+        <Link href="/" aria-label="Catalyst front page" className="w-fit"><Logo /></Link>
         <ScoreDiscs fit={82} engagement={54} priority={71} className="my-8" />
         <div>
           <h1>Know who to call first</h1>

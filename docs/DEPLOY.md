@@ -1,4 +1,4 @@
-# Put GrowthLoop online
+# Put Catalyst online
 
 Everything here uses free plans. You need a GitHub, Vercel, Render and Supabase account.
 

@@ -40,11 +40,11 @@ export function createDemoStore(now = new Date()): Store {
 
 // Kept on globalThis so edits survive hot reloads. Restarting the app resets it,
 // and so does adding a table while the app is running.
-const globals = globalThis as { growthloopDemo?: Store };
+const globals = globalThis as { catalystDemo?: Store };
 export function demoStore() {
-  const current = globals.growthloopDemo;
+  const current = globals.catalystDemo;
   if (current && INSERT_ORDER.every((table) => table in current.data)) return current;
-  return (globals.growthloopDemo = createDemoStore());
+  return (globals.catalystDemo = createDemoStore());
 }
 
 export function demoBusinessStore(store: Store): BusinessStore {

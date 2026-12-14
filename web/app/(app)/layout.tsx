@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[4.5rem_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)]">
       <aside className="flex items-center justify-between gap-6 bg-sidebar px-4 py-3 text-sidebar-foreground md:sticky md:top-0 md:h-dvh md:flex-col md:items-stretch md:justify-start md:py-6 md:pr-0 md:pl-3 lg:pl-4">
-        <Link href="/" aria-label="GrowthLoop front page" className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-key md:pl-1"><Logo mark /></Link>
+        <Link href="/" aria-label="Catalyst front page" className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-key md:pl-1"><Logo mark /></Link>
         <div className="hidden md:block"><Rail /></div>
         <div className="truncate pr-1 text-right text-sm font-medium md:hidden">{business.name}</div>
         <div className="mt-auto hidden pl-3.5 text-sm lg:block">

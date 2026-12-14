@@ -1,4 +1,4 @@
-# Phase 0 plan: GrowthLoop (working title)
+# Phase 0 plan: Catalyst
 
 SVC Buildathon 2026, Problem Statement 02. Status: **approved 2026-12-14**. Progress is tracked in [PROGRESS.md](PROGRESS.md).
 

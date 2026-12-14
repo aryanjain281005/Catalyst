@@ -24,7 +24,7 @@ SOURCE_MODEL = xgb.Booster(model_file=ML / "artifacts/source-model.json")
 
 Basis = Literal["website_and_source", "source_only"]
 
-app = FastAPI(title="GrowthLoop Fit score", version=INFO["model_version"])
+app = FastAPI(title="Catalyst Fit score", version=INFO["model_version"])
 
 
 class LeadFacts(BaseModel):

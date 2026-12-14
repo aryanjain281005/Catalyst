@@ -1,4 +1,4 @@
-# GrowthLoop
+# Catalyst
 
 AI-powered business growth and marketing automation for small businesses. Built for the SVC Tech AI Buildathon 2026, Problem Statement 02.
 
@@ -58,7 +58,7 @@ Every screen also works on a phone, with the main screens on a bar at the bottom
 
 ![System architecture](docs/images/architecture.png)
 
-The full write-up is in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md), also as a [PDF](docs/GrowthLoop-Documentation.pdf).
+The full write-up is in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md), also as a [PDF](docs/Catalyst-Documentation.pdf).
 
 ### Lead scoring
 

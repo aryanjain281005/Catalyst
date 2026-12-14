@@ -6,7 +6,7 @@ import "./globals.css";
 const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"] });
 
 export const metadata: Metadata = {
-  title: { default: "GrowthLoop", template: "%s | GrowthLoop" },
+  title: { default: "Catalyst", template: "%s | Catalyst" },
   description: "Capture leads, score them, follow up and run campaigns in one connected loop.",
 };
 
