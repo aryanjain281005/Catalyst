@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DownloadCsv } from "@/components/app/download-csv";
 import { Poster } from "@/components/app/poster";
 import { buttonVariants } from "@/components/ui/button";
 import { requireContext } from "@/lib/context";
@@ -18,7 +19,8 @@ export default async function CampaignsPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1>Campaigns</h1>
-          <p className="mt-2 max-w-prose text-muted-foreground">Pick a group of leads and a goal. Four AI agents plan, research, write and review the campaign for you.</p>
+          <p className="mt-2 max-w-prose text-muted-foreground">Pick a group of leads and a goal. Five AI agents plan, research, write, review and brief the posters for you.</p>
+          {campaigns.length > 0 && <p className="mt-2"><DownloadCsv href="/api/export/campaigns">Download results as CSV</DownloadCsv></p>}
         </div>
         <Link href="/campaigns/new" className={buttonVariants({ size: "lg" })}>New campaign</Link>
       </header>

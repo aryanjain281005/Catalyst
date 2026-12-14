@@ -4,6 +4,7 @@ import { Columns3, Rows3, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { DownloadCsv } from "@/components/app/download-csv";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -19,6 +20,10 @@ import { LeadsTable } from "./leads-table";
 
 const EMPTY = { q: "", status: "open", source: "", band: "" } as const;
 const DEFAULTS = { view: "table", ...EMPTY, page: 1, show: 25 };
+
+/** Only what differs from the default, to keep addresses short. */
+const toParams = (filters: LeadFilters) =>
+  new URLSearchParams(Object.entries(filters).filter(([k, v]) => v !== DEFAULTS[k as keyof typeof DEFAULTS]).map(([k, v]) => [k, String(v)]));
 
 export function LeadsView({ data, campaigns, filters: current }: { data: LeadPage; campaigns: CampaignChoice[]; filters: LeadFilters }) {
   const router = useRouter();
@@ -43,7 +48,7 @@ export function LeadsView({ data, campaigns, filters: current }: { data: LeadPag
   const set = (patch: Partial<LeadFilters>) => {
     const next = { ...filters, page: 1, show: DEFAULTS.show, ...patch };
     setFilters(next);
-    const params = new URLSearchParams(Object.entries(next).filter(([k, v]) => v !== DEFAULTS[k as keyof typeof DEFAULTS]).map(([k, v]) => [k, String(v)]));
+    const params = toParams(next);
     clearTimeout(timer.current);
     const go = () => { setTyping(false); startLoading(() => router.replace(params.size ? `/leads?${params}` : "/leads", { scroll: false })); };
     if (patch.q) { setTyping(true); timer.current = setTimeout(go, 250); } else go();
@@ -101,9 +106,10 @@ export function LeadsView({ data, campaigns, filters: current }: { data: LeadPag
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1>{data.hot} hot leads, {data.total} in all</h1>
-          <p className="mt-2 text-muted-foreground" aria-live="polite">
-            Showing {data.found === data.total ? "everyone" : data.found}, highest priority first
-          </p>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
+            <p aria-live="polite">Showing {data.found === data.total ? "everyone" : data.found}, highest priority first</p>
+            {data.found > 0 && <DownloadCsv href={`/api/export/leads?${toParams(current)}`}>Download {data.found === data.total ? "all" : `these ${data.found}`} as CSV</DownloadCsv>}
+          </div>
         </div>
         <div className="flex flex-wrap gap-2"><ImportLeads /><PasteChat campaigns={campaigns} /><AddLead campaigns={campaigns} /></div>
       </header>

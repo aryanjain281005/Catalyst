@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DownloadCsv } from "@/components/app/download-csv";
 import { DraftButton } from "@/components/followups/draft-button";
 import { SendDue } from "@/components/followups/send-due";
 import { SequenceCard } from "@/components/followups/sequence-card";
@@ -30,6 +31,7 @@ export default async function FollowupsPage({ searchParams }: PageProps<"/follow
       <header>
         <h1>{tab === "ready" && board.ready.length > 0 ? `${board.ready.length} follow-up${board.ready.length === 1 ? "" : "s"} to send now` : board.drafts.length > 0 ? `${board.drafts.length} follow-up${board.drafts.length === 1 ? "" : "s"} to approve` : "No follow-ups to approve"}</h1>
         <p className="mt-2 max-w-prose text-muted-foreground">AI writes, you approve. Send an approved message from WhatsApp or your email app with one click, and it shows on the lead&rsquo;s timeline. <Link href="/followups/tests" className="font-semibold text-primary underline-offset-4 hover:underline">Compare two versions of a message</Link></p>
+        <p className="mt-2"><DownloadCsv href="/api/export/followups">Download all follow-ups as CSV</DownloadCsv></p>
       </header>
       <div className="grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-label={TABS[tab].name} className="grid grid-cols-1 content-start gap-4">

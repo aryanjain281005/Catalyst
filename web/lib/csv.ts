@@ -30,6 +30,18 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
+/** A cell starting with one of these runs as a formula in a spreadsheet. Phone numbers and negative numbers are safe. */
+const FORMULA = /^[=+\-@\t\r]/;
+const PLAIN_NUMBER = /^[+-]?[\d\s().-]*\d[\d\s().-]*$/;
+
+/** Writes CSV text. Text that would run as a formula is marked as text with a leading '. */
+export const toCsv = (headings: string[], rows: (string | number | null | undefined)[][]) =>
+  [headings, ...rows].map((row) => row.map((v) => {
+    const text = String(v ?? "");
+    const safe = typeof v === "string" && FORMULA.test(text) && !PLAIN_NUMBER.test(text) ? `'${text}` : text;
+    return /[",\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+  }).join(",")).join("\r\n");
+
 export const IMPORT_FIELDS = {
   name: ["name", "full name", "lead name", "customer", "customer name"],
   email: ["email", "email address", "e-mail", "mail"],
@@ -73,7 +85,7 @@ export function readLeads(text: string): { columns: ImportField[]; rows: Record<
   const rows = body.map((cells) => {
     const row: Record<string, unknown> = {};
     for (const [field, index] of at) {
-      const value = (cells[index] ?? "").trim();
+      const value = (cells[index] ?? "").trim().replace(/^'(?=[=+\-@])/, ""); // Our own export marks such text.
       if (field === "source") {
         const name = tidy(value);
         const source = SOURCE_NAMES[name] ?? name;
