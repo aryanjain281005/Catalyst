@@ -14,6 +14,7 @@ import { nextStep, startRun, startRunSchema } from "@/lib/services/campaigns";
 import { chatSchema, readChat } from "@/lib/services/chat-intake";
 import { contentRequestSchema, createContent } from "@/lib/services/content";
 import { draftFollowups } from "@/lib/services/followups";
+import { writeBriefs } from "@/lib/services/posters";
 import { explainLead, listLeads } from "@/lib/services/leads";
 import { suggestCaptions, TWEAKS } from "@/lib/services/posts";
 
@@ -70,7 +71,11 @@ async function main() {
       await campaign(s, { segment_id: segment.id, goal, budget, days, platforms });
     }],
     ["chat example", async (s) => console.log("   ", JSON.stringify(await readChat(s.db, s.business, chatSchema.parse({ text: CHAT_EXAMPLE }))))],
-    ...CONTENT_EXAMPLES.map((c): [string, (s: Shop) => Promise<unknown>] => [`content ${c.type} ${c.topic}`, (s) => createContent(s.db, s.business, contentRequestSchema.parse(c), s.now)]),
+    ...CONTENT_EXAMPLES.map((c): [string, (s: Shop) => Promise<unknown>] => [`content ${c.type} ${c.topic}`, async (s) => {
+      const item = await createContent(s.db, s.business, contentRequestSchema.parse(c), s.now);
+      if (c.type === "social") await writeBriefs(s.db, s.business, { content_item_id: item.id });
+    }]),
+    ...posts.map((p): [string, (s: Shop) => Promise<unknown>] => [`brief ${p.platform} ${p.caption.slice(0, 20)}`, (s) => writeBriefs(s.db, s.business, { post_ids: [p.id] })]),
     ...posts.flatMap((p) => (Object.keys(TWEAKS) as (keyof typeof TWEAKS)[]).map((tweak): [string, (s: Shop) => Promise<unknown>] =>
       [`captions ${p.platform} ${tweak} ${p.caption.slice(0, 20)}`, (s) => suggestCaptions(s.db, s.business, p.id, { caption: p.caption, tweak })])),
     ...COPILOT_EXAMPLES.map((q): [string, (s: Shop) => Promise<unknown>] => [`copilot ${q}`, async (s) => {

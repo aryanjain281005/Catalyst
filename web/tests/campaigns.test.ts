@@ -24,6 +24,8 @@ const draft = { posts: [post(0), post(2), post(4)], email: { subject: "Your fest
 const approved = { approved: true, summary: "On brief.", fixes: [] };
 const rejected = { approved: false, summary: "Two posts repeat.", fixes: [{ where: "Post 2", problem: "Same idea as post 1", fix: "Use a new angle" }] };
 
+const briefs = { briefs: ["Wall one", "Wall two", "Wall three"].map((headline, i) => ({ post: i + 1, subject: "A club wall full of posters", layout: "Picture on top, words below", colours: [{ colour: "#e0146c", use: "background" }, { colour: "#ffffff", use: "words" }], headline, small_text: "" })) };
+
 let db: Db;
 let business: Business;
 beforeEach(async () => {
@@ -96,14 +98,15 @@ describe("researcher's facts", () => {
 });
 
 describe("campaign run", () => {
-  it("goes through four agents and saves drafts only", async () => {
+  it("goes through five agents and saves drafts only", async () => {
     const run = (await start())!;
-    const view = await runAll(run.id, says(plan, research, draft, approved));
-    expect(view.steps.map((s) => s.agent)).toEqual(["supervisor", "researcher", "writer", "reviewer"]);
+    const view = await runAll(run.id, says(plan, research, draft, approved, briefs));
+    expect(view.steps.map((s) => s.agent)).toEqual(["supervisor", "researcher", "writer", "reviewer", "designer"]);
     expect(view.run).toMatchObject({ status: "completed", revision_count: 0 });
     const campaign = (await getCampaign(db, view.run.campaign_id!))!;
     expect(campaign.campaign).toMatchObject({ name: "Fest walls", status: "draft", starts_on: "2026-12-15", ends_on: "2026-12-24", created_by: "ai" });
     expect(campaign.posts.map((p) => p.status)).toEqual(["draft", "draft", "draft"]);
+    expect(campaign.posts.map((p) => [p.caption, p.poster_brief!.headline])).toEqual([["Posters for day 0", "Wall one"], ["Posters for day 2", "Wall two"], ["Posters for day 4", "Wall three"]]);
     expect(campaign.items.map((i) => i.type).sort()).toEqual(["ad", "email", "social", "social", "social"]);
   });
 
@@ -117,6 +120,13 @@ describe("campaign run", () => {
     const asked = (provider.complete.mock.calls as unknown as [{ messages: { text: string }[] }][])[3][0].messages[0].text;
     for (const part of ["assignment", "brief", "findings", "facts", "draft"]) expect(JSON.parse(asked), part).toHaveProperty(part);
     expect((await getCampaign(db, view.run.campaign_id!))!.brief.review).toMatchObject({ approved: false, revisions: 1 });
+  });
+
+  it("saves the campaign even when the posters can't be briefed", async () => {
+    const run = (await start())!;
+    const view = await runAll(run.id, says(plan, research, draft, approved));
+    expect(view.run.status).toBe("completed");
+    expect((await getCampaign(db, view.run.campaign_id!))!.posts.map((p) => p.poster_brief)).toEqual([null, null, null]);
   });
 
   it("stays on the same step after a failure, so it can be retried", async () => {
@@ -156,8 +166,8 @@ describe("campaign run", () => {
 describe("two tabs at once", () => {
   it("save one campaign, and launch it once", async () => {
     const run = (await start())!;
-    const provider = says(plan, plan, research, research, draft, draft, approved, approved);
-    for (let i = 0; i < 4; i++) await Promise.all([nextStep(db, business, run.id, now, [provider]), nextStep(db, business, run.id, now, [provider])]);
+    const provider = says(plan, plan, research, research, draft, draft, approved, approved, briefs, briefs);
+    for (let i = 0; i < 5; i++) await Promise.all([nextStep(db, business, run.id, now, [provider]), nextStep(db, business, run.id, now, [provider])]);
     const done = (await getRun(db, run.id))!.run;
     expect(done).toMatchObject({ status: "completed", current_step: "done" });
     const saved = (await db.list("campaigns")).filter((c) => c.name === plan.name);
@@ -170,7 +180,7 @@ describe("two tabs at once", () => {
 describe("best time", () => {
   const past = (hour: string, reach: number): SocialPost => ({
     id: "", business_id: "", created_at: "", content_item_id: null, campaign_id: null, platform: "instagram", caption: "", hashtags: [],
-    scheduled_at: new Date(`2026-12-01T${hour}:30:00+05:30`).toISOString(), time_reason: null, status: "posted_mock", metrics: { reach }, created_by: "demo", recorded: false,
+    scheduled_at: new Date(`2026-12-01T${hour}:30:00+05:30`).toISOString(), time_reason: null, poster_brief: null, status: "posted_mock", metrics: { reach }, created_by: "demo", recorded: false,
   });
   it("picks the hour that reached most, and needs two posts to trust it", () => {
     expect(bestTime("instagram", [past("19", 900), past("19", 1100), past("10", 400), past("21", 1200)])).toMatchObject({ hour: 19, minute: 30, reason: expect.stringContaining("1,000") });

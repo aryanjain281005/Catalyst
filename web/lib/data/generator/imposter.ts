@@ -19,5 +19,6 @@ export const IMPOSTER: BusinessInput = {
   tone: "Playful, direct and a little cheeky. Short sentences. Never pushy.",
   voice_examples: "Your wall called. It's bored.\nSend us the pic. We'll make it poster-worthy.",
   language: "english",
+  brand_colours: ["#e0146c", "#00a0dc", "#ffd400", "#3520a8", "#15103d", "#ffffff"],
   is_demo: true,
 };

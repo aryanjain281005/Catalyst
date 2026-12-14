@@ -41,6 +41,8 @@ export type Business = {
   tone: string;
   voice_examples: string;
   language: Language;
+  /** Six-digit colour codes, like #e0146c. */
+  brand_colours: string[];
   is_demo: boolean;
   /** The address of its public enquiry form: /f/<public_slug>. */
   public_slug: string;
@@ -63,7 +65,7 @@ export type Campaign = Base & {
   created_by: CreatedBy;
 };
 
-export const AGENTS = ["supervisor", "researcher", "writer", "reviewer"] as const;
+export const AGENTS = ["supervisor", "researcher", "writer", "reviewer", "designer"] as const;
 export type Agent = (typeof AGENTS)[number];
 /** One pass of the campaign agents. What each agent said is in ai_generations, under this run's id. */
 export type CampaignRun = Base & {
@@ -206,6 +208,12 @@ export type ContentItem = Base & Writing & {
   created_by: CreatedBy;
 };
 
+/** Notes for making a post's picture. `caption` is the one it was written for. */
+export type PosterBrief = {
+  subject: string; layout: string; colours: { colour: string; use: string }[];
+  headline: string; small_text: string; caption: string; recorded: boolean;
+};
+
 export type SocialPost = Base & Writing & {
   content_item_id: string | null;
   campaign_id: string | null;
@@ -214,6 +222,7 @@ export type SocialPost = Base & Writing & {
   hashtags: string[];
   scheduled_at: string | null;
   time_reason: string | null;
+  poster_brief: PosterBrief | null;
   status: "draft" | "approved" | "scheduled" | "due" | "posted" | "posted_mock";
   metrics: { reach?: number; likes?: number; comments?: number; clicks?: number };
   created_by: CreatedBy;

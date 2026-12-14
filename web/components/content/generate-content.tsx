@@ -32,7 +32,9 @@ export function GenerateContent({ campaigns, language: usual }: { campaigns: { i
       setError("");
       start(async () => {
         try {
-          await api("/api/content/generate", "POST", { type, topic: form.get("topic"), platforms: form.getAll("platform"), campaign_id: form.get("campaign") || null, language });
+          const item = await api<{ id: string }>("/api/content/generate", "POST", { type, topic: form.get("topic"), platforms: form.getAll("platform"), campaign_id: form.get("campaign") || null, language });
+          // The posts are saved by now. A brief that fails can be written later from the post.
+          if (type === "social") await api("/api/posts/briefs", "POST", { content_item_id: item.id }).catch(() => null);
           toast.success("Draft ready");
           router.push("/content");
           router.refresh();

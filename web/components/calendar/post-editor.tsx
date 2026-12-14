@@ -1,6 +1,7 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { CopyButtons } from "@/components/app/copy-buttons";
 import { DeleteButton } from "@/components/app/delete-button";
@@ -17,6 +18,7 @@ import { label, when } from "@/lib/format";
 import { isPlanned, isPosted } from "@/lib/status";
 import { fromIndiaInput, toIndiaInput } from "@/lib/time";
 import { PostPreview, PostStatus } from "./platform";
+import { PosterBriefPanel } from "./poster-brief";
 
 const TWEAKS = { shorter: "Shorter", punchier: "Stronger opening", question: "End with a question", clearer: "Plainer" } as const;
 const X_LIMIT = 280;
@@ -41,6 +43,8 @@ function Editor({ post: opened, name, onClose }: { post: SocialPost; name: strin
   const [error, setError] = useState("");
   const [pending, run] = useAction();
   const [thinking, think] = useTransition();
+  const [briefing, brief] = useTransition();
+  const router = useRouter();
   const hashtags = tags.split(/[\s,]+/).filter(Boolean).map((t) => (t.startsWith("#") ? t : `#${t}`));
   const posted = isPosted(post);
   const length = [caption, ...hashtags].join(" ").length;
@@ -55,6 +59,17 @@ function Editor({ post: opened, name, onClose }: { post: SocialPost; name: strin
     const scheduled_at = !time ? null : post.scheduled_at && time === toIndiaInput(post.scheduled_at) ? post.scheduled_at : fromIndiaInput(time);
     change({ action: "save", caption, hashtags, scheduled_at, approve }, approve ? "Approved and scheduled" : "Post saved");
   };
+  /** The brief is written for the words on screen, so those are saved first. */
+  const writeBrief = () => brief(async () => {
+    setError("");
+    try {
+      if (caption !== post.caption) await api(`/api/posts/${post.id}`, "PATCH", { action: "save", caption, hashtags, scheduled_at: post.scheduled_at, approve: false });
+      setPost((await api<SocialPost[]>("/api/posts/briefs", "POST", { post_ids: [post.id] }))[0]);
+      router.refresh();
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  });
   const suggest = (tweak: keyof typeof TWEAKS) => think(async () => {
     setError("");
     try {
@@ -110,11 +125,12 @@ function Editor({ post: opened, name, onClose }: { post: SocialPost; name: strin
               <div className="grid gap-2"><Label htmlFor="post-time">Date and time in India{post.status === "draft" && ", empty for later"}</Label><Input id="post-time" type="datetime-local" value={time} onChange={(e) => setTime(e.target.value)} /></div>
             </>
           )}
+          <PosterBriefPanel brief={post.poster_brief} platform={post.platform} caption={caption} writing={briefing} locked={posted} onWrite={writeBrief} />
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </div>
         <div>
           <p className="mb-2 text-sm font-medium">Preview</p>
-          <PostPreview platform={post.platform} caption={caption} hashtags={hashtags} name={name} />
+          <PostPreview platform={post.platform} caption={caption} hashtags={hashtags} name={name} brief={post.poster_brief} />
           <div className="mt-3 flex flex-wrap gap-2">
             <CopyButtons variant="outline" title={`${post.platform} ${caption.slice(0, 40)}`} text={[caption, hashtags.join(" ")].filter(Boolean).join("\n\n")} />
             {!posted && post.status !== "draft" && (

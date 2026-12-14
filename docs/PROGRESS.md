@@ -103,9 +103,10 @@ Last updated: 2026-12-14
 
 ### Improvement plan, phase 4: new features
 - Hindi and Hinglish. The profile has a language, and a lead can have their own. Follow-ups, posts, emails, ads and the campaign writer use it, and a piece of content can use another one. The price, discount, delivery time, evidence, tracking and stalling checks now read Devanagari and Hindi in English letters, including ५ and रुपये, and text in the wrong language is sent back (62 tests). Two sample leads are written to in Hindi and Hinglish. Their recordings, and one ad and one post, are waiting for the free AI limit.
+- Poster briefs. A fifth campaign agent, the Designer, writes one for every post: the picture, the layout, the shop's colours and the words on it. Content ideas get them too, and any post can ask for one. The brief sits beside the post with a Copy button, shapes the preview, and says when the caption has changed since. The profile has up to six brand colours, and our code refuses any other colour, invented prices and famous characters. If the briefs fail, the campaign is still saved. Also fixed: the live database path lists its columns by name, and a missing one no longer compiles.
 
 ## In progress
-- Improvement plan phase 3, left to do: guard the tool result in `chat.tsx` and stop saving Copilot errors as answers, `siteUrl()` in `signUp`, a settings page for engagement points and lead groups, remove the unused `smart` model tier, confirm before deleting a post, and set `created_by` to `user` after an edit. Then phase 4, the documentation, screenshots and PDF
+- Improvement plan phase 4: two versions of a follow-up, CSV export, Instagram intake and the webhook stub. Then the documentation, screenshots and PDF
 - Branch `stricter-ai-checks`: 16 tests of the recorded demo fail until the old AI recordings are made again. The stricter checks refuse some of them, for good reason: wrong counts, stalling and invented hours. The free AI limits were used up on 14 Dec 2026. `npm run record-ai -- --stale` in `web` redoes only those. `main` keeps the last version where the demo plays everything
 
 ## Next

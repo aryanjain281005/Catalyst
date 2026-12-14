@@ -1,5 +1,6 @@
 import { Poster } from "@/components/app/poster";
-import type { Platform, SocialPost } from "@/lib/data/types";
+import { isHex } from "@/lib/colours";
+import type { Platform, PosterBrief, SocialPost } from "@/lib/data/types";
 import { label, langOf } from "@/lib/format";
 import { isPosted } from "@/lib/status";
 
@@ -20,16 +21,17 @@ export function PostStatus({ status }: { status: SocialPost["status"] }) {
 }
 
 /** Roughly how a post looks on each platform. Our own drawing, not the real interface. */
-export function PostPreview({ platform, caption, hashtags, name }: { platform: Platform; caption: string; hashtags: string[]; name: string }) {
+export function PostPreview({ platform, caption, hashtags, name, brief }: { platform: Platform; caption: string; hashtags: string[]; name: string; brief?: PosterBrief | null }) {
   const handle = name.toLowerCase().replace(/[^a-z0-9]/g, "") || name;
   const lang = langOf(caption);
-  const headline = caption.split(/(?<=[.!?।])\s/)[0];
+  const headline = brief?.headline || caption.split(/(?<=[.!?।])\s/)[0];
   const tags = hashtags.length > 0 && <span className="text-cyan-ink">{hashtags.join(" ")}</span>;
   const avatar = <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-overprint text-sm font-bold text-white" aria-hidden>{name[0]}</span>;
-  // The headline on the sample artwork is the caption's first sentence.
+  const inks = brief?.colours.map((c) => c.colour).filter(isHex) ?? [];
+  // The sample artwork follows the poster brief. Without one, its headline is the caption's first sentence.
   const art = (ratio: string) => (
-    <div aria-hidden><Poster seed={headline} className={`flex ${ratio} p-6`}>
-      <span lang={lang} className="line-clamp-5 h-fit max-w-[90%] pb-1 text-5xl leading-[0.9] font-extrabold [font-stretch:62%] lang-hi:text-4xl lang-hi:leading-tight">{headline}</span>
+    <div aria-hidden><Poster seed={headline} inks={inks} className={`flex ${ratio} p-6`}>
+      <span lang={langOf(headline)} className="line-clamp-5 h-fit max-w-[90%] pb-1 text-5xl leading-[0.9] font-extrabold [font-stretch:62%] lang-hi:text-4xl lang-hi:leading-tight">{headline}</span>
     </Poster></div>
   );
   return (

@@ -305,7 +305,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
       data.social_posts.push({
         ...base(created), content_item_id: item.id, campaign_id: campaignId, platform,
         caption: post.caption, hashtags: platform === "linkedin" ? post.hashtags.slice(0, 2) : post.hashtags,
-        scheduled_at: at.toISOString(), time_reason: null,
+        scheduled_at: at.toISOString(), time_reason: null, poster_brief: null,
         status: posted ? "posted_mock" : "scheduled",
         metrics: posted
           ? { reach: reached, likes, comments: Math.round(likes * between(0.05, 0.16)), clicks: Math.round(reached * between(0.008, 0.025)) }

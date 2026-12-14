@@ -2,17 +2,18 @@ import { z } from "zod";
 import type { Db } from "@/lib/data/provider";
 import {
   LEAD_SOURCES, LEAD_STATUSES, PLATFORMS,
-  type Agent, type AiGeneration, type Business, type Campaign, type CampaignMetric, type CampaignRun, type Lead, type Segment,
+  type Agent, type AiGeneration, type Business, type Campaign, type CampaignMetric, type CampaignRun, type Lead, type PosterBrief, type Segment,
 } from "@/lib/data/types";
 import { Refused } from "@/lib/errors";
 import { label, money } from "@/lib/format";
-import { generate } from "@/lib/llm";
+import { AiUnavailable, generate } from "@/lib/llm";
 import { quantities, unsupported } from "@/lib/llm/numbers";
 import { brandVoice, proseProblem, proseRules } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
 import { campaignCode } from "@/lib/slug";
 import { addDays, catchUp, DAY_MS, indiaDay } from "@/lib/time";
 import { listLeads, type ScoredLead } from "./leads";
+import { briefsSchema, briefTask, toPosterBriefs } from "./posters";
 import { bestTime, PLATFORM_GUIDE, planPosts, variantProblem, variantSchema } from "./posts";
 
 // --- Segments and results -------------------------------------------------
@@ -110,6 +111,7 @@ export const agentSchemas = {
     summary: z.string().min(1).max(300).describe("One or two sentences on the draft as a whole"),
     fixes: z.array(fixSchema).max(6).describe("Only problems that must be fixed. Empty when approved."),
   }),
+  designer: briefsSchema,
 };
 export type AgentOutput = { [A in Agent]: z.infer<(typeof agentSchemas)[A]> };
 /** `name` is the lead, campaign or source a fact is about, if it is about one. */
@@ -304,21 +306,32 @@ export async function nextStep(db: Db, business: Business, id: string, now = new
     return advance({ current_step: "reviewer" });
   }
 
-  const facts = await gatherFacts(db, leads, platforms, segment.filter);
-  const review = await ask("reviewer", [
+  if (step === "reviewer") {
+    const facts = await gatherFacts(db, leads, platforms, segment.filter);
+    const review = await ask("reviewer", [
     "You are the reviewer, the last check before the owner sees this. Judge the draft against the assignment, the brief, the researcher's findings, the facts behind them and the tone.",
     "Ask for a fix only when something is wrong: an invented claim, off-brand tone, two posts making the same point, an unclear message, or a missed goal.",
     "Compare the posts with each other first: list what each one says, and object if two share a point or an opening.",
     business.language !== "english" && "Write your summary and fixes in English, for the owner.",
     "Prices and lengths were already checked by code. Approve good work. approved must be true exactly when fixes is empty.",
   ].filter(Boolean).join("\n"), { assignment, brief: plan, findings: research!.findings, facts, draft }, (v) => (v.approved === (v.fixes.length === 0) ? null : "approved must be true exactly when fixes is empty."));
-  if (!review.approved && run.revision_count === 0) return advance({ current_step: "writer", revision_count: 1 });
+    return advance(!review.approved && run.revision_count === 0 ? { current_step: "writer", revision_count: 1 } : { current_step: "designer" });
+  }
+
+  // The posts are finished by now, so a brief that can't be written doesn't hold them back. Each post can ask for its own later.
+  const task = briefTask(business, draft!.posts);
+  const briefs = await generate(db, {
+    ...task, kind: "campaign", sample: business.is_demo, about: [segment.name, goal, run.revision_count], agent: "designer", runId: id, fresh: true,
+  }, providers).then((r) => toPosterBriefs(r.value.briefs, draft!.posts, r.recorded), (error) => {
+    if (error instanceof AiUnavailable) return null;
+    throw error;
+  });
 
   // Claim the last step before saving, so two tabs can't save the campaign twice.
   if (!(await db.claim("campaign_runs", id, { current_step: step, revision_count: run.revision_count }, { current_step: "done" }))) return db.get("campaign_runs", id);
   try {
     const campaign = await saveCampaign(db, run, {
-      plan: plan!, research: research!, draft: draft!, review, recorded: steps.findLast((s) => s.agent === "writer")?.provider === "recorded",
+      plan: plan!, research: research!, draft: draft!, review: latest(steps, "reviewer")!, briefs, recorded: steps.findLast((s) => s.agent === "writer")?.provider === "recorded",
     }, now);
     return await db.update("campaign_runs", id, { status: "completed", campaign_id: campaign.id });
   } catch (error) {
@@ -329,7 +342,7 @@ export async function nextStep(db: Db, business: Business, id: string, now = new
 
 async function saveCampaign(
   db: Db, run: CampaignRun,
-  { plan, research, draft, review, recorded }: { recorded: boolean; plan: AgentOutput["supervisor"]; research: AgentOutput["researcher"]; draft: AgentOutput["writer"]; review: AgentOutput["reviewer"] },
+  { plan, research, draft, review, briefs, recorded }: { recorded: boolean; briefs: PosterBrief[] | null; plan: AgentOutput["supervisor"]; research: AgentOutput["researcher"]; draft: AgentOutput["writer"]; review: AgentOutput["reviewer"] },
   now: Date,
 ) {
   const start = addDays(indiaDay(now), 1);
@@ -342,14 +355,14 @@ async function saveCampaign(
     starts_on: start, ends_on: addDays(start, run.input.days - 1), created_by: "ai",
   }]);
   const ai = { campaign_id: campaign.id, created_by: "ai" as const, recorded };
-  const planned = planPosts(draft.posts, await db.list("social_posts"), now);
+  const planned = planPosts(draft.posts.map((p, i) => ({ ...p, poster_brief: briefs?.[i] ?? null })), await db.list("social_posts"), now);
   const items = await db.insert("content_items", [
     ...planned.map((p) => ({ ...ai, type: "social" as const, title: p.title, body: p.caption })),
     { ...ai, type: "email" as const, title: draft.email.subject, body: draft.email.body },
     { ...ai, type: "ad" as const, title: draft.ad.headline, body: draft.ad.body },
   ]);
   await db.insert("social_posts", planned.map((p, i) => ({
-    ...ai, content_item_id: items[i].id, platform: p.platform, caption: p.caption, hashtags: p.hashtags, scheduled_at: p.scheduled_at, time_reason: p.time_reason,
+    ...ai, content_item_id: items[i].id, platform: p.platform, caption: p.caption, hashtags: p.hashtags, scheduled_at: p.scheduled_at, time_reason: p.time_reason, poster_brief: p.poster_brief,
   })));
   return campaign;
 }

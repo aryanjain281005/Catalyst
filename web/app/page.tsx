@@ -7,7 +7,7 @@ const STEPS = [
   { name: "Capture", text: "Add a lead by hand or bring in a whole CSV. Duplicates and bad rows are caught.", ink: "bg-cyan text-key" },
   { name: "Score", text: "A trained model rates fit, recent activity rates engagement, and every score shows its reasons.", ink: "bg-[#2e6fd8] text-white" },
   { name: "Follow up", text: "AI drafts WhatsApp, email and LinkedIn messages from the lead’s own history. You approve.", ink: "bg-overprint text-white" },
-  { name: "Campaign", text: "Four agents plan, research, write and review. The reviewer can send work back.", ink: "bg-[#8a1a94] text-white" },
+  { name: "Campaign", text: "Five agents plan, research, write, review and brief the posters. The reviewer can send work back.", ink: "bg-[#8a1a94] text-white" },
   { name: "Content", text: "Posts, emails, blogs and ads in your brand voice, always as drafts first.", ink: "bg-magenta text-white" },
   { name: "Calendar", text: "Approved posts land on a calendar you can drag, at times your own results support.", ink: "bg-[#ff7a2f] text-key" },
   { name: "Learn", text: "The dashboard shows what earned money, and points at the next lead to call.", ink: "bg-yellow text-key" },

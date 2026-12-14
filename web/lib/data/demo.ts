@@ -27,7 +27,7 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
   followup_messages: () => ({ channel_action: null, error: null, claimed_at: null, subject: null, scheduled_at: null, status: "draft", created_by: "user", recorded: false }),
   content_items: () => ({ campaign_id: null, body: "", status: "draft", created_by: "user", recorded: false }),
   social_posts: () => ({
-    content_item_id: null, campaign_id: null, hashtags: [], scheduled_at: null, time_reason: null,
+    content_item_id: null, campaign_id: null, hashtags: [], scheduled_at: null, time_reason: null, poster_brief: null,
     status: "draft", metrics: {}, created_by: "user", recorded: false,
   }),
 };

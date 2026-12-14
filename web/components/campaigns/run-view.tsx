@@ -17,6 +17,7 @@ const ROLE: Record<Agent, { name: string; job: string; busy: string; ink: string
   researcher: { name: "Researcher", job: "Reads your lead and campaign records", busy: "Reading your records", ink: "bg-cyan text-key" },
   writer: { name: "Writer", job: "Writes the posts, email and ad", busy: "Writing posts, an email and an ad", ink: "bg-magenta text-white" },
   reviewer: { name: "Reviewer", job: "Checks it against the brief, and can send it back once", busy: "Checking the draft", ink: "bg-yellow text-key" },
+  designer: { name: "Designer", job: "Briefs a poster image for every post", busy: "Planning the posters", ink: "bg-key text-white" },
 };
 
 type Step = Pick<AiGeneration, "id" | "agent" | "provider" | "model" | "latency_ms" | "attempts" | "output">;
@@ -48,7 +49,7 @@ export function RunProgress({ run, steps }: { run: CampaignRun; steps: Step[] })
   }, [run.current_step, next]);
 
   const done = run.current_step === "done";
-  // After a revision the steps are longer than the four agents, so show what ran, then what is left.
+  // After a revision the steps are longer than the list of agents, so show what ran, then what is left.
   const left = done ? [] : AGENTS.slice(AGENTS.indexOf(run.current_step as Agent));
   return (
     <ol className="grid max-w-3xl">
@@ -86,7 +87,7 @@ export function RunProgress({ run, steps }: { run: CampaignRun; steps: Step[] })
 export function AgentTeam() {
   return (
     <section aria-labelledby="team" className="h-fit">
-      <h2 id="team">Four agents will work on it</h2>
+      <h2 id="team">Five agents will work on it</h2>
       <ol className="mt-4 grid overflow-hidden rounded-lg sm:grid-cols-2 xl:grid-cols-1">
         {AGENTS.map((a) => <li key={a} className={`px-5 py-5 ${ROLE[a].ink}`}><p className="text-3xl leading-none font-extrabold [font-stretch:66%]">{ROLE[a].name}</p><p className="mt-2 text-sm">{ROLE[a].job}</p></li>)}
       </ol>
@@ -120,6 +121,15 @@ function Output({ agent, output }: { agent: Agent; output: unknown }) {
       <details className="text-sm">
         <summary className="cursor-pointer font-medium text-primary">{o.posts.length} posts, 1 email and 1 ad</summary>
         <ul className="mt-3 grid gap-3">{o.posts.map((p, i) => <li key={i}><PlatformTag platform={p.platform} /><p lang={langOf(p.caption)} className="mt-0.5">{p.caption}</p></li>)}<li lang={langOf(o.email.body)}><p className="font-medium">Email: {o.email.subject}</p><p className="whitespace-pre-line">{o.email.body}</p></li><li lang={langOf(o.ad.body)}><p className="font-medium">Ad: {o.ad.headline}</p><p>{o.ad.body}</p></li></ul>
+      </details>
+    );
+  }
+  if (agent === "designer") {
+    const { briefs } = output as AgentOutput["designer"];
+    return (
+      <details className="text-sm">
+        <summary className="cursor-pointer font-medium text-primary">{briefs.length} poster briefs</summary>
+        <ul className="mt-3 grid gap-3">{briefs.map((b) => <li key={b.post}><p lang={langOf(b.headline)} className="font-medium">{b.headline}</p><p>{b.subject}</p></li>)}</ul>
       </details>
     );
   }

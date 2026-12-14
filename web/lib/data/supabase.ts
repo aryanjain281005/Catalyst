@@ -4,8 +4,10 @@ import type { BusinessStore, Db, LeadStats, NewRow, Query } from "./provider";
 import type { Business, TableName, Tables } from "./types";
 
 const PAGE = 1000; // Supabase returns at most this many rows per request.
-const BUSINESS_COLUMNS =
-  "id, name, website, city, products, audience, tone, voice_examples, is_demo, public_slug, created_at";
+type Listed<S> = S extends `${infer First}, ${infer Rest}` ? First | Listed<Rest> : S;
+/** A column of Business that is missing from the list doesn't compile. */
+const every = <S extends string>(columns: S & ([Exclude<keyof Business, Listed<S>>] extends [never] ? S : never)): S => columns;
+const BUSINESS_COLUMNS = every("id, name, website, city, products, audience, tone, voice_examples, language, brand_colours, is_demo, public_slug, created_at");
 
 function check<T>({ data, error }: { data: T; error: { message: string } | null }, action: string): NonNullable<T> {
   if (error) throw new Error(`Could not ${action}: ${error.message}`);

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { saveProfile } from "@/app/onboarding/actions";
+import { ColourList } from "./colour-list";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,10 +15,10 @@ import { LANGUAGES, type Business, type Language } from "@/lib/data/types";
 import { label } from "@/lib/format";
 
 type Values = {
-  name: string; website: string; city: string; audience: string; tone: string; voice_examples: string; language: Language;
+  name: string; website: string; city: string; audience: string; tone: string; voice_examples: string; language: Language; brand_colours: string[];
   products: { name: string; price: string; unit: string }[];
 };
-type TextField = Exclude<keyof Values, "products" | "language">;
+type TextField = Exclude<keyof Values, "products" | "language" | "brand_colours">;
 const EMPTY_PRODUCT = { name: "", price: "", unit: "" };
 
 export function ProfileForm({ business, next, submitLabel }: { business?: Business; next?: string; submitLabel: string }) {
@@ -26,7 +27,7 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [values, setValues] = useState<Values>({
     name: business?.name ?? "", website: business?.website ?? "", city: business?.city ?? "",
-    audience: business?.audience ?? "", tone: business?.tone ?? "", voice_examples: business?.voice_examples ?? "", language: business?.language ?? "english",
+    audience: business?.audience ?? "", tone: business?.tone ?? "", voice_examples: business?.voice_examples ?? "", language: business?.language ?? "english", brand_colours: business?.brand_colours ?? [],
     products: business?.products.map((p) => ({ ...p, price: String(p.price) })) ?? [EMPTY_PRODUCT],
   });
   const set = (patch: Partial<Values>) => setValues((v) => ({ ...v, ...patch }));
@@ -124,6 +125,12 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
         <Textarea {...field("tone")} rows={2} placeholder="Friendly and plain. Short sentences." />
         {error("tone")}
       </div>
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 text-sm font-medium">Brand colours <span className="font-normal text-muted-foreground">(optional)</span></legend>
+        <ColourList colours={values.brand_colours} onChange={(brand_colours) => set({ brand_colours })} />
+        <p className="text-sm text-muted-foreground">Poster briefs use only these.</p>
+        {error("brand_colours")}
+      </fieldset>
       <div className="grid gap-2">
         <Label htmlFor="voice_examples">
           Lines you&rsquo;ve written before <span className="font-normal text-muted-foreground">(optional)</span>

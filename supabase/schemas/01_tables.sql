@@ -21,6 +21,7 @@ create table public.businesses (
   voice_examples text not null default '',
   -- What customers are written to in. Hinglish is Hindi in Latin letters.
   language text not null default 'english' check (language in ('english', 'hindi', 'hinglish')),
+  brand_colours text[] not null default '{}' check (cardinality(brand_colours) <= 6),
   is_demo boolean not null default false,
   -- The address of the public enquiry form. The app writes a readable one.
   public_slug text not null unique default 'shop-' || substr(md5(random()::text), 1, 10) check (public_slug ~ '^[a-z0-9][a-z0-9-]{1,59}$'),
@@ -62,7 +63,7 @@ create table public.campaign_runs (
   segment_id uuid,
   campaign_id uuid,
   status text not null default 'running' check (status in ('running', 'completed', 'failed')),
-  current_step text not null default 'supervisor' check (current_step in ('supervisor', 'researcher', 'writer', 'reviewer', 'done')),
+  current_step text not null default 'supervisor' check (current_step in ('supervisor', 'researcher', 'writer', 'reviewer', 'designer', 'done')),
   revision_count int not null default 0,
   input jsonb not null default '{}',
   created_at timestamptz not null default now(),
@@ -231,6 +232,8 @@ create table public.social_posts (
   hashtags text[] not null default '{}',
   scheduled_at timestamptz,
   time_reason text,
+  -- Notes for making the picture: subject, layout, colours and the words on it.
+  poster_brief jsonb,
   status text not null default 'draft' check (status in ('draft', 'approved', 'scheduled', 'due', 'posted', 'posted_mock')),
   metrics jsonb not null default '{}',
   created_by text not null default 'user' check (created_by in ('user', 'ai', 'demo')),
