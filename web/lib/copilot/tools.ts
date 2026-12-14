@@ -2,9 +2,9 @@ import { z } from "zod";
 import type { Db } from "@/lib/data/provider";
 import { LEAD_SOURCES, LEAD_STATUSES, PLATFORMS, type Business } from "@/lib/data/types";
 import { Refused } from "@/lib/errors";
-import { ago, label, money, when } from "@/lib/format";
+import { ago, label, money, shortName, when } from "@/lib/format";
 import { providerSchema } from "@/lib/llm/json";
-import { numbers } from "@/lib/llm/prose";
+import { numbers } from "@/lib/llm/numbers";
 import type { Provider, ToolSpec } from "@/lib/llm/providers";
 import { factLines, getAnalytics, TOPICS, type Analytics, type Topic } from "@/lib/services/analytics";
 import { inSegment, listSegments, startRunSchema } from "@/lib/services/campaigns";
@@ -58,7 +58,6 @@ const byRef = <T extends { id: string }>(rows: T[], wanted: string) => rows.find
 
 const toCard = ({ id, name, interest, status, priority, fit, engagement, band, est_value, last_contacted_at }: ScoredLead): LeadCard =>
   ({ id, name, interest, status, priority, fit, engagement, band, est_value, last_contacted_at });
-const shortName = (name: string) => { const [first, ...rest] = name.split(" "); return rest.length ? `${first} ${rest.at(-1)![0]}.` : first; };
 const forModel = (l: ScoredLead, now: Date) => ({
   id: ref(l.id), name: shortName(l.name), stage: l.status, wants: l.interest, value: money(l.est_value), source: label(l.source),
   priority: l.priority, band: l.band, last_contacted: l.last_contacted_at ? ago(l.last_contacted_at, now) : "never",
@@ -137,7 +136,7 @@ export const TOOLS: Record<string, Tool> = {
     label: (a) => ({ week: "Reading this week's results", funnel: "Reading the funnel", sources: "Comparing lead sources", scores: "Reading lead scores", campaigns: "Comparing campaigns", social: "Reading post results", followups: "Reading follow-up results" })[a.topic],
     async run({ db, now }, { topic }) {
       const analytics = await getAnalytics(db, now);
-      return { tell: { facts: factLines(analytics)[topic] }, card: numbersCard(topic, analytics) };
+      return { tell: { facts: factLines(analytics)[topic].map((f) => f.fact) }, card: numbersCard(topic, analytics) };
     },
   }),
   draft_followups: tool({
@@ -160,7 +159,7 @@ export const TOOLS: Record<string, Tool> = {
           const [draft] = await db.list("sequences", { eq: { lead_id: lead.id, status: "draft" } });
           if (draft && !replace_draft) return { lead: name, unchanged: "Already had a draft, so nothing was written or changed. Ask the owner whether to replace it.", sequence: draft.id };
           const sequence = await draftFollowups(db, business, { lead_id: lead.id, goal, count, channels: channels?.length ? channels : ["whatsapp", "email"] }, now, providers);
-          return { lead: name, drafted: count, sequence: sequence!.id };
+          return { lead: name, drafted: count, ...(sequence!.open_questions.length > 0 && { owner_must_answer_first: sequence!.open_questions }), sequence: sequence!.id };
         } catch (error) {
           return { lead: name, error: explain(error) };
         }

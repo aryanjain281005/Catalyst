@@ -255,7 +255,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
   quiet.forEach((lead, i) => {
     const state = i < 3 ? "started" : i < 5 ? "scheduled" : "draft";
     const created = indiaTime(now, -2, 15, i * 4);
-    const sequence = { ...base(created), lead_id: lead.id, campaign_id: lead.campaign_id, goal: "Get a reply", status: state === "draft" ? "draft" as const : "active" as const };
+    const sequence = { ...base(created), lead_id: lead.id, campaign_id: lead.campaign_id, goal: "Get a reply", open_questions: [], status: state === "draft" ? "draft" as const : "active" as const };
     data.sequences.push(sequence);
     const first = lead.name.split(" ")[0];
     const product = lead.interest[0].toLowerCase() + lead.interest.slice(1);

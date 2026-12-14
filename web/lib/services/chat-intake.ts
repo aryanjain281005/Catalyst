@@ -3,7 +3,7 @@ import type { Db } from "@/lib/data/provider";
 import { BUYER_TYPES, LEAD_SOURCES, type Business, type BuyerType, type LeadSource } from "@/lib/data/types";
 import { Refused } from "@/lib/errors";
 import { generate } from "@/lib/llm";
-import { numbers } from "@/lib/llm/prose";
+import { numbers } from "@/lib/llm/numbers";
 import type { Provider } from "@/lib/llm/providers";
 import { listValue } from "./enquiry";
 

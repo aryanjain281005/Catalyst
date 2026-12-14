@@ -4,6 +4,7 @@ import { BUYER_TYPES, LEAD_SOURCES, LEAD_STATUSES, type Business, type FitModel,
 import { Duplicate, Refused } from "@/lib/errors";
 import { fetchFitScores, ScoringUnavailable } from "@/lib/ml/client";
 import { generate } from "@/lib/llm";
+import { unsupported } from "@/lib/llm/numbers";
 import { ago, label, money } from "@/lib/format";
 import { band, engagement, priority, type Band, type Engagement } from "@/lib/scoring";
 import { recordedScore } from "@/lib/data/generator/recorded-scores";
@@ -290,6 +291,7 @@ export async function explainLead(db: Db, business: Business, id: string, now = 
   if (!detail) return null;
   const { score } = detail;
   if (!score) throw new ScoringUnavailable("This lead has no score yet");
+  const facts = JSON.stringify(leadFacts(detail, now), null, 2);
   const { value, recorded } = await generate(db, {
     kind: "lead_explanation", sample: business.is_demo,
     about: [detail.lead.name],
@@ -307,9 +309,10 @@ export async function explainLead(db: Db, business: Business, id: string, now = 
       const text = `${reason} ${next_best_action}`;
       if (/\b(he|she|him|her|his|hers)\b/i.test(text)) return "Use the lead's name or they/them instead of he, she, him, her or his.";
       if (score.basis === "source_only" && mentionsSiteBehaviour(text)) return "We have no website data for this lead. Remove anything about visits, pages or time on the website.";
-      return null;
+      const invented = unsupported(text, [facts]);
+      return invented && `The number ${invented} is not in the facts. Remove it.`;
     },
-    prompt: `Facts about the lead:\n${JSON.stringify(leadFacts(detail, now), null, 2)}`,
+    prompt: `Facts about the lead:\n${facts}`,
   });
   await db.update("lead_scores", score.id, { ...value, recorded });
   return value;

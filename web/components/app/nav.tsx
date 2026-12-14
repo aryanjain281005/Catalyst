@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { CalendarDays, Ellipsis, LayoutDashboard, Megaphone, MessagesSquare, PenLine, Sparkles, Store, Users, X, type LucideIcon } from "lucide-react";
+import { CalendarDays, Ellipsis, LayoutDashboard, Megaphone, MessagesSquare, PenLine, ShieldCheck, Sparkles, Store, Users, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, ViewTransition } from "react";
@@ -16,6 +16,7 @@ const REST: Item[] = [
   { href: "/campaigns", label: "Campaigns", icon: Megaphone },
   { href: "/content", label: "Content", icon: PenLine },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
+  { href: "/trust", label: "AI checks", icon: ShieldCheck },
   { href: "/profile", label: "Business profile", icon: Store },
 ];
 

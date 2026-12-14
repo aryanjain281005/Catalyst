@@ -45,12 +45,12 @@ async function ask(message: string, chat: ChatProvider | ChatProvider[], lead_id
 const quiet = async () => quietLeads(await listLeads(db, now), await db.list("sequences"), await db.list("lead_activities", { eq: { type: "opted_out" } }), now).filter((l) => l.phone);
 
 describe("answer check", () => {
-  const sources = ['{"facts":["63 new leads, ₹21,083"]}'];
+  const sources = ['{"facts":["63 new leads, ₹21,083, in the last 7 days"],"shown":[{"id":"a"},{"id":"b"},{"id":"c"}]}'];
   it.each([
-    ["There were 64 new leads", /64/], ["I've scheduled the messages", /only prepare/], ["We sent it", /only prepare/],
+    ["There were 64 new leads", /64/], ["You got 7 orders", /7 \(order\)/], ["Call these 4 leads", /4/], ["Call these four leads", /4/], ["It made ₹63", /₹63/], ["I've scheduled the messages", /only prepare/], ["We sent it", /only prepare/],
     ["She wants a quote", /they\/them/], ["So. ".repeat(130), /too long/], ["About ninety five leads", /digits/],
   ])("sends back: %s", (text, problem) => expect(checkAnswer(text, sources)).toMatch(problem));
-  it.each(["63 new leads worth ₹21,083", "3 of them are hot", "Press Approve and schedule to queue them", "Hello! What shall we do?"])("accepts: %s", (text) => expect(checkAnswer(text, sources)).toBeNull());
+  it.each(["63 new leads worth ₹21,083", "3 of them are hot", "Call these three leads", "Start with the first one", "Press Approve and schedule to queue them", "Hello! What shall we do?"])("accepts: %s", (text) => expect(checkAnswer(text, sources)).toBeNull());
 });
 
 describe("copilot", () => {

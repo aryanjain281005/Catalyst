@@ -19,10 +19,10 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
   fit_models: () => ({}),
   insights: () => ({ recorded: false }),
   copilot_messages: () => ({ content: "", tool_calls: [], recorded: false }),
-  ai_generations: () => ({ run_id: null, agent: null, output: null, attempts: 1, latency_ms: 0 }),
+  ai_generations: () => ({ rejections: [], caught: 0, run_id: null, agent: null, output: null, attempts: 1, latency_ms: 0 }),
   scoring_rules: () => ({ daily_cap: null, half_life_days: 14, active: true }),
   lead_activities: () => ({ channel: null, body: "", detail: {}, is_demo: false, occurred_at: new Date().toISOString() }),
-  sequences: () => ({ campaign_id: null, goal: "", status: "draft" }),
+  sequences: () => ({ open_questions: [], campaign_id: null, goal: "", status: "draft" }),
   followup_messages: () => ({ channel_action: null, error: null, claimed_at: null, subject: null, scheduled_at: null, status: "draft", created_by: "user", recorded: false }),
   content_items: () => ({ campaign_id: null, body: "", status: "draft", created_by: "user", recorded: false }),
   social_posts: () => ({

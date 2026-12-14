@@ -7,7 +7,8 @@ import {
 import { Refused } from "@/lib/errors";
 import { label, money } from "@/lib/format";
 import { generate } from "@/lib/llm";
-import { brandVoice, numbers, proseProblem, proseRules } from "@/lib/llm/prose";
+import { quantities, unsupported } from "@/lib/llm/numbers";
+import { brandVoice, proseProblem, proseRules } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
 import { campaignCode } from "@/lib/slug";
 import { addDays, catchUp, DAY_MS, indiaDay } from "@/lib/time";
@@ -111,7 +112,8 @@ export const agentSchemas = {
   }),
 };
 export type AgentOutput = { [A in Agent]: z.infer<(typeof agentSchemas)[A]> };
-export type Fact = { id: string; fact: string };
+/** `name` is the lead, campaign or source a fact is about, if it is about one. */
+export type Fact = { id: string; fact: string; name?: string };
 export type Brief = {
   key_message: string; audience: string; platforms: string[];
   findings: { fact: string; insight: string }[];
@@ -123,11 +125,18 @@ export function checkFindings({ findings }: { findings: { fact: string; insight:
   for (const { fact: id, insight } of findings) {
     const source = facts.find((f) => f.id === id);
     if (!source) return `There is no fact "${id}". Use one of: ${facts.map((f) => f.id).join(", ")}.`;
-    const known = numbers(source.fact);
-    const invented = numbers(insight).find((n) => !known.includes(n));
-    if (invented !== undefined) return `The finding on ${id} uses the number ${invented}, which is not in that fact.`;
+    const invented = unsupported(insight, [source.fact]);
+    if (invented !== null) return `The finding on ${id} uses the number ${invented}, which is not in that fact.`;
   }
   return null;
+}
+
+const FILLER = new Set("a about all and are as ask asked asking at by came come customers every everyone focus for from group have here in interested is it leads lead mostly mainly most of on only our people segment show shows so stage that the their them these they this to want wants were who with you your interest came source all".split(" "));
+/** True when a finding only says who the segment is, such as "these leads want bulk posters" for a segment chosen by that product. */
+export function restatesFilter(insight: string, { name, filter }: Pick<Segment, "name" | "filter">) {
+  const words = (s: string) => s.toLowerCase().match(/\p{L}+/gu)?.map((w) => w.replace(/s$/, "")) ?? [];
+  const given = new Set([...FILLER, ...words([name, filter.interest, ...(filter.source ?? []).map(label), ...(filter.status ?? [])].join(" "))].map((w) => w.replace(/s$/, "")));
+  return quantities(insight).length === 0 && words(insight).filter((w) => w.length > 1 && !given.has(w)).length <= 1;
 }
 
 export const postCount = (platforms: number) => Math.min(6, Math.max(3, platforms * 2));
@@ -154,17 +163,33 @@ const tally = <T>(rows: T[], key: (row: T) => string) =>
   [...Map.groupBy(rows, key)].map(([k, v]) => [k, v.length] as const).sort((a, b) => b[1] - a[1]);
 
 /** Everything the researcher may rely on, counted in code from our own records. */
-export async function gatherFacts(db: Db, leads: ScoredLead[], platforms: CampaignRun["input"]["platforms"]): Promise<Fact[]> {
+export async function gatherFacts(db: Db, leads: ScoredLead[], platforms: CampaignRun["input"]["platforms"], filter: Segment["filter"] = {}): Promise<Fact[]> {
   const [campaigns, metrics, all, posts] = await Promise.all([db.list("campaigns"), db.list("campaign_metrics"), db.list("leads"), db.list("social_posts")]);
-  const won = leads.filter((l) => l.status === "won").length;
-  const closed = won + leads.filter((l) => l.status === "lost").length;
+  const bought = (rows: Lead[]) => {
+    const won = rows.filter((l) => l.status === "won").length;
+    return { won, closed: won + rows.filter((l) => l.status === "lost").length };
+  };
+  const total = (rows: Lead[]) => rows.reduce((s, l) => s + l.est_value, 0);
+  const here = bought(leads);
+  const everywhere = bought(all);
+  const bestSource = (rows: Lead[]) => [...Map.groupBy(rows, (l) => l.source)].map(([source, from]) => ({ source, leads: from.length, orders: bought(from).won }))
+    .filter((s) => s.leads >= 5 && s.orders > 0).sort((a, b) => b.orders / b.leads - a.orders / a.leads)[0];
+  const best = { here: bestSource(leads), everywhere: bestSource(all) };
+  const percent = (part: number, whole: number) => `${Math.round((part / whole) * 100)}%`;
+  // Comparing a group with everyone says nothing when it is everyone, or when the filter itself decides the answer.
+  const differs = leads.length > 0 && leads.length < all.length;
   const lines = [
-    `This segment has ${leads.length} leads, worth ${money(leads.reduce((s, l) => s + l.est_value, 0))} in total and ${money(leads.reduce((s, l) => s + l.est_value, 0) / leads.length)} on average.`,
-    `Products they asked about: ${tally(leads, (l) => l.interest || "not noted").slice(0, 4).map(([k, n]) => `${k} ${n}`).join(", ")}.`,
-    `Where they came from: ${tally(leads, (l) => label(l.source)).map(([k, n]) => `${k} ${n}`).join(", ")}.`,
-    `Their stage: ${tally(leads, (l) => l.status).map(([k, n]) => `${k} ${n}`).join(", ")}.`,
-    `Priority: ${(["hot", "warm", "cold"] as const).map((b) => `${b} ${leads.filter((l) => l.band === b).length}`).join(", ")}.`,
-    closed > 0 && `Of ${closed} closed leads in this segment, ${won} bought.`,
+    leads.length === 0 ? "This segment has no leads." : `This segment has ${leads.length} leads, worth ${money(total(leads))} in total.`,
+    differs && `Average value per lead: ${money(total(leads) / leads.length)} in this segment, ${money(total(all) / all.length)} across all ${all.length} leads.`,
+    differs && !filter.status?.length && here.closed > 0 && `Of ${here.closed} closed leads in this segment, ${here.won} bought (${percent(here.won, here.closed)}). Across all leads, ${everywhere.won} of ${everywhere.closed} did (${percent(everywhere.won, everywhere.closed)}).`,
+    differs && !filter.status?.length && !filter.source?.length && best.here && best.everywhere
+      && `Best source in this segment: ${label(best.here.source)}, where ${best.here.orders} of ${best.here.leads} leads ordered (${percent(best.here.orders, best.here.leads)}). Across all leads: ${label(best.everywhere.source)}, ${best.everywhere.orders} of ${best.everywhere.leads} (${percent(best.everywhere.orders, best.everywhere.leads)}).`,
+    // What the filter already fixed is not a finding.
+    leads.length > 0 && !filter.interest && `Products they asked about: ${tally(leads, (l) => l.interest || "not noted").slice(0, 4).map(([k, n]) => `${k} ${n}`).join(", ")}.`,
+    leads.length > 0 && filter.source?.length !== 1 && `Where they came from: ${tally(leads, (l) => label(l.source)).map(([k, n]) => `${k} ${n}`).join(", ")}.`,
+    leads.length > 0 && filter.status?.length !== 1 && `Their stage: ${tally(leads, (l) => l.status).map(([k, n]) => `${k} ${n}`).join(", ")}.`,
+    leads.length > 0 && `Priority: ${(["hot", "warm", "cold"] as const).map((b) => `${b} ${leads.filter((l) => l.band === b).length}`).join(", ")}.`,
+    !differs && here.closed > 0 && `Of ${here.closed} closed leads, ${here.won} bought (${percent(here.won, here.closed)}).`,
     ...campaigns.map((c) => {
       const r = campaignResults(c.id, metrics, all);
       return r.impressions > 0 && `Past campaign "${c.name}" (goal: ${c.goal}): ${money(r.spend)} spent, ${r.clicks} clicks, ${r.leads} leads, ${r.orders} orders worth ${money(r.revenue)}.`;
@@ -256,10 +281,10 @@ export async function nextStep(db: Db, business: Business, id: string, now = new
     return advance({ current_step: "researcher" });
   }
   if (step === "researcher") {
-    const facts = await gatherFacts(db, leads, platforms);
-    await ask("researcher", "You are the researcher. From the numbered facts, pick the few that matter most for this campaign and say what each one means for it. Cite the fact's id. Use no number that isn't in that fact, and don't calculate new ones. Don't overstate: one or two orders is a hint, not proof.", {
+    const facts = await gatherFacts(db, leads, platforms, segment.filter);
+    await ask("researcher", "You are the researcher. From the numbered facts, pick the few that matter most for this campaign and say what each one means for it. Cite the fact's id. Use no number that isn't in that fact, and don't calculate new ones. Don't overstate: one or two orders is a hint, not proof. Prefer facts that compare this segment with all leads. Everyone knows how the segment was chosen, so don't repeat that. Write numbers as digits.", {
       assignment, question: plan!.for_researcher, facts,
-    }, (v) => checkFindings(v, facts));
+    }, (v) => checkFindings(v, facts) ?? (v.findings.some((f) => restatesFilter(f.insight, segment)) ? "A finding only repeats how this segment was chosen. Say what a fact means for the campaign instead." : null));
     return advance({ current_step: "writer" });
   }
   if (step === "writer") {
@@ -279,12 +304,13 @@ export async function nextStep(db: Db, business: Business, id: string, now = new
     return advance({ current_step: "reviewer" });
   }
 
+  const facts = await gatherFacts(db, leads, platforms, segment.filter);
   const review = await ask("reviewer", [
-    "You are the reviewer, the last check before the owner sees this. Judge the draft against the brief, tone and facts.",
+    "You are the reviewer, the last check before the owner sees this. Judge the draft against the assignment, the brief, the researcher's findings, the facts behind them and the tone.",
     "Ask for a fix only when something is wrong: an invented claim, off-brand tone, two posts making the same point, an unclear message, or a missed goal.",
     "Compare the posts with each other first: list what each one says, and object if two share a point or an opening.",
     "Prices and lengths were already checked by code. Approve good work. approved must be true exactly when fixes is empty.",
-  ].join("\n"), { assignment, brief: plan, draft }, (v) => (v.approved === (v.fixes.length === 0) ? null : "approved must be true exactly when fixes is empty."));
+  ].join("\n"), { assignment, brief: plan, findings: research!.findings, facts, draft }, (v) => (v.approved === (v.fixes.length === 0) ? null : "approved must be true exactly when fixes is empty."));
   if (!review.approved && run.revision_count === 0) return advance({ current_step: "writer", revision_count: 1 });
 
   // Claim the last step before saving, so two tabs can't save the campaign twice.

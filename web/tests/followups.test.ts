@@ -4,7 +4,7 @@ import { createDemoStore, demoBusinessStore } from "@/lib/data/demo";
 import type { Db } from "@/lib/data/provider";
 import type { Business, Lead } from "@/lib/data/types";
 import type { Provider } from "@/lib/llm/providers";
-import { approveSequence, changeMessage, checkDraft, draftFollowups, followupBoard, planTimes, runDue, stopSequence } from "@/lib/services/followups";
+import { allowedPrices, approveSequence, changeMessage, checkDraft, draftFollowups, followupBoard, planTimes, runDue, stopSequence } from "@/lib/services/followups";
 import { getLead, listLeads } from "@/lib/services/leads";
 import { fromIndiaInput, toIndiaInput } from "@/lib/time";
 
@@ -255,6 +255,32 @@ describe("promised delivery times", () => {
     "It typically ships within 3-5 business days after your go-ahead.", "Your poster will be ready in a week.", "We can deliver in 2 days.", "Printing takes about 24 hours.", "Give us 5 working days.",
   ])("blocks %s", (text) => expect(check(text)).toMatch(/delivery time/));
   it.each([
-    "Your fest is in two weeks. Want us to start on the design?", "You asked about delivery time. I'll come back with the details.", "Ready to print? Reply yes.",
+    "Your fest is in two weeks. Want us to start on the design?", "You asked about delivery time.", "Ready to print? Reply yes.",
   ])("allows %s", (text) => expect(check(text)).toBeNull());
+});
+
+describe("questions only the owner can answer", () => {
+  const check = (body: string) => checkDraft([{ ...message, body }], { channels: ["whatsapp"], count: 1, prices: [299] });
+  it.each([
+    "I'll get back to you on that.", "We'll come back with the details.", "We are working on your quote.", "Let me look into it.", "We'll let you know soon.", "We'll check and let you know.", "More details to follow.",
+  ])("blocks stalling: %s", (text) => expect(check(text)).toMatch(/open_questions/));
+  it.each(["Let us know which size you want.", "Come back any time you're ready.", "Still working out which size suits the wall?"])("allows: %s", (text) => expect(check(text)).toBeNull());
+
+  it("are kept with the drafts for the owner", async () => {
+    const provider: Provider = { name: "fake", model: () => "fake", available: () => true, complete: async () => JSON.stringify({ messages: [message], open_questions: ["They asked about delivery time"] }) };
+    const sequence = await draftFollowups(db, business, { lead_id: lead.id, goal: "Get a reply", channels: ["whatsapp"], count: 1 }, now, [provider]);
+    expect(sequence!.open_questions).toEqual(["They asked about delivery time"]);
+  });
+});
+
+describe("amounts a message may state", () => {
+  it("are list prices, and a price times a quantity the lead gave, but never our own estimate", async () => {
+    const detail = (await getLead(db, lead.id, now))!;
+    const price = business.products[0].price;
+    const activity = (type: "created" | "site_visit", body: string) => ({ ...detail.activities[0], type, body });
+    const allowed = allowedPrices(business, { lead: { ...detail.lead, interest: "Posters", est_value: 98_765 }, activities: [activity("created", `40 × A3 poster, needed by 10 Jan. ₹777 at list price`), activity("site_visit", "Viewed 17 pages")] });
+    expect(allowed).toContain(price);
+    expect(allowed).toContain(price * 40);
+    for (const wrong of [98_765, price * 17, price * 777]) expect(allowed).not.toContain(wrong);
+  });
 });

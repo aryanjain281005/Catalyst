@@ -4,7 +4,7 @@ import type { Business, CopilotMessage } from "@/lib/data/types";
 import { Refused } from "@/lib/errors";
 import { when } from "@/lib/format";
 import { AiUnavailable, converse } from "@/lib/llm";
-import { numbers } from "@/lib/llm/prose";
+import { unsupported } from "@/lib/llm/numbers";
 import type { ChatMessage, ChatProvider, Provider } from "@/lib/llm/providers";
 import { listSegments } from "@/lib/services/campaigns";
 import { ref, runTool, showCard, TOOL_SPECS, toolLabel, type Card, type StoredCard } from "./tools";
@@ -92,6 +92,17 @@ async function instructions(db: Db, business: Business, lead_id: string | null, 
   ].filter(Boolean).join("\n");
 }
 
+/** How long each list in a tool result is, because "these 3 leads" is fair when 3 were returned. */
+function listLengths(source: string): number[] {
+  const walk = (v: unknown): number[] =>
+    Array.isArray(v) ? [v.length, ...v.flatMap(walk)] : v && typeof v === "object" ? Object.values(v).flatMap(walk) : [];
+  try {
+    return walk(JSON.parse(source));
+  } catch {
+    return []; // Plain text, such as the instructions.
+  }
+}
+
 const MAX_ANSWER = 500;
 const SPELLED = /\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|lakh|crore)\b/i;
 const FALSE_CLAIM = /\b(i|i've|we|we've|i have|we have)\s+(just\s+|now\s+|already\s+)?(scheduled|sent|launched|approved|messaged|emailed)\b/i;
@@ -102,9 +113,8 @@ export function checkAnswer(text: string, sources: string[]): string | null {
   if (FALSE_CLAIM.test(text)) return "You said you sent, scheduled or approved something. You can only prepare drafts. Say what is waiting for the owner's click.";
   if (/\b(he|she|him|her|his|hers)\b/i.test(text)) return "Use the lead's name or they/them instead of he, she, him, her or his.";
   if (SPELLED.test(text)) return "Write every number as digits, exactly as the tool gave it.";
-  const known = new Set(sources.flatMap(numbers));
-  const invented = numbers(text).find((n) => n > 10 && !known.has(n));
-  return invented === undefined ? null : `The number ${invented} is not in any tool result. Use only numbers from the results, written the same way.`;
+  const invented = unsupported(text, sources, { atLeast: 2, also: sources.flatMap(listLengths) });
+  return invented === null ? null : `The number ${invented} is not in any tool result. Use only numbers from the results, written the same way.`;
 }
 
 const plain = (text: string) => text.replace(/\*\*|__|`|^#+\s*/gm, "").trim();
@@ -145,6 +155,7 @@ export async function* askCopilot(
       const text = plain(reply.text);
       if (reply.calls.length === 0) {
         const problem = checkAnswer(text, [system, said, ...messages.flatMap((m) => (m.role === "tool" ? [m.result] : []))]);
+        if (problem) await reply.reject(problem);
         if (problem && !corrected) {
           corrected = true;
           messages.push({ role: "assistant", text, calls: [] }, { role: "user", text: `Correct your answer. ${problem} Reply with the corrected answer only.` });

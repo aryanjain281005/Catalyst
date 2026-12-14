@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { z } from "zod";
 import type { Db } from "@/lib/data/provider";
+import type { Rejection } from "@/lib/data/types";
 import { parseReply, providerSchema } from "./json";
 import { findRecordings, NO_KEY, NOT_RECORDED, record as tape, recordingKey } from "./recorded";
 import { Busy, PROVIDERS, type ChatMessage, type ChatProvider, type ChatReply, type Message, type Provider, type Quality, type ToolSpec } from "./providers";
@@ -34,6 +35,8 @@ export type Task<T> = {
   check?: (value: T) => string | null;
 };
 
+const caught = (rejections: Rejection[]) => rejections.filter((r) => r.kind === "rule").length;
+
 /** Waits out one short traffic jam. A longer one is left to the next provider. */
 async function patiently<T>(ask: () => Promise<T>) {
   try {
@@ -58,16 +61,23 @@ export type Playback = "never" | "fallback" | "first";
 export async function converse(
   db: Db, { about, playback = "never", ...request }: { system: string; messages: ChatMessage[]; tools: ToolSpec[]; about: (string | number)[]; playback?: Playback },
   providers: ChatProvider[] = PROVIDERS,
-): Promise<ChatReply & { recorded: boolean }> {
+): Promise<ChatReply & { recorded: boolean; reject: (reason: string) => Promise<void> }> {
   const input_hash = createHash("sha256").update(JSON.stringify(request)).digest("hex");
   const key = recordingKey("copilot", ...about);
+  /** Notes why our code refused this answer, so the owner can see it on the AI checks page. */
+  const refuse = async (id: string, reason: string, entry?: { rejections?: Rejection[] }) => {
+    const rejections: Rejection[] = [{ kind: "rule", reason }];
+    if (entry) entry.rejections = rejections;
+    await db.update("ai_generations", id, { rejections, caught: 1 });
+  };
   const play = async () => {
     const [played] = playback === "never" ? [] : findRecordings(key);
     if (!played) return null;
     const { text, calls } = played.output as ChatReply;
-    await db.insert("ai_generations", [{ kind: "copilot", provider: "recorded", model: played.model, input_hash, output: played.output, latency_ms: played.latency_ms, ok: true }]);
+    const rejections = played.rejections ?? [];
+    const [row] = await db.insert("ai_generations", [{ kind: "copilot", provider: "recorded", model: played.model, input_hash, output: played.output, latency_ms: played.latency_ms, ok: true, rejections, caught: caught(rejections) }]);
     // Call ids must be new each time, because the same recording can play twice in one chat.
-    return { text, calls: calls.map((c) => ({ ...c, id: crypto.randomUUID() })), recorded: true };
+    return { text, calls: calls.map((c) => ({ ...c, id: crypto.randomUUID() })), recorded: true, reject: (reason: string) => refuse(row.id, reason) };
   };
   const early = playback === "first" || !providers.some((p) => p.available()) ? await play() : null;
   if (early) return early;
@@ -79,9 +89,9 @@ export async function converse(
     try {
       const reply = await patiently(() => provider.chat({ ...request, signal: AbortSignal.timeout(CHAT_TIMEOUT_MS) }));
       if (!reply.text && reply.calls.length === 0) throw new Error("The reply was empty");
-      await record({ text: reply.text, calls: reply.calls.map(({ name, args }) => ({ name, args })) }, true);
-      tape({ key, provider: provider.name, model: provider.model("fast"), latency_ms: Date.now() - started, output: { text: reply.text, calls: reply.calls.map(({ id, name, args }) => ({ id, name, args })) } });
-      return { ...reply, recorded: false };
+      const [row] = await record({ text: reply.text, calls: reply.calls.map(({ name, args }) => ({ name, args })) }, true);
+      const entry = tape({ key, provider: provider.name, model: provider.model("fast"), latency_ms: Date.now() - started, output: { text: reply.text, calls: reply.calls.map(({ id, name, args }) => ({ id, name, args })) }, rejections: [] });
+      return { ...reply, recorded: false, reject: (reason: string) => refuse(row.id, reason, entry) };
     } catch (error) {
       console.error(`${provider.name} failed on copilot`, error);
       await record(null, false);
@@ -103,7 +113,8 @@ export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] =
   const accept = (text: string) => {
     const parsed = parseReply(text, schema);
     const problem = parsed.ok ? check?.(parsed.value) : null;
-    return problem ? { ok: false as const, error: problem } : parsed;
+    if (problem) return { ok: false as const, error: problem, kind: "rule" as const };
+    return parsed.ok ? parsed : { ...parsed, kind: "format" as const };
   };
   const jsonSchema = providerSchema(schema);
   const input_hash = createHash("sha256").update(JSON.stringify([kind, system, prompt, jsonSchema])).digest("hex");
@@ -121,7 +132,9 @@ export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] =
     for (const played of sample ? findRecordings(key) : []) {
       const reused = accept(JSON.stringify(played.output));
       if (!reused.ok) continue; // Recorded at another time of day, when the numbers were different.
-      await db.insert("ai_generations", [{ kind, agent, run_id: runId, provider: "recorded", model: played.model, input_hash, output: reused.value, latency_ms: played.latency_ms, ok: true }]);
+      await db.insert("ai_generations", [{ kind, agent, run_id: runId, provider: "recorded", model: played.model, input_hash, output: reused.value, latency_ms: played.latency_ms, ok: true,
+        attempts: 1 + (played.rejections?.length ?? 0), rejections: played.rejections ?? [], caught: caught(played.rejections ?? []),
+      }]);
       return { value: reused.value, recorded: true };
     }
     return null;
@@ -135,8 +148,10 @@ export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] =
     if (Date.now() - begun > BUDGET_MS) break;
     const started = Date.now();
     const messages: Message[] = [{ role: "user", text: prompt }];
+    const rejections: Rejection[] = [];
     const record = (attempts: number, output: unknown, ok: boolean) =>
       db.insert("ai_generations", [{
+        rejections, caught: caught(rejections),
         kind, agent, run_id: runId, provider: provider.name, model: provider.model(quality),
         input_hash, output, attempts, latency_ms: Date.now() - started, ok,
       }]);
@@ -148,9 +163,10 @@ export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] =
         const result = accept(text);
         if (result.ok) {
           await record(attempt, result.value, true);
-          tape({ key, provider: provider.name, model: provider.model(quality), latency_ms: Date.now() - started, output: result.value });
+          tape({ key, provider: provider.name, model: provider.model(quality), latency_ms: Date.now() - started, output: result.value, rejections });
           return { value: result.value, recorded: false };
         }
+        rejections.push({ kind: result.kind, reason: result.error.slice(0, 500) });
         console.warn(`${provider.name} reply to ${kind}${agent ? `/${agent}` : ""} was sent back: ${result.error}`);
         messages.push({ role: "assistant", text }, { role: "user", text: `That reply can't be used. ${result.error}\nSend the corrected JSON only.` });
       }

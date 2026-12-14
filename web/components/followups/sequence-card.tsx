@@ -58,6 +58,13 @@ export function SequenceCard({ sequence, showLead = true }: { sequence: Sequence
         )}
         {sequence.status === "active" && <Button variant="outline" disabled={pending} onClick={() => act("stop", "Follow-ups stopped")}>Stop follow-ups</Button>}
       </header>
+      {sequence.status === "draft" && sequence.open_questions.length > 0 && (
+        <div className="mx-5 mt-4 rounded-lg bg-yellow px-4 py-3 text-key sm:mx-6">
+          <p className="font-semibold">Answer before you send</p>
+          <ul className="mt-1 list-disc pl-5 text-sm">{sequence.open_questions.map((q) => <li key={q}>{q}</li>)}</ul>
+          <p className="mt-1 text-sm">The AI left this out because it didn&rsquo;t know. Edit a message to add your answer.</p>
+        </div>
+      )}
       <ol className="px-5 py-5 sm:px-6">
         {sequence.messages.map((m, i) => <Message key={m.id} message={m} lead={sequence.lead} last={i === sequence.messages.length - 1} />)}
       </ol>

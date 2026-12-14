@@ -32,6 +32,7 @@ The demo business is IMPOSTER, a sample shop that prints custom posters. All its
 | AI marketing campaign generator | Campaigns: four AI agents build a full campaign |
 | Business analytics dashboard | Dashboard: funnel, sources, campaign profit, weekly AI summary |
 | Extra: Growth Copilot | A chat that uses six tools on the business's own records |
+| Extra: AI checks | What code refused in AI answers, and why |
 
 ## 2. Problem Statement
 
@@ -184,12 +185,14 @@ The app tests this model with 5-fold cross-validation and shows the result in pl
 
 | Task | What the AI does | What code enforces |
 |---|---|---|
-| Score explanation | Turns the reasons into plain English with one next step | No guessed gender, no website behaviour we never measured |
-| Follow-ups | Writes 1 to 4 messages | Channels, length, prices, no discounts, no talk of tracking |
-| Campaign agents | Plan, research, write, review | Findings cite a numbered fact and use only its numbers |
+| Score explanation | Turns the reasons into plain English with one next step | No guessed gender, no website behaviour we never measured, no number that isn't in the lead's facts |
+| Follow-ups | Writes 1 to 4 messages | Channels, length, list prices only, no discounts, promised times, stalling or talk of tracking. What the AI can't answer is listed for the owner |
+| Campaign agents | Plan, research, write, review | Findings cite a numbered fact, use only its numbers and can't just repeat how the group was chosen |
 | Content and captions | Posts, emails, blog posts, ads, rewrites | Platform limits, prices, no invented evidence |
-| Weekly summary | Picks three points | Each cites a different fact, with matching numbers |
+| Weekly summary | Picks three points | Each cites a different fact, names one source, campaign or lead, and compares two matching numbers |
 | Copilot | Chooses tools and answers | Numbers must come from results. It can't claim to have sent anything |
+
+Numbers are compared with what they count, so "7 days" in a fact doesn't prove "7 orders" in an answer. Every refusal is saved with its reason, and the **AI checks** screen shows them to the owner: what was caught, and the last 50 AI answers with model, tries and time.
 
 Quick tasks go to Gemini 3.5 Flash-Lite first, then gpt-oss-120b and gpt-oss-20b on Groq. Across the 97 live answers we recorded for the keyless demo, the middle response time was 1.5 seconds and nine in ten took 4 seconds or less. That includes corrections by the model that answered, but not time lost on a model that failed first.
 
@@ -288,6 +291,8 @@ The same screens on a phone:
 **A score for "unknown".** Late in the project we sent the same WhatsApp lead to the model twice. With its blank website fields stored as zero it scored 24. With them marked unknown it scored 70. Neither was true, and the reasons talked about a website the lead had never visited. We made unknown a real value in the database, trained a separate model for those leads and show which facts each score used.
 
 **AI that invents.** In our test runs, drafts cited evidence that didn't exist, reused our sample lines word for word and mentioned what people did online. Better prompts helped but were not enough. Code now checks every text and returns it with the exact reason.
+
+**Our own checks were too loose.** They first compared bare numbers, so any 7 proved any other 7. When we made them compare what is counted and ran our saved answers again, they refused 32 of 132, mostly weekly summaries. Some had quoted counts from a different hour of the day, and others told a lead "we'll get back to you". We replaced them instead of loosening the rule.
 
 **Free limits.** Gemini was often overloaded and Groq allows 8,000 tokens a minute, about one campaign. We added short waits, two fallback models, a time budget and single-step retries.
 

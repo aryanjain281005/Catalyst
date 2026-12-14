@@ -22,6 +22,12 @@ export function ago(iso: string, now = new Date()) {
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
+/** "Sneha Agarwal" becomes "Sneha A.", the most the AI is told. */
+export const shortName = (name: string) => {
+  const [first, ...rest] = name.split(" ");
+  return rest.length ? `${first} ${rest.at(-1)![0]}.` : first;
+};
+
 const LABELS: Record<string, string> = { whatsapp: "WhatsApp", linkedin: "LinkedIn", x: "X" };
 /** "site_visit" becomes "Site visit". */
 export const label = (key: string) => LABELS[key] ?? (key[0].toUpperCase() + key.slice(1)).replaceAll("_", " ");

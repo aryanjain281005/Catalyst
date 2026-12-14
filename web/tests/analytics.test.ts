@@ -56,19 +56,38 @@ describe("analytics", () => {
 });
 
 describe("weekly insights", () => {
-  const facts = [{ id: "F1", fact: "63 new leads" }, { id: "F2", fact: "7 orders worth ₹21,083" }, { id: "F3", fact: "4 are hot" }];
+  const facts = [
+    { id: "F1", fact: "63 new leads, 40 the week before" }, { id: "F2", name: "Referral", fact: "Referral: 10 leads, 4 orders (40%). All other sources together: 12% ordered." },
+    { id: "F3", name: "Fest", fact: 'Campaign "Fest": ₹6,000 spent, ₹20,000 revenue.' }, { id: "F4", name: "Sneha A.", fact: "Sneha A. is worth ₹2,976. The average open lead is worth ₹1,200." },
+  ];
   const point = (fact: string, insight: string, action = "Follow up with them") => ({ fact, insight, action, go_to: "leads" as const });
-  const good = { headline: "63 new leads, 7 orders", points: [point("F1", "63 arrived"), point("F2", "7 orders, ₹21,083"), point("F3", "4 hot leads wait")] };
+  const points = [point("F2", "Referral leads order 40% of the time, against 12% elsewhere"), point("F3", "Fest spent ₹6,000 and brought ₹20,000"), point("F4", "Sneha A. is worth ₹2,976, where ₹1,200 is average")];
+  const good = { headline: "63 new leads this week", points };
+  const swap = (p: ReturnType<typeof point>) => checkNarrative({ ...good, points: [p, ...points.slice(1)] }, facts);
 
   it("rejects numbers that aren't in the cited facts, in every field", () => {
     expect(checkNarrative(good, facts)).toBeNull();
-    expect(checkNarrative({ ...good, headline: "Up 54%" }, facts)).toMatch(/headline uses the number 54/);
-    expect(checkNarrative({ ...good, points: [point("F1", "63 arrived", "Call all 80"), ...good.points.slice(1)] }, facts)).toMatch(/80/);
-    expect(checkNarrative({ ...good, points: [good.points[0], good.points[0], good.points[1]] }, facts)).toMatch(/same fact/);
+    expect(checkNarrative({ ...good, headline: "Up 54%" }, facts)).toMatch(/headline uses the number 54%/);
+    expect(swap({ ...points[0], action: "Call all 80" })).toMatch(/80/);
+    expect(swap(points[1])).toMatch(/same fact/);
+  });
+
+  it("rejects general advice: each point needs a named source, campaign or lead, and two numbers to compare", () => {
+    expect(swap(point("F1", "63 new leads, up from 40"))).toMatch(/no source, campaign or lead/);
+    expect(swap(point("F2", "One source orders 40% of the time, against 12%"))).toMatch(/must name "Referral"/);
+    expect(swap(point("F2", "Referral leads are valuable"))).toMatch(/two numbers/);
+    expect(checkNarrative({ ...good, points: points.slice(1) }, facts)).toMatch(/exactly 3/);
+  });
+
+  it("are refused while there is nothing to compare", async () => {
+    for (const table of ["leads", "campaign_metrics", "social_posts"] as const) for (const row of await db.list(table)) await db.remove(table, row.id);
+    await expect(writeInsight(db, business, now, [])).rejects.toThrow(/enough to compare/);
   });
 
   it("are saved once a week, with the facts they rest on", async () => {
-    const reply = (headline: string) => JSON.stringify({ headline, points: [point("F1", "Leads came in"), point("F2", "Orders came in"), point("F3", "Replies came in")] });
+    // The facts themselves name their subject and hold two numbers.
+    const own = analyticsFacts(await getAnalytics(db, now)).filter((f) => f.name).slice(0, 3);
+    const reply = (headline: string) => JSON.stringify({ headline, points: own.map((f) => point(f.id, f.fact.slice(0, 220))) });
     const complete = vi.fn(async () => reply("First")).mockResolvedValueOnce(reply("First")).mockResolvedValueOnce(reply("Second"));
     const provider = { name: "fake", model: () => "fake", available: () => true, complete };
     await writeInsight(db, business, now, [provider]);

@@ -4,8 +4,9 @@ import type { Db } from "@/lib/data/provider";
 import type { Business, SocialPost } from "@/lib/data/types";
 import { proseProblem } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
-import { checkCampaign, checkFindings, getCampaign, getRun, launchCampaign, listCampaigns, listSegments, nextStep, startRun } from "@/lib/services/campaigns";
+import { checkCampaign, checkFindings, gatherFacts, getCampaign, getRun, launchCampaign, listCampaigns, listSegments, nextStep, restatesFilter, startRun } from "@/lib/services/campaigns";
 import { changeContent, createContent, listContent } from "@/lib/services/content";
+import { listLeads } from "@/lib/services/leads";
 import { bestTime, changePost, listPosts, planPosts, postDue, suggestCaptions } from "@/lib/services/posts";
 import { addDays, indiaDay, toIndiaInput } from "@/lib/time";
 
@@ -17,7 +18,7 @@ const says = (...replies: object[]) => {
 };
 
 const plan = { name: "Fest walls", key_message: "Fifty posters, one file", audience: "Club leads", for_researcher: "Who buys", for_writer: "Keep it light" };
-const research = { findings: [{ fact: "F1", insight: "This group is worth a focused push." }, { fact: "F2", insight: "Lead with bulk posters." }] };
+const research = { findings: [{ fact: "F1", insight: "This group is worth a focused push." }, { fact: "F2", insight: "Show one finished club wall, then ask for the file." }] };
 const post = (day: number, caption = `Posters for day ${day}`) => ({ title: `Post ${day}`, platform: "instagram", day, caption, hashtags: ["#posters"] });
 const draft = { posts: [post(0), post(2), post(4)], email: { subject: "Your fest", body: "Hi, shall we print?" }, ad: { headline: "Fest posters", body: "Send the file." } };
 const approved = { approved: true, summary: "On brief.", fixes: [] };
@@ -42,8 +43,9 @@ async function runAll(id: string, provider: Provider) {
 
 describe("writing rules", () => {
   const rules = { prices: [299] };
-  it.each(["Get a free print", "20% off", "A giveaway", "Only ₹199", "Hi [name]", "We noticed you", "Data shows blank walls lower morale", "Quick turn, simple upload"])("reject %s", (t) => expect(proseProblem(t, rules)).not.toBeNull());
-  it.each(["Feel free to reply", "A drama-free fest", "Prints from ₹299", "Twelve photos, one evening", "Quick question about your wall"])("allow %s", (t) => expect(proseProblem(t, rules)).toBeNull());
+  it.each(["Get a free print", "20% off", "A giveaway", "Only ₹199", "Hi [name]", "We noticed you", "Data shows blank walls lower morale", "Quick turn, simple upload",
+    "Only ₹299/- each, or ₹199/-", "Just 199 rupees", "Rs. 199 each", "INR 199 flat", "Rs199 only", "Yours in 2 days", "Same day, every day", "Get it by tomorrow", "Your posters in two weeks", "Ready by Friday", "Free shipping this week", "Cashback on every order", "BOGO on A3", "Buy one, get one", "Shipping at no extra cost"])("reject %s", (t) => expect(proseProblem(t, rules)).not.toBeNull());
+  it.each(["Feel free to reply", "A drama-free fest", "Prints from ₹299", "Twelve photos, one evening", "₹299/- each", "299 rupees a print", "Rs. 299 each", "INR 299 flat", "Your fest is in two weeks.", "Let us know by Friday?", "Quick question about your wall"])("allow %s", (t) => expect(proseProblem(t, rules)).toBeNull());
 });
 
 describe("agent checks", () => {
@@ -52,6 +54,19 @@ describe("agent checks", () => {
     expect(checkFindings({ findings: [{ fact: "F9", insight: "x" }] }, facts)).toMatch(/no fact/);
     expect(checkFindings({ findings: [{ fact: "F1", insight: "That is 30 leads" }] }, facts)).toMatch(/30/);
     expect(checkFindings({ findings: [{ fact: "F1", insight: "12 leads worth ₹45,000 is a good base" }] }, facts)).toBeNull();
+  });
+  it("tell 7 orders from 7 days, and ₹45,000 from 45,000 leads", () => {
+    const only = (fact: string, insight: string) => checkFindings({ findings: [{ fact: "F1", insight }] }, [{ id: "F1", fact }]);
+    expect(only("3 orders in the last 7 days", "7 orders is a start")).toMatch(/7 \(order\)/);
+    expect(only("12 leads worth ₹45,000", "45,000 leads wait")).toMatch(/45,000 \(lead\)/);
+    expect(only("Reach grew 12%", "12 leads came in")).toMatch(/12 \(lead\)/);
+    expect(only("12 leads worth ₹45,000", "12 people, about 45,000 in value")).toBeNull();
+    expect(only("Two orders", "2 orders, sold as A3")).toBeNull();
+  });
+  it("reject findings that only say who the segment is", () => {
+    const segment = { name: "Campus clubs", filter: { interest: "Bulk event posters", source: ["instagram" as const] } };
+    for (const s of ["These leads all want bulk event posters.", "The segment came from Instagram.", "Focus on leads interested in event posters"]) expect(restatesFilter(s, segment), s).toBe(true);
+    for (const s of ["Bulk event posters convert better here: 3 of 9 bought.", "Evening posts reach more of them."]) expect(restatesFilter(s, segment), s).toBe(false);
   });
   it("reject drafts that miss a platform, run past the end or invent a price", () => {
     const input = { goal: "g", budget: 1, days: 10, platforms: ["instagram" as const] };
@@ -62,6 +77,21 @@ describe("agent checks", () => {
     expect(check({ posts: [post(0), post(1), post(10)] })).toMatch(/day 10/);
     expect(check({ posts: [post(0), post(1), post(2, "Only ₹1")] })).toMatch(/Post 3 mentions ₹1/);
     expect(check({ ad: { headline: "50% off", body: "x" } })).toMatch(/ad offers/);
+  });
+});
+
+describe("researcher's facts", () => {
+  it("compare the segment with all leads, and leave out what its filter already says", async () => {
+    const all = await listLeads(db, now);
+    const interest = "Bulk event posters";
+    const text = (await gatherFacts(db, all.filter((l) => l.interest === interest), ["instagram"], { interest })).map((f) => f.fact).join("\n");
+    expect(text).toMatch(/Average value per lead: ₹[\d,]+ in this segment, ₹[\d,]+ across all/);
+    expect(text).toMatch(/closed leads in this segment, \d+ bought \(\d+%\)\. Across all leads, \d+ of \d+ did/);
+    expect(text).not.toContain("Products they asked about");
+    expect((await gatherFacts(db, all, ["instagram"])).map((f) => f.fact).join("\n")).not.toContain("across all");
+  });
+  it("never divide by zero", async () => {
+    expect(JSON.stringify(await gatherFacts(db, [], ["instagram"]))).not.toMatch(/NaN|Infinity|undefined/);
   });
 });
 
@@ -84,6 +114,8 @@ describe("campaign run", () => {
     expect(view.steps.map((s) => s.agent)).toEqual(["supervisor", "researcher", "writer", "reviewer", "writer", "reviewer"]);
     const revision = (provider.complete.mock.calls as unknown as [{ messages: { text: string }[] }][])[4][0].messages[0].text;
     expect(revision).toContain("Use a new angle");
+    const asked = (provider.complete.mock.calls as unknown as [{ messages: { text: string }[] }][])[3][0].messages[0].text;
+    for (const part of ["assignment", "brief", "findings", "facts", "draft"]) expect(JSON.parse(asked), part).toHaveProperty(part);
     expect((await getCampaign(db, view.run.campaign_id!))!.brief.review).toMatchObject({ approved: false, revisions: 1 });
   });
 

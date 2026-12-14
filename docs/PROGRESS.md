@@ -90,9 +90,11 @@ Last updated: 2026-12-14
 - Leads can be edited and deleted. A change to what the Fit model reads gives a new score, and deleting asks first. Adding someone who is already in the list offers to open that lead or add them anyway. Phone numbers need 10 to 15 digits, entries like "N/A" count as empty, and a bad id in any address gets a clean 404
 - Fit learns from the shop's own won and lost leads. One click in Business profile trains a small model in TypeScript, tests it five times on leads it hasn't seen, and mixes it with the public model. The lead page shows both opinions and their reasons. On the sample shop the test score is 0.56 ± 0.17 on 44 leads, a weak signal, and the app says so. Leads can note who is buying. The sample data now makes organised buyers close more often, because before that rule the buyer type had no effect to learn
 - Leads come in by themselves. Every business has a public enquiry form at `/f/<address>`, with a hidden field and two limits against spam. Each campaign has a short code, a link and a QR code, so its leads are credited to it and show up on its page within a minute. Campaigns can be chosen in the lead forms and in a CSV column. Owners can log a day of spend, impressions and clicks. "Paste a chat" fills in a lead form from a conversation; phone numbers and emails never reach the AI, and code checks that every detail is really in the chat.
+- AI answers are checked harder. Numbers are compared with what they count, so "7 days" no longer proves "7 orders". Prices are read in every Indian format, and cashback, BOGO, free shipping and promised times are blocked. A total is allowed only as list price times a quantity the lead gave. Follow-ups can't stall with "we'll get back to you"; the question goes to the owner instead. Campaign findings compare the group with all leads and can't repeat how the group was chosen. Each point in the weekly summary must name one source, campaign or lead and compare two numbers
+- New "AI checks" page: what code refused and why, and the last 50 AI answers with model, tries and time
 
 ## In progress
-- Nothing
+- Branch `stricter-ai-checks`: 16 tests of the recorded demo fail until the old AI recordings are made again. The stricter checks refuse some of them, for good reason: wrong counts, stalling and invented hours. The free AI limits were used up on 14 Dec 2026. `npm run record-ai -- --stale` in `web` redoes only those. `main` keeps the last version where the demo plays everything
 
 ## Next
 - Push the redesign to https://github.com/aryanjain281005/Catalyst

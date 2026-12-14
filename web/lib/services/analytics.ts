@@ -1,13 +1,14 @@
 import { z } from "zod";
 import type { Db } from "@/lib/data/provider";
 import { INSIGHT_LINKS, LEAD_SOURCES, PLATFORMS, type Business, type Insight, type Lead, type LeadActivity } from "@/lib/data/types";
-import { label, money } from "@/lib/format";
+import { label, money, shortName } from "@/lib/format";
+import { Refused } from "@/lib/errors";
 import { generate } from "@/lib/llm";
-import { numbers } from "@/lib/llm/prose";
+import { quantities, unsupported } from "@/lib/llm/numbers";
 import type { Provider } from "@/lib/llm/providers";
 import { isPlanned, isPosted, isSent } from "@/lib/status";
 import { addDays, DAY_MS, indiaDay } from "@/lib/time";
-import { campaignResults, checkFindings, numbered, type Fact } from "./campaigns";
+import { campaignResults, checkFindings, type Fact } from "./campaigns";
 import { quietLeads } from "./followups";
 import { listLeads, topLeads } from "./leads";
 
@@ -58,6 +59,7 @@ export async function getAnalytics(db: Db, now = new Date()) {
   const names = new Map(leads.map((l) => [l.id, l.name]));
   const optOuts = activities.filter((a) => a.type === "opted_out");
   const posted = posts.filter((p) => isPosted(p) && p.metrics.reach);
+  const quiet = quietLeads(leads, sequences, optOuts, now);
   return {
     total: leads.length,
     /** One number per step of the loop, in order. */
@@ -93,8 +95,10 @@ export async function getAnalytics(db: Db, now = new Date()) {
       sent: sent.length, replied: sent.filter((m) => m.status === "replied").length,
       scheduled: messages.filter(isPlanned).length,
       toApprove: sequences.filter((s) => s.status === "draft").length,
-      quiet: quietLeads(leads, sequences, optOuts, now).length,
-      hotQuiet: quietLeads(leads, sequences, optOuts, now).filter((l) => l.band === "hot").length,
+      quiet: quiet.length,
+      hotQuiet: quiet.filter((l) => l.band === "hot").length,
+      /** The most valuable hot ones, who are worth naming. */
+      waiting: quiet.filter((l) => l.band === "hot").sort((x, y) => y.est_value - x.est_value).slice(0, 2),
     },
     first: topLeads(leads, 5),
     recent: activities.slice(0, 6).map((a) => ({ ...a, leadName: names.get(a.lead_id) ?? "Unknown lead" })),
@@ -120,31 +124,52 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export const TOPICS = ["week", "funnel", "sources", "scores", "campaigns", "social", "followups"] as const;
 export type Topic = (typeof TOPICS)[number];
 
-/** The same numbers as sentences, by topic. This is all the AI ever sees of them. */
-export function factLines(a: Analytics): Record<Topic, string[]> {
+type Line = Omit<Fact, "id">;
+const of = (...lines: (string | false)[]): Line[] => lines.filter((l) => l !== false).map((fact) => ({ fact }));
+
+/** The same numbers as sentences, by topic. This is all the AI ever sees of them. Lines about one source, campaign or lead carry its name. */
+export function factLines(a: Analytics): Record<Topic, Line[]> {
   const { week, followups: f } = a;
+  const reach = [...a.platforms].sort((x, y) => y.reach - x.reach);
   return {
-    week: [
+    week: of(
       `${plural(week.leads.now, "new lead")} in the last 7 days, ${week.leads.before} in the 7 days before.`,
       `${plural(week.orders.now, "order")} worth ${money(week.revenue.now)} in the last 7 days. The 7 days before had ${week.orders.before} worth ${money(week.revenue.before)}.`,
       `${plural(week.replies.now, "reply", "replies")} from leads in the last 7 days, ${week.replies.before} in the 7 days before.`,
-    ],
-    scores: [`${plural(a.openCount, "open lead")} worth ${money(a.openValue)}: ${a.bands.map((b) => `${b.count} ${b.band} (${money(b.value)})`).join(", ")}.`],
-    funnel: [
+    ),
+    scores: of(`${plural(a.openCount, "open lead")} worth ${money(a.openValue)}: ${a.bands.map((b) => `${b.count} ${b.band} (${money(b.value)})`).join(", ")}.`),
+    funnel: of(
       `All time, ${a.won} of ${plural(a.closed, "closed lead")} bought, worth ${money(a.revenue)}.`,
       ...a.funnel.slice(1).map((s, i) => `Of ${a.funnel[i].count} leads that reached "${a.funnel[i].stage}", ${s.count} (${s.fromPrevious ?? 0}%) went on to "${s.stage}".`),
-    ],
-    sources: a.sources.map((s) => `${label(s.source)}: ${plural(s.leads, "lead")}, ${plural(s.orders, "order")} (${s.rate}%), ${money(s.revenue)} revenue.`),
-    campaigns: a.campaigns.filter((c) => c.spend > 0).map((c) =>
-      `Campaign "${c.name}" (${c.status}): ${money(c.spend)} spent, ${plural(c.leads, "lead")}, ${plural(c.orders, "order")}, ${money(c.revenue)} revenue, ${money(Math.abs(c.revenue - c.spend))} ${c.revenue >= c.spend ? "ahead" : "behind"}.`),
-    social: a.platforms.map((p) => `${label(p.platform)} posts reached ${p.reach.toLocaleString("en-IN")} people on average over ${plural(p.posts, "post")}.`),
+    ),
+    sources: a.sources.map((s) => {
+      const others = { leads: a.total - s.leads, orders: a.won - s.orders };
+      return {
+        name: label(s.source),
+        fact: `${label(s.source)}: ${plural(s.leads, "lead")}, ${plural(s.orders, "order")} (${s.rate}%), ${money(s.revenue)} revenue.${others.leads > 0 ? ` All other sources together: ${share(others.orders, others.leads)}% ordered.` : ""}`,
+      };
+    }),
+    campaigns: a.campaigns.filter((c) => c.spend > 0).map((c) => ({
+      name: c.name,
+      fact: `Campaign "${c.name}" (${c.status}): ${money(c.spend)} spent, ${plural(c.leads, "lead")}, ${plural(c.orders, "order")}, ${money(c.revenue)} revenue, ${money(Math.abs(c.revenue - c.spend))} ${c.revenue >= c.spend ? "ahead" : "behind"}.`,
+    })),
+    social: reach.map((p, i) => ({
+      name: label(p.platform),
+      fact: `${label(p.platform)} posts reached ${p.reach.toLocaleString("en-IN")} people on average over ${plural(p.posts, "post")}.${reach.length > 1 ? ` ${label(reach[i ? 0 : 1].platform)} reached ${reach[i ? 0 : 1].reach.toLocaleString("en-IN")}.` : ""}`,
+    })),
     followups: [
-      `${plural(f.quiet, "open lead")} had no contact for 3 days and no follow-up planned. ${f.hotQuiet} of them ${f.hotQuiet === 1 ? "is" : "are"} hot.`,
-      `${plural(f.toApprove, "follow-up draft")} and ${plural(a.postsToApprove, "post draft")} wait for approval. ${plural(f.scheduled, "follow-up")} scheduled.`,
+      ...of(
+        `${plural(f.quiet, "open lead")} had no contact for 3 days and no follow-up planned. ${f.hotQuiet} of them ${f.hotQuiet === 1 ? "is" : "are"} hot.`,
+        `${plural(f.toApprove, "follow-up draft")} and ${plural(a.postsToApprove, "post draft")} wait for approval. ${plural(f.scheduled, "follow-up")} scheduled.`,
+      ),
+      ...f.waiting.map((l) => ({
+        name: shortName(l.name),
+        fact: `${shortName(l.name)} has had no contact for 3 days: a ${l.band} lead at "${l.status}", worth ${money(l.est_value)}. The average open lead is worth ${money(a.openValue / a.openCount)}.`,
+      })),
     ],
   };
 }
-export const analyticsFacts = (a: Analytics): Fact[] => numbered(Object.values(factLines(a)).flat());
+export const analyticsFacts = (a: Analytics): Fact[] => Object.values(factLines(a)).flat().map((line, i) => ({ id: `F${i + 1}`, ...line }));
 
 // --- Weekly insights ------------------------------------------------------
 
@@ -155,17 +180,27 @@ const narrativeSchema = z.object({
     insight: z.string().min(1).max(220).describe("What happened and why it matters. One or two short sentences."),
     action: z.string().min(1).max(140).describe("One thing the owner can do in this app this week. Starts with a verb."),
     go_to: z.enum(INSIGHT_LINKS).describe("The page for the action. leads: contact or sort leads. followups: write, approve or schedule messages to leads. campaigns: build or launch one. content: write posts, emails or blogs. calendar: social posts only."),
-  })).min(3).max(3),
+  })).min(1).max(3),
 });
+
+/** Facts a point may rest on: each is about one source, campaign, platform or lead, and has something to compare. */
+const citable = (facts: Fact[]) => facts.filter((f) => f.name && quantities(f.fact).length >= 2);
 
 export function checkNarrative({ headline, points }: Insight["narrative"], facts: Fact[]): string | null {
   const problem = checkFindings({ findings: points.map((p) => ({ fact: p.fact, insight: `${p.insight} ${p.action}` })) }, facts);
   if (problem) return problem;
+  const wanted = Math.min(3, citable(facts).length);
+  if (points.length !== wanted) return `Write exactly ${wanted} points, not ${points.length}.`;
   if (new Set(points.map((p) => p.fact)).size < points.length) return "Two points use the same fact. Use a different fact for each.";
+  for (const p of points) {
+    const { name } = facts.find((f) => f.id === p.fact)!;
+    if (!name) return `${p.fact} is about no source, campaign or lead in particular. Rest the point on one of: ${citable(facts).map((f) => f.id).join(", ")}.`;
+    if (!p.insight.toLowerCase().includes(name.toLowerCase())) return `The point on ${p.fact} must name "${name}", written exactly like that.`;
+    if (quantities(p.insight).length < 2) return `The point on ${p.fact} needs two numbers from that fact, so the owner can compare them.`;
+  }
   if (points.some((p) => /follow.?up|contact/i.test(p.action) && (p.go_to === "calendar" || p.go_to === "content"))) return "An action about contacting leads must go to leads or followups. The calendar is only for social posts.";
-  const known = points.flatMap((p) => numbers(facts.find((f) => f.id === p.fact)!.fact));
-  const invented = numbers(headline).find((n) => !known.includes(n));
-  return invented === undefined ? null : `The headline uses the number ${invented}, which is not in any fact you cited.`;
+  const invented = unsupported(headline, facts.map((f) => f.fact));
+  return invented === null ? null : `The headline uses the number ${invented}, which is not in any fact.`;
 }
 
 /** The Monday of this week in India. */
@@ -179,12 +214,14 @@ export const currentInsight = async (db: Db, now = new Date()) => (await db.list
 /** Writes this week's summary, or replaces it when asked again. */
 export async function writeInsight(db: Db, business: Business, now = new Date(), providers?: Provider[]): Promise<Insight> {
   const facts = analyticsFacts(await getAnalytics(db, now));
+  if (citable(facts).length === 0) throw new Refused("There isn't enough to compare yet. Add some leads or launch a campaign first.");
   const { value: narrative, recorded } = await generate(db, {
     kind: "weekly_insights", sample: business.is_demo, fresh: true, schema: narrativeSchema,
     system: [
       `You are the growth analyst for ${business.name}, a small business. Write to the owner in plain English about this week.`,
-      "Pick the three facts most worth acting on now. Prefer money at risk, a clear change from last week, or something that works and could be repeated.",
-      "Each point rests on one fact. Use only numbers that are in that fact, written the same way. Don't calculate new ones.",
+      "Pick the three facts most worth acting on now. Each point must rest on a fact with a name, use that name, and set two of its numbers against each other. The other facts are background, and may be used in the headline.",
+      "Skip general advice: say what to do about that one source, campaign or lead. Prefer money at risk, a clear change from last week, or something that works and could be repeated.",
+      "Each point rests on one fact. Use only numbers that are in that fact, written as digits in the same way. Don't calculate new ones.",
       "Say what a number suggests, not what it proves. One or two orders is a hint. Don't guess at causes the facts don't show.",
       "Actions must be possible in this app: contact or follow up leads, approve drafts, build a campaign, write content, schedule posts.",
       "Orders are already won, so don't suggest follow-ups for orders. Follow up open leads instead.",

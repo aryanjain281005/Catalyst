@@ -140,7 +140,12 @@ export type AiGeneration = Base & {
   attempts: number;
   latency_ms: number;
   ok: boolean;
+  /** Why our code refused each earlier answer. */
+  rejections: Rejection[];
+  /** How many of those broke a rule, such as an invented price. The others were only badly formed. */
+  caught: number;
 };
+export type Rejection = { kind: "rule" | "format"; reason: string };
 
 export type ScoringRule = Base & {
   event_type: ActivityType;
@@ -165,6 +170,8 @@ export type Sequence = Base & {
   campaign_id: string | null;
   goal: string;
   status: "draft" | "active" | "completed" | "cancelled";
+  /** What the lead asked and the AI could not answer from the facts. For the owner only. */
+  open_questions: string[];
 };
 
 export type FollowupMessage = Base & Writing & {
@@ -211,7 +218,7 @@ export const INSIGHT_LINKS = ["leads", "followups", "campaigns", "content", "cal
 export type Insight = Base & Writing & {
   week_start: string;
   /** The numbered facts the text was written from, so each point can be checked. */
-  metrics: { facts: { id: string; fact: string }[] };
+  metrics: { facts: { id: string; fact: string; name?: string }[] };
   narrative: { headline: string; points: { fact: string; insight: string; action: string; go_to: (typeof INSIGHT_LINKS)[number] }[] };
 };
 

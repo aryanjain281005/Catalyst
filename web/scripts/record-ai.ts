@@ -1,6 +1,7 @@
 /**
  * Asks the real AI for every answer the keyless demo can show, and saves them.
  * Needs a key in .env.local. Run with `npm run record-ai`, or add words to redo only matching jobs.
+ * With `-- --stale` it redoes only what our checks no longer accept, and tries each once.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { askCopilot } from "@/lib/copilot";
@@ -36,7 +37,7 @@ type Shop = Awaited<ReturnType<typeof shop>>;
 async function chat({ db, business, now }: Shop, message: string, lead_id: string | null = null) {
   let answer = "";
   for await (const e of askCopilot(db, business, { id: crypto.randomUUID(), thread_id: crypto.randomUUID(), message, lead_id }, now)) if (e.type === "answer") answer = e.text;
-  if (/AI is busy|went wrong|more steps|reliably/.test(answer)) throw new Error(answer);
+  if (/AI is busy|went wrong|more steps|reliably|recorded examples/.test(answer)) throw new Error(answer);
   return answer;
 }
 async function campaign({ db, business, now }: Shop, input: unknown) {
@@ -45,7 +46,8 @@ async function campaign({ db, business, now }: Shop, input: unknown) {
 }
 
 async function main() {
-  const only = process.argv.slice(2);
+  const stale = process.argv.includes("--stale");
+  const only = process.argv.slice(2).filter((w) => w !== "--stale");
   const { db } = await shop(NOON);
   // Everyone who is near the top of the list at some hour of the day.
   const tops = new Map<string, Awaited<ReturnType<typeof listLeads>>[number]>();
@@ -87,11 +89,25 @@ async function main() {
     const facts = analyticsFacts(await getAnalytics(s.db, now));
     return saved.some((r) => r.key === recordingKey("weekly_insights", null) && checkNarrative(r.output as Insight["narrative"], facts) === null);
   };
+  /** True when the demo can already play this without a key. */
+  const plays = async (job: (s: Shop) => Promise<unknown>, now: Date) => {
+    const keys = [process.env.GEMINI_API_KEY, process.env.GROQ_API_KEY];
+    process.env.GEMINI_API_KEY = process.env.GROQ_API_KEY = "";
+    try {
+      await job(await shop(now));
+      return true;
+    } catch {
+      return false;
+    } finally {
+      [process.env.GEMINI_API_KEY, process.env.GROQ_API_KEY] = keys;
+    }
+  };
   const saved = JSON.parse(readFileSync(FILE, "utf8")) as Recording[];
   const failed: string[] = [];
   for (const [name, job, now = NOON] of jobs) {
     if (only.length && !only.some((w) => name.toLowerCase().includes(w.toLowerCase()))) continue;
     if (name.startsWith("insights") && (await fits(now, saved))) continue;
+    if (stale && !name.startsWith("insights") && (await plays(job, now))) continue;
     for (let attempt = 1; ; attempt++) {
       const tape = startTape();
       try {
@@ -107,7 +123,7 @@ async function main() {
         break;
       } catch (error) {
         console.log(`attempt ${attempt} failed: ${name}: ${(error as Error).message}`);
-        if (attempt === 8) { failed.push(name); break; }
+        if (stale || attempt === 8) { failed.push(name); break; }
         await wait(/quotes|guessed/.test((error as Error).message) ? 4 : 30);
       }
     }

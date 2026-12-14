@@ -173,6 +173,7 @@ create table public.sequences (
   campaign_id uuid,
   goal text not null default '',
   status text not null default 'draft' check (status in ('draft', 'active', 'completed', 'cancelled')),
+  open_questions jsonb not null default '[]',
   created_at timestamptz not null default now(),
   unique (business_id, id),
   foreign key (business_id, lead_id) references public.leads (business_id, id) on delete cascade,
@@ -271,6 +272,9 @@ create table public.ai_generations (
   attempts int not null default 1,
   latency_ms int not null default 0,
   ok boolean not null,
+  -- Why our code refused each earlier answer, and how many of those broke a rule.
+  rejections jsonb not null default '[]',
+  caught int not null default 0,
   created_at timestamptz not null default now(),
   foreign key (business_id, run_id) references public.campaign_runs (business_id, id) on delete set null (run_id)
 );
@@ -303,3 +307,4 @@ create index on public.social_posts (business_id, campaign_id);
 create index on public.copilot_messages (business_id, thread_id, created_at);
 create index on public.ai_generations (business_id, kind, input_hash);
 create index on public.ai_generations (business_id, run_id);
+create index on public.ai_generations (business_id, created_at);
