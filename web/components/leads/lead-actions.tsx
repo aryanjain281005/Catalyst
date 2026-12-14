@@ -1,30 +1,14 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
+import { useAction } from "@/components/app/use-action";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { api, messageOf } from "@/lib/client-api";
+import { api } from "@/lib/client-api";
 import { LEAD_STATUSES, type LeadStatus } from "@/lib/data/types";
 import { label } from "@/lib/format";
-
-function useAction() {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const run = (work: () => Promise<string>) => start(async () => {
-    try {
-      const done = await work();
-      router.refresh();
-      toast.success(done);
-    } catch (error) {
-      toast.error(messageOf(error));
-    }
-  });
-  return [pending, run] as const;
-}
 
 export function StageSelect({ id, status }: { id: string; status: LeadStatus }) {
   const [pending, run] = useAction();

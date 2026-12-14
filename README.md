@@ -4,7 +4,7 @@ AI-powered business growth and marketing automation, built for SVC Buildathon 20
 
 One connected loop: a lead comes in, gets scored, gets a follow-up, joins a campaign, and the results show up on the dashboard.
 
-**Status:** Phase 2 of 6 is done. See [docs/PROGRESS.md](docs/PROGRESS.md) for what works today and [docs/PLAN.md](docs/PLAN.md) for what comes next.
+**Status:** Phase 3 of 6 is done. See [docs/PROGRESS.md](docs/PROGRESS.md) for what works today and [docs/PLAN.md](docs/PLAN.md) for what comes next.
 
 ## Try it
 
@@ -20,7 +20,7 @@ Open the local address it prints, usually http://localhost:3000. You are running
 
 Sample leads already carry real scores, recorded from our trained model. Two extras are optional:
 
-- **AI explanations:** copy `web/.env.example` to `web/.env.local` and add a free Gemini or Groq key.
+- **AI explanations and follow-ups:** copy `web/.env.example` to `web/.env.local` and add a free Gemini or Groq key.
 - **Scoring leads you add yourself:** start the [scoring service](ml/README.md).
 
 ## How lead scoring works

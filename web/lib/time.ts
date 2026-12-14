@@ -13,3 +13,7 @@ export function indiaTime(now: Date, dayOffset: number, hour: number, minute = 0
 
 /** YYYY-MM-DD in India. */
 export const indiaDay = (d: Date) => new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+
+/** For datetime-local inputs, which carry no time zone: always read and written as Indian time. */
+export const toIndiaInput = (iso: string) => new Date(Date.parse(iso) + IST_OFFSET_MS).toISOString().slice(0, 16);
+export const fromIndiaInput = (value: string) => new Date(`${value}:00+05:30`).toISOString();

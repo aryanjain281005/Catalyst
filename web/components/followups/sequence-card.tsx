@@ -1,0 +1,149 @@
+"use client";
+
+import { BriefcaseBusiness, Mail, MessageCircle, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { useAction } from "@/components/app/use-action";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { api } from "@/lib/client-api";
+import type { FollowupMessage } from "@/lib/data/types";
+import { ago, label, when } from "@/lib/format";
+import type { Channel, SequenceView } from "@/lib/services/followups";
+import { fromIndiaInput, toIndiaInput } from "@/lib/time";
+
+const ICONS: Record<Channel, LucideIcon> = { whatsapp: MessageCircle, email: Mail, linkedin: BriefcaseBusiness };
+
+const STATUS: Record<FollowupMessage["status"], { text: (m: FollowupMessage) => string; className: string }> = {
+  draft: { text: (m) => (m.scheduled_at ? `Draft for ${when(m.scheduled_at)}` : "Draft"), className: "bg-yellow/35" },
+  approved: { text: () => "Approved, needs a time", className: "bg-yellow/35" },
+  scheduled: { text: (m) => (m.scheduled_at ? `Scheduled for ${when(m.scheduled_at)}` : "Scheduled"), className: "bg-accent text-accent-foreground" },
+  sent_mock: { text: (m) => `Sent in demo ${m.scheduled_at ? ago(m.scheduled_at) : ""}`, className: "bg-secondary" },
+  replied: { text: () => "They replied", className: "bg-magenta text-white" },
+  cancelled: { text: () => "Cancelled", className: "bg-muted text-muted-foreground" },
+};
+
+const change = (id: string, body: object) => api(`/api/followups/${id}`, "PATCH", body);
+
+export function SequenceCard({ sequence, showLead = true }: { sequence: SequenceView; showLead?: boolean }) {
+  const [pending, run] = useAction();
+  const act = (action: "approve" | "stop", done: string) => run(async () => {
+    await api(`/api/sequences/${sequence.id}`, "PATCH", { action });
+    return done;
+  });
+  return (
+    <article className="rounded-lg border bg-card">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
+        <div className="min-w-0">
+          {showLead && <h3 className="text-lg"><Link href={`/leads/${sequence.lead.id}`} className="underline-offset-4 hover:underline">{sequence.lead.name}</Link></h3>}
+          <p className="text-sm text-muted-foreground">{sequence.goal}{showLead && sequence.lead.interest && `, about ${sequence.lead.interest}`}</p>
+        </div>
+        {sequence.status === "draft" && (
+          <div className="flex gap-2">
+            <Button variant="ghost" disabled={pending} onClick={() => act("stop", "Drafts discarded")}>Discard</Button>
+            <Button disabled={pending} onClick={() => act("approve", "Approved and scheduled")}>Approve and schedule</Button>
+          </div>
+        )}
+        {sequence.status === "active" && <Button variant="outline" disabled={pending} onClick={() => act("stop", "Follow-ups stopped")}>Stop follow-ups</Button>}
+      </header>
+      <ol className="px-5 py-4">
+        {sequence.messages.map((m, i) => <Message key={m.id} message={m} last={i === sequence.messages.length - 1} />)}
+      </ol>
+    </article>
+  );
+}
+
+function Message({ message: m, last }: { message: FollowupMessage; last: boolean }) {
+  const [mode, setMode] = useState<"view" | "edit" | "reply">("view");
+  const [pending, run] = useAction();
+  const Icon = ICONS[m.channel];
+  const status = STATUS[m.status];
+  const waiting = m.status === "draft" || m.status === "approved" || m.status === "scheduled";
+  return (
+    <li className="relative flex gap-4 pb-6 last:pb-0">
+      {!last && <span className="absolute top-9 bottom-0 left-4 w-px bg-border" aria-hidden />}
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground"><Icon className="size-4" aria-hidden /></span>
+      <div className={`min-w-0 flex-1 ${m.status === "cancelled" ? "opacity-60" : ""}`}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-sm">
+          <span className="font-medium">{label(m.channel)}</span>
+          <span className={`rounded-sm px-2 py-0.5 text-xs font-medium ${status.className}`}>{status.text(m)}</span>
+        </div>
+        {mode === "edit" ? (
+          <EditForm message={m} onDone={() => setMode("view")} />
+        ) : (
+          <div className="mt-2 max-w-prose rounded-lg bg-secondary/60 px-4 py-3 text-sm">
+            {m.subject && <p className="mb-2 font-semibold">{m.subject}</p>}
+            <p className="break-words whitespace-pre-line">{m.body}</p>
+          </div>
+        )}
+        {mode === "reply" && <ReplyForm message={m} onDone={() => setMode("view")} />}
+        {mode === "view" && waiting && (
+          <div className="mt-2 -ml-2 flex flex-wrap gap-1">
+            <Button variant="ghost" size="sm" onClick={() => setMode("edit")}>Edit</Button>
+            {m.status !== "draft" && (
+              <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(async () => { await change(m.id, { action: "send" }); return "Sent in demo. Nothing left the app."; })}>Send now</Button>
+            )}
+            <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(async () => { await change(m.id, { action: "cancel" }); return "Message cancelled"; })}>Cancel message</Button>
+          </div>
+        )}
+        {mode === "view" && m.status === "sent_mock" && (
+          <Button variant="ghost" size="sm" className="mt-2 -ml-2" onClick={() => setMode("reply")}>Log a reply</Button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function EditForm({ message: m, onDone }: { message: FollowupMessage; onDone: () => void }) {
+  const [pending, run] = useAction();
+  return (
+    <form className="mt-2 grid max-w-prose gap-2" onSubmit={(e) => {
+      e.preventDefault();
+      const form = new FormData(e.currentTarget);
+      run(async () => {
+        await change(m.id, {
+          action: "edit", subject: m.channel === "email" ? form.get("subject") : null, body: form.get("body"),
+          scheduled_at: fromIndiaInput(String(form.get("time"))),
+        });
+        onDone();
+        return "Message saved";
+      });
+    }}>
+      {m.channel === "email" && <Input name="subject" aria-label="Subject" defaultValue={m.subject ?? ""} maxLength={200} required />}
+      <Textarea name="body" aria-label="Message" defaultValue={m.body} rows={5} maxLength={3000} required />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="flex items-center gap-2 text-sm">Send at <Input type="datetime-local" name="time" required defaultValue={m.scheduled_at ? toIndiaInput(m.scheduled_at) : ""} className="w-auto" /></label>
+        <div className="flex gap-2">
+          <Button type="button" variant="ghost" onClick={onDone}>Back</Button>
+          <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save message"}</Button>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function ReplyForm({ message: m, onDone }: { message: FollowupMessage; onDone: () => void }) {
+  const [pending, run] = useAction();
+  return (
+    <form className="mt-3 grid max-w-prose gap-2" onSubmit={(e) => {
+      e.preventDefault();
+      const form = new FormData(e.currentTarget);
+      const opted_out = form.has("opted_out");
+      run(async () => {
+        await change(m.id, { action: "reply", body: form.get("body"), opted_out });
+        onDone();
+        return opted_out ? "Saved. They won't be contacted again." : "Reply logged. Remaining messages are cancelled.";
+      });
+    }}>
+      <Textarea name="body" aria-label="What they said" placeholder="What did they say?" rows={2} maxLength={2000} autoFocus />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="opted_out" className="size-4 accent-primary" /> They asked us to stop</label>
+        <div className="flex gap-2">
+          <Button type="button" variant="ghost" onClick={onDone}>Back</Button>
+          <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Log reply"}</Button>
+        </div>
+      </div>
+    </form>
+  );
+}

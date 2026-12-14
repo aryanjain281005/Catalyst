@@ -226,10 +226,12 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
   random = seeded(SEED + 1);
 
   // A few follow-up sequences in flight for leads that went quiet after a quote or a reply.
-  const quiet = data.leads.filter((l) => ["qualified", "proposal"].includes(l.status) && !l.do_not_email).slice(0, 8);
+  const quiet = data.leads.filter((l) => ["qualified", "proposal"].includes(l.status) && !l.do_not_email)
+    .sort((a, b) => (a.last_contacted_at ?? "").localeCompare(b.last_contacted_at ?? "")).slice(0, 8);
   quiet.forEach((lead, i) => {
+    const state = i < 3 ? "started" : i < 5 ? "scheduled" : "draft";
     const created = indiaTime(now, -2, 15, i * 4);
-    const sequence = { ...base(created), lead_id: lead.id, campaign_id: lead.campaign_id, goal: "Bring the conversation back", status: "active" as const };
+    const sequence = { ...base(created), lead_id: lead.id, campaign_id: lead.campaign_id, goal: "Get a reply", status: state === "draft" ? "draft" as const : "active" as const };
     data.sequences.push(sequence);
     const first = lead.name.split(" ")[0];
     const product = lead.interest.toLowerCase();
@@ -237,13 +239,21 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
       `Hi ${first}, still thinking about the ${product}? Send the picture and we'll show you a free preview.`,
       `Hi ${first}, quick one: we can hold the price on your ${product} until the weekend. Want us to?`,
     ];
-    steps.forEach((body, s) => data.followup_messages.push({
-      ...base(created), sequence_id: sequence.id, lead_id: lead.id, step: s + 1,
-      channel: lead.email && s === 1 ? "email" : "whatsapp",
-      subject: lead.email && s === 1 ? `Your ${product}` : null,
-      body, scheduled_at: indiaTime(now, 1 + s * 3, 18, i * 5).toISOString(),
-      status: s === 0 ? "scheduled" : "draft", created_by: "demo",
-    }));
+    steps.forEach((body, s) => {
+      const channel = lead.email && s === 1 ? "email" as const : "whatsapp" as const;
+      const sent = state === "started" && s === 0;
+      const at = indiaTime(now, (state === "started" ? -1 : 1) + s * 3, 18, i * 5).toISOString();
+      data.followup_messages.push({
+        ...base(created), sequence_id: sequence.id, lead_id: lead.id, step: s + 1, channel,
+        subject: channel === "email" ? `Your ${product}` : null, body, scheduled_at: at,
+        status: sent ? "sent_mock" : state === "draft" ? "draft" : "scheduled", created_by: "demo",
+      });
+      if (!sent) return;
+      lead.last_contacted_at = at;
+      data.lead_activities.push({
+        ...base(new Date(at)), lead_id: lead.id, type: "message_sent", channel, body: `Sent follow-up 1: ${body}`, detail: {}, is_demo: true, occurred_at: at,
+      });
+    });
   });
 
   // Posts: half already out with results, half planned. Evenings do better, so

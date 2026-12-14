@@ -4,12 +4,15 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DraftButton } from "@/components/followups/draft-button";
+import { SequenceCard } from "@/components/followups/sequence-card";
 import { ExplainButton, NoteForm, ScoreButton, StageSelect } from "@/components/leads/lead-actions";
 import { BandTag, ScoreDiscs } from "@/components/leads/score";
 import { requireContext } from "@/lib/context";
 import type { ActivityType } from "@/lib/data/types";
 import { ago, label, money, when } from "@/lib/format";
 import { describeFact } from "@/lib/scoring/describe";
+import { leadFollowups } from "@/lib/services/followups";
 import { getLead } from "@/lib/services/leads";
 
 export const metadata: Metadata = { title: "Lead" };
@@ -24,6 +27,8 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const detail = await getLead(db, (await params).id);
   if (!detail) notFound();
   const { lead, score, engaged, activities } = detail;
+  const sequences = await leadFollowups(db, lead);
+  const current = sequences.find((s) => s.status === "active") ?? sequences.find((s) => s.status === "draft");
   const strongest = Math.max(1, ...(score?.contributions.map((c) => Math.abs(c.impact)) ?? []));
   const facts: [string, string][] = [
     ["Interested in", lead.interest || "Not noted"],
@@ -114,6 +119,19 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
               )}
             </section>
           </div>
+
+          <section aria-labelledby="followups" className="grid grid-cols-1 gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="followups" className="text-xl">Follow-ups</h2>
+              {!engaged.optedOut && current?.status !== "active" && <DraftButton lead={lead} again={Boolean(current)} variant={current ? "outline" : "default"} />}
+            </div>
+            {sequences.map((s) => <SequenceCard key={s.id} sequence={s} showLead={false} />)}
+            {sequences.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                {engaged.optedOut ? "This lead asked not to be contacted, so follow-ups are off." : "None yet. AI can draft a short sequence for you to approve."}
+              </p>
+            )}
+          </section>
         </div>
 
         <section aria-labelledby="timeline" className="h-fit rounded-lg border bg-card p-6">

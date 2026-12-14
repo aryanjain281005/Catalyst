@@ -158,19 +158,15 @@ const explanationSchema = z.object({
   next_best_action: z.string().min(1).max(260).describe("One specific action for the owner to take next, with channel and timing. Under 240 characters."),
 });
 
-/** Turns the model's numbers into plain English and one thing to do next. */
-export async function explainLead(db: Db, business: Business, id: string, now = new Date()) {
-  const detail = await getLead(db, id, now);
-  if (!detail) return null;
-  const { lead, score, engaged, activities } = detail;
-  if (!score) throw new ScoringUnavailable("This lead has no score yet");
-  const facts = {
+/** What the AI is told about a lead. First name only: no surname, email address or phone number. */
+export function leadFacts({ lead, score, engaged, activities }: LeadDetail, now = new Date()) {
+  return {
     first_name: lead.name.split(" ")[0],
     stage: lead.status,
     interested_in: lead.interest,
     estimated_value: money(lead.est_value),
     scores_out_of_100: { priority: lead.priority, fit: lead.fit, engagement: lead.engagement },
-    what_moved_the_fit_score: score.contributions
+    what_moved_the_fit_score: (score?.contributions ?? [])
       .filter((c) => Math.abs(c.impact) >= 0.05)
       .map((c) => ({ fact: describeFact(c.feature, lead), effect: c.impact > 0 ? "raised it" : "lowered it", strength: Math.abs(c.impact) >= 0.5 ? "strong" : "slight" })),
     recent_activity: activities.slice(0, 6).map((a) => ({ what: a.body || label(a.type), when: ago(a.occurred_at, now) })),
@@ -178,6 +174,14 @@ export async function explainLead(db: Db, business: Business, id: string, now = 
     last_contacted: lead.last_contacted_at ? ago(lead.last_contacted_at, now) : "never",
     asked_not_to_be_contacted: engaged.optedOut,
   };
+}
+
+/** Turns the model's numbers into plain English and one thing to do next. */
+export async function explainLead(db: Db, business: Business, id: string, now = new Date()) {
+  const detail = await getLead(db, id, now);
+  if (!detail) return null;
+  const { score } = detail;
+  if (!score) throw new ScoringUnavailable("This lead has no score yet");
   const result = await generate(db, {
     kind: "lead_explanation",
     schema: explanationSchema,
@@ -191,7 +195,7 @@ export async function explainLead(db: Db, business: Business, id: string, now = 
     ].join("\n"),
     check: ({ reason, next_best_action }) =>
       /\b(he|she|him|her|his|hers)\b/i.test(`${reason} ${next_best_action}`) ? "Use the lead's name or they/them instead of he, she, him, her or his." : null,
-    prompt: `Facts about the lead:\n${JSON.stringify(facts, null, 2)}`,
+    prompt: `Facts about the lead:\n${JSON.stringify(leadFacts(detail, now), null, 2)}`,
   });
   await db.update("lead_scores", score.id, result);
   return result;

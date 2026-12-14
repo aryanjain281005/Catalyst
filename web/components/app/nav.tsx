@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutDashboard, Store, Users } from "lucide-react";
+import { LayoutDashboard, MessagesSquare, Store, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/leads", label: "Leads", icon: Users },
+  { href: "/followups", label: "Follow-ups", icon: MessagesSquare },
   { href: "/profile", label: "Business profile", icon: Store },
 ];
 

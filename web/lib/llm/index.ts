@@ -17,6 +17,8 @@ export type Task<T> = {
   quality?: Quality;
   agent?: string;
   runId?: string;
+  /** Always ask again, for text a person may want a new version of. */
+  fresh?: boolean;
   /** Extra rules in code. Return what is wrong, or null when the answer is fine. */
   check?: (value: T) => string | null;
 };
@@ -27,7 +29,7 @@ export type Task<T> = {
  * the next provider is tried. Every outcome is recorded in ai_generations.
  */
 export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] = PROVIDERS): Promise<T> {
-  const { kind, schema, system, prompt, quality = "fast", agent = null, runId = null, check } = task;
+  const { kind, schema, system, prompt, quality = "fast", agent = null, runId = null, fresh = false, check } = task;
   const accept = (text: string) => {
     const parsed = parseReply(text, schema);
     const problem = parsed.ok ? check?.(parsed.value) : null;
@@ -36,7 +38,7 @@ export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] =
   const jsonSchema = providerSchema(schema);
   const input_hash = createHash("sha256").update(JSON.stringify([kind, system, prompt, jsonSchema])).digest("hex");
 
-  const [saved] = await db.list("ai_generations", { eq: { kind, input_hash, ok: true }, limit: 1 });
+  const [saved] = fresh ? [] : await db.list("ai_generations", { eq: { kind, input_hash, ok: true }, limit: 1 });
   if (saved) {
     const reused = accept(JSON.stringify(saved.output));
     if (reused.ok) return reused.value;

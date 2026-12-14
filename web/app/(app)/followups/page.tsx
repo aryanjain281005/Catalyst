@@ -1,0 +1,70 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { DraftButton } from "@/components/followups/draft-button";
+import { SendDue } from "@/components/followups/send-due";
+import { SequenceCard } from "@/components/followups/sequence-card";
+import { BandTag } from "@/components/leads/score";
+import { requireContext } from "@/lib/context";
+import { ago } from "@/lib/format";
+import { followupBoard } from "@/lib/services/followups";
+
+export const metadata: Metadata = { title: "Follow-ups" };
+
+const TABS = {
+  drafts: { name: "To approve", empty: "No drafts are waiting for you. Pick a quiet lead and let AI write the first version." },
+  running: { name: "Running", empty: "Nothing is scheduled. Approve a draft and it will show here." },
+  finished: { name: "Finished", empty: "Follow-ups land here once every message is sent, someone replies, or you stop them." },
+} as const;
+type Tab = keyof typeof TABS;
+
+export default async function FollowupsPage({ searchParams }: PageProps<"/followups">) {
+  const { db } = await requireContext();
+  const board = await followupBoard(db);
+  const { tab: asked } = await searchParams;
+  const tab: Tab = typeof asked === "string" && Object.hasOwn(TABS, asked) ? (asked as Tab) : "drafts";
+  const shown = board[tab];
+  return (
+    <div className="grid grid-cols-1 gap-8">
+      <SendDue due={board.due} />
+      <header>
+        <h1 className="text-4xl">Follow-ups</h1>
+        <p className="mt-2 max-w-prose text-muted-foreground">AI writes, you approve. Sending is simulated: messages show on the lead&rsquo;s timeline but never leave the app.</p>
+      </header>
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[1fr_20rem]">
+        <section aria-label={TABS[tab].name} className="grid grid-cols-1 content-start gap-4">
+          <nav aria-label="Follow-up status" className="flex gap-6 border-b">
+            {(Object.keys(TABS) as Tab[]).map((key) => (
+              <Link key={key} href={`/followups?tab=${key}`} aria-current={key === tab ? "page" : undefined}
+                className="-mb-px border-b-2 border-transparent pb-2.5 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground">
+                {TABS[key].name} <span className="tabular-nums">{board[key].length}</span>
+              </Link>
+            ))}
+          </nav>
+          {shown.map((s) => <SequenceCard key={s.id} sequence={s} />)}
+          {shown.length === 0 && <p className="max-w-prose py-10 text-muted-foreground">{TABS[tab].empty}</p>}
+        </section>
+        <section aria-labelledby="quiet">
+          <h2 id="quiet" className="text-xl">Gone quiet</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {board.quietCount === 0 ? "Everyone open has heard from you in the last 3 days." : `${board.quietCount} open ${board.quietCount === 1 ? "lead hasn't" : "leads haven't"} heard from you in 3 days. Highest priority first.`}
+          </p>
+          <ul className="mt-4 grid gap-3">
+            {board.quiet.map((l) => (
+              <li key={l.id} className="rounded-lg border bg-card p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Link href={`/leads/${l.id}`} className="font-medium underline-offset-4 hover:underline">{l.name}</Link>
+                    <p className="text-sm text-muted-foreground">{l.interest}</p>
+                    <p className="text-sm text-muted-foreground">{l.last_contacted_at ? `Contacted ${ago(l.last_contacted_at)}` : "Never contacted"}</p>
+                  </div>
+                  <span className="flex items-center gap-2"><BandTag band={l.band} /><span className="text-xl leading-none font-semibold tabular-nums">{l.priority ?? "–"}</span></span>
+                </div>
+                <div className="mt-3"><DraftButton lead={l} variant="outline" /></div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}

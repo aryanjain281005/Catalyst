@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession, type Context } from "@/lib/context";
+import { Refused } from "@/lib/errors";
 import { AiUnavailable } from "@/lib/llm";
 import { ScoringUnavailable } from "@/lib/ml/client";
 
@@ -21,6 +22,7 @@ export function route<P = unknown>(handler: (context: Context, request: Request,
       if (error instanceof z.ZodError) return fail(400, error.issues[0].message);
       if (error instanceof SyntaxError) return fail(400, "The request was not valid JSON.");
       if (error instanceof ScoringUnavailable || error instanceof AiUnavailable) return fail(503, error.message);
+      if (error instanceof Refused) return fail(409, error.message);
       console.error(error);
       return fail(500, "Something went wrong on our side. Your data is unchanged.");
     }
