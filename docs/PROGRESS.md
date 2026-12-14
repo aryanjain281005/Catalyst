@@ -110,6 +110,7 @@ Last updated: 2026-12-14
 - README, documentation, plan, submission text and architecture drawing now describe what the code does. Still to fill in once the AI recordings are done: the number of live answers and their response times, the 8 screenshots and the PDF.
 
 ## In progress
+- Growth plan, step S0 (make the project public and live). Done on 14 Dec 2026: production build and scoring tests pass, no secrets in the unpushed commits, and `main` passes its 271 tests and the smoke test. Blocked: the smoke test on `stricter-ai-checks` stops at the weekly summary, because its recordings wait for the free AI limit. Not done: merge, push, deploy
 - Every feature in the improvement plan is built. Left: AI recordings for the new features (waiting on free daily limits), then the documentation, screenshots and PDF
 - Branch `stricter-ai-checks`: 16 tests of the recorded demo fail until the old AI recordings are made again. The stricter checks refuse some of them, for good reason: wrong counts, stalling and invented hours. The free AI limits were used up on 14 Dec 2026. `npm run record-ai -- --stale` in `web` redoes only those. `main` keeps the last version where the demo plays everything
 
