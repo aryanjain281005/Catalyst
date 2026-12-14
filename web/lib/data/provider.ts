@@ -27,6 +27,7 @@ export interface Db {
    * someone else changed it first, so two callers can never both do the same work.
    */
   claim<T extends TableName>(table: T, id: string, expected: Partial<Tables[T]>, patch: NewRow<T>): Promise<Tables[T] | null>;
+  /** Rows that belong to it go too, such as a lead's timeline. */
   remove(table: TableName, id: string): Promise<void>;
 }
 

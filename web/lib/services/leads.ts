@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Db } from "@/lib/data/provider";
 import { LEAD_SOURCES, LEAD_STATUSES, type Business, type Lead, type LeadActivity, type LeadScore, type LeadStatus } from "@/lib/data/types";
+import { Duplicate } from "@/lib/errors";
 import { fetchFitScores, ScoringUnavailable } from "@/lib/ml/client";
 import { generate } from "@/lib/llm";
 import { ago, label, money } from "@/lib/format";
@@ -83,17 +84,24 @@ export async function scoreUnscored(db: Db) {
   return scoreLeads(db, (await db.list("leads")).filter((l) => !scored.has(l.id)));
 }
 
-const optional = (max: number) => z.string().trim().max(max).transform((v) => v || null).nullish().transform((v) => v ?? null);
 const amount = (max: number) => z.coerce.number<string | number | undefined>().min(0).max(max).default(0);
 
 /** A website number, or null when nobody measured it. */
 const measured = (max: number) => z.preprocess((v) => (v === "" || v === undefined ? null : v), z.coerce.number().min(0).max(max).nullable());
 
+/** People type these when they have nothing to enter. */
+const PLACEHOLDER = /^(n\.?\s?\/?\s?a\.?|none|nil|null|no|unknown|not (given|known|available)|tbd|x+|[-–—.?_]+)$/i;
+/** Trims, and turns an empty or placeholder answer into null, before the field's own check. */
+const contact = <T extends z.ZodType>(check: T) =>
+  z.preprocess((v) => (typeof v !== "string" ? v ?? null : PLACEHOLDER.test(v.trim()) ? null : v.trim() || null), check.nullable());
+const phoneNumber = z.string("Enter a valid phone number").max(40, "Enter a valid phone number")
+  .refine((v) => { const n = v.replace(/\D/g, "").length; return n >= 10 && n <= 15; }, "Enter the full phone number, 10 to 15 digits");
+
 export const newLeadSchema = z
   .object({
     name: z.string().trim().min(1, "Enter a name").max(160),
-    email: z.union([z.literal(""), z.email("Enter a valid email address")]).nullish().transform((v) => v?.toLowerCase() || null),
-    phone: optional(40),
+    email: contact(z.email("Enter a valid email address").toLowerCase()),
+    phone: contact(phoneNumber),
     source: z.enum(LEAD_SOURCES, "Choose where this lead came from").default("website"),
     interest: z.string().trim().max(200).default(""),
     est_value: amount(1e9),
@@ -113,18 +121,27 @@ async function addLeads(db: Db, input: NewLead[], origin: Lead["origin"]) {
   return { leads, scored: await tryScoring(db, leads) };
 }
 
-export async function createLead(db: Db, input: NewLead) {
+/** An email or a phone number that only one person would have. Phones match on their last ten digits. */
+const contactKeys = (l: Pick<Lead, "email" | "phone">) =>
+  [l.email?.toLowerCase(), l.phone?.replace(/\D/g, "").slice(-10)].filter((k): k is string => Boolean(k));
+
+/** Refuses a lead that is already in the list, unless the owner says to add them anyway. */
+export async function createLead(db: Db, input: NewLead, { anyway = false } = {}) {
+  if (!anyway) {
+    const keys = contactKeys(input);
+    const same = (await db.list("leads")).find((l) => contactKeys(l).some((k) => keys.includes(k)));
+    if (same) throw new Duplicate(same);
+  }
   const { leads, scored } = await addLeads(db, [input], "form");
   return { lead: leads[0], scored };
 }
 
 export const MAX_IMPORT = 2000;
-const digits = (phone: string | null) => phone?.replace(/\D/g, "").slice(-10) || null;
 
 /** Adds valid rows, and reports the rest by row number instead of failing the whole file. */
 export async function importLeads(db: Db, rows: unknown[]) {
   const existing = await db.list("leads");
-  const seen = new Set(existing.flatMap((l) => [l.email?.toLowerCase(), digits(l.phone)]).filter(Boolean));
+  const seen = new Set(existing.flatMap(contactKeys));
   const good: NewLead[] = [];
   const problems: { row: number; message: string }[] = [];
   let duplicates = 0;
@@ -134,7 +151,7 @@ export async function importLeads(db: Db, rows: unknown[]) {
       problems.push({ row: i + 1, message: parsed.error.issues[0].message });
       return;
     }
-    const keys = [parsed.data.email, digits(parsed.data.phone)].filter((k) => k !== null);
+    const keys = contactKeys(parsed.data);
     if (keys.some((k) => seen.has(k))) {
       duplicates++;
       return;
@@ -146,7 +163,34 @@ export async function importLeads(db: Db, rows: unknown[]) {
   return { added: good.length, duplicates, problems, scored: result.scored };
 }
 
-export const leadPatchSchema = z.object({ status: z.enum(LEAD_STATUSES, "Choose a valid stage") });
+export const EDITABLE = ["name", "email", "phone", "source", "interest", "est_value", "visits", "time_on_site", "pages_per_visit", "do_not_email"] as const satisfies (keyof NewLead)[];
+export const leadEditSchema = z.strictObject({
+  ...Object.fromEntries(EDITABLE.map((k) => [k, z.unknown().optional()])) as Record<(typeof EDITABLE)[number], z.ZodOptional<z.ZodUnknown>>,
+  status: z.enum(LEAD_STATUSES, "Choose a valid stage").optional(),
+}, "Choose what to change").refine((v) => Object.keys(v).length > 0, "Choose what to change");
+
+/** What the Fit model reads. A change to any of these makes the old score wrong. */
+const SCORED_ON = ["source", "do_not_email", "visits", "time_on_site", "pages_per_visit"] as const;
+
+/** Changes the given fields. The lead as a whole must still pass the same checks as a new one. */
+export async function editLead(db: Db, id: string, { status, ...changes }: z.infer<typeof leadEditSchema>, now = new Date()) {
+  const lead = await db.get("leads", id);
+  if (!lead) return null;
+  let updated = lead;
+  if (Object.keys(changes).length > 0) {
+    const current = Object.fromEntries(EDITABLE.map((k) => [k, lead[k]]));
+    updated = await db.update("leads", id, newLeadSchema.parse({ ...current, ...changes }));
+    if (SCORED_ON.some((k) => updated[k] !== lead[k])) await tryScoring(db, [updated]);
+  }
+  return status ? moveLead(db, id, status, now) : updated;
+}
+
+/** Removes a lead with its scores, timeline and follow-ups. */
+export async function deleteLead(db: Db, id: string) {
+  if (!(await db.get("leads", id))) return null;
+  await db.remove("leads", id);
+  return { deleted: true };
+}
 
 export async function moveLead(db: Db, id: string, status: LeadStatus, now = new Date()) {
   const lead = await db.get("leads", id);

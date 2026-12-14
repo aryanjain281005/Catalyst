@@ -61,6 +61,16 @@ export function demoBusinessStore(store: Store): BusinessStore {
   };
 }
 
+/** What the database does to rows that point at a removed one, see the foreign keys in supabase/schemas/01_tables.sql. */
+const ON_REMOVE: { [T in TableName]?: { gone?: TableName[]; emptied?: TableName[]; key: string } } = {
+  leads: { key: "lead_id", gone: ["lead_scores", "lead_activities", "sequences", "followup_messages"] },
+  sequences: { key: "sequence_id", gone: ["followup_messages"] },
+  campaigns: { key: "campaign_id", gone: ["campaign_metrics"], emptied: ["campaign_runs", "leads", "sequences", "content_items", "social_posts"] },
+  content_items: { key: "content_item_id", emptied: ["social_posts"] },
+  segments: { key: "segment_id", emptied: ["campaigns", "campaign_runs"] },
+  campaign_runs: { key: "run_id", emptied: ["ai_generations"] },
+};
+
 function demoDb({ business, data }: Store): Db {
   const rowsOf = <T extends TableName>(table: T) => data[table] as Tables[T][];
   const find = <T extends TableName>(table: T, id: string) => rowsOf(table).find((r) => r.id === id);
@@ -107,7 +117,12 @@ function demoDb({ business, data }: Store): Db {
     },
     async remove(table, id) {
       const i = rowsOf(table).findIndex((r) => r.id === id);
-      if (i >= 0) rowsOf(table).splice(i, 1);
+      if (i < 0) return;
+      rowsOf(table).splice(i, 1);
+      const { key, gone = [], emptied = [] } = ON_REMOVE[table] ?? { key: "" };
+      const pointing = (t: TableName) => (rowsOf(t) as unknown as Record<string, unknown>[]).filter((r) => r[key] === id);
+      for (const t of gone) for (const row of pointing(t)) await this.remove(t, row.id as string);
+      for (const t of emptied) for (const row of pointing(t)) row[key] = null;
     },
   };
 }

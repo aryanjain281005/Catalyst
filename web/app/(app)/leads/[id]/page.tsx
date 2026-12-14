@@ -8,6 +8,7 @@ import { RecordedTag } from "@/components/app/recorded";
 import { DraftButton } from "@/components/followups/draft-button";
 import { SequenceCard } from "@/components/followups/sequence-card";
 import { ExplainButton, NoteForm, ScoreButton, StageSelect } from "@/components/leads/lead-actions";
+import { EditLead } from "@/components/leads/lead-form";
 import { BandTag, ScoreDiscs } from "@/components/leads/score";
 import { buttonVariants } from "@/components/ui/button";
 import { requireContext } from "@/lib/context";
@@ -48,7 +49,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
       <header>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link href="/leads" className="text-sm font-semibold text-primary underline-offset-4 hover:underline">All leads</Link>
-          <div className="flex items-center gap-3"><Link href={`/copilot?lead=${lead.id}`} className={buttonVariants({ variant: "outline" })}>Ask Copilot</Link><StageSelect id={lead.id} status={lead.status} /></div>
+          <div className="flex flex-wrap items-center gap-3"><EditLead lead={lead} /><Link href={`/copilot?lead=${lead.id}`} className={buttonVariants({ variant: "outline" })}>Ask Copilot</Link><StageSelect id={lead.id} status={lead.status} /></div>
         </div>
         <section aria-labelledby="scores" className="mt-6 grid grid-cols-1 items-center gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
           <div className="min-w-0">

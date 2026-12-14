@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseCsv, readLeads } from "@/lib/csv";
 import { createDemoStore, demoBusinessStore } from "@/lib/data/demo";
 import type { Db } from "@/lib/data/provider";
-import { addNote, createLead, getLead, importLeads, listLeads, moveLead, newLeadSchema, scoreUnscored } from "@/lib/services/leads";
+import { Duplicate } from "@/lib/errors";
+import { addNote, createLead, deleteLead, editLead, getLead, importLeads, leadEditSchema, listLeads, moveLead, newLeadSchema, scoreUnscored } from "@/lib/services/leads";
 
 let db: Db;
 const service = vi.fn();
@@ -69,7 +70,7 @@ describe("leads", () => {
 
   it("are saved even when scoring is down, and can be scored later", async () => {
     service.mockRejectedValue(new Error("down"));
-    const { lead, scored } = await createLead(db, newLeadSchema.parse({ name: "Asha", phone: "12345", visits: 999, time_on_site: 1, pages_per_visit: 1 }));
+    const { lead, scored } = await createLead(db, newLeadSchema.parse({ name: "Asha", phone: "98765 43210", visits: 999, time_on_site: 1, pages_per_visit: 1 }));
     expect(scored).toBe(false);
     expect((await getLead(db, lead.id))!.lead.priority).toBeNull();
     service.mockImplementation(up);
@@ -82,6 +83,52 @@ describe("leads", () => {
     expect((await moveLead(db, lead.id, "won"))!.converted_at).not.toBeNull();
     expect((await moveLead(db, lead.id, "proposal"))!.converted_at).toBeNull();
     expect((await getLead(db, lead.id))!.activities.filter((a) => a.type === "status_changed")).toHaveLength(2);
+  });
+
+  it.each([["98765 43210"], ["+91 98765-43210"], ["+1 (415) 555-0132"]])("accept the phone number %s", (phone) =>
+    expect(newLeadSchema.parse({ name: "Asha", phone })).toMatchObject({ phone, email: null }));
+  it.each([["12345"], ["phone"], ["1234567890123456"]])("refuse the phone number %s", (phone) =>
+    expect(newLeadSchema.safeParse({ name: "Asha", email: "a@example.com", phone }).error!.issues[0].message).toMatch(/10 to 15 digits/));
+  it("tidy an email, and treat placeholders as nothing at all", () => {
+    expect(newLeadSchema.parse({ name: "Asha", email: "  Asha@Example.com ", phone: " N/A " })).toMatchObject({ email: "asha@example.com", phone: null });
+    for (const none of ["n/a", "NA", "-", "none", "Nil", "not given", "", null, undefined]) {
+      expect(newLeadSchema.safeParse({ name: "Asha", email: none, phone: none }).error!.issues[0].message).toMatch(/Add an email or a phone/);
+    }
+  });
+
+  it("are not added twice, unless the owner insists", async () => {
+    const asha = newLeadSchema.parse({ name: "Asha", email: "asha@example.com", phone: "+91 98765 43210" });
+    const { lead } = await createLead(db, asha);
+    const again = newLeadSchema.parse({ name: "Asha R", phone: "09876543210" });
+    const error = await createLead(db, again).catch((e) => e);
+    expect(error).toBeInstanceOf(Duplicate);
+    expect(error.lead.id).toBe(lead.id);
+    await expect(createLead(db, newLeadSchema.parse({ name: "A", email: "ASHA@example.com" }))).rejects.toThrow(/already in your leads/);
+    expect((await createLead(db, again, { anyway: true })).lead.id).not.toBe(lead.id);
+  });
+
+  it("can be edited, keep what was not changed, and are scored again when it matters", async () => {
+    const { lead } = await createLead(db, newLeadSchema.parse({ name: "Asha", phone: "9876543210", source: "whatsapp" }));
+    const edit = (changes: object) => editLead(db, lead.id, leadEditSchema.parse(changes));
+    const scores = async () => (await db.list("lead_scores", { eq: { lead_id: lead.id } })).length;
+    expect(await edit({ name: "Asha Rao", est_value: "1200" })).toMatchObject({ name: "Asha Rao", est_value: 1200, phone: "9876543210", source: "whatsapp" });
+    expect(await scores()).toBe(1);
+    await edit({ source: "referral" });
+    expect(await scores()).toBe(2);
+    await expect(edit({ phone: "" })).rejects.toThrow(/Add an email or a phone/);
+    await expect(edit({ phone: "123" })).rejects.toThrow(/10 to 15/);
+    expect(await edit({ email: "asha@example.com", phone: "n/a", status: "won" })).toMatchObject({ phone: null, status: "won", converted_at: expect.any(String) });
+    for (const bad of [{}, { business_id: "x" }, { status: "gone" }]) expect(leadEditSchema.safeParse(bad).success).toBe(false);
+    expect(await editLead(db, crypto.randomUUID(), { name: "x" })).toBeNull();
+  });
+
+  it("take their scores, timeline and follow-ups with them when deleted", async () => {
+    const [sequence] = await db.list("sequences", { limit: 1 });
+    const id = sequence.lead_id;
+    expect(await deleteLead(db, id)).toEqual({ deleted: true });
+    expect(await getLead(db, id)).toBeNull();
+    for (const table of ["lead_scores", "lead_activities", "sequences", "followup_messages"] as const) expect(await db.list(table, { eq: { lead_id: id } })).toHaveLength(0);
+    expect(await deleteLead(db, id)).toBeNull();
   });
 
   it("do nothing for ids that do not exist", async () => {

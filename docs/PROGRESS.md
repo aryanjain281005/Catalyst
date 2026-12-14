@@ -87,6 +87,7 @@ Last updated: 2026-12-14
 - Ready to deploy, not deployed yet. A live site refuses to start without its Supabase settings. If every AI provider fails, the sample business plays a recorded answer and labels it. Recorded examples now cover more leads and six Copilot questions, and the app only offers examples that work. Guest demos and AI calls are limited, guests are deleted after 48 hours, and the scoring service needs a shared key when hosted. `npm run smoke` plays the whole tour in a real browser, against the local demo or a live address
 - Follow-ups can really go out. An approved message opens in WhatsApp or the owner's email app with the text filled in, or is copied, and the lead's timeline shows how it was sent. With a Resend key, approved emails go out by themselves and a refusal is shown with its reason. The sample business never sends real email, and its invented phone numbers are never opened. Posts and content can be copied or downloaded, marked as posted and given real results, which the best-time advice learns from
 - Approved work now goes out on time, with no page open. The database calls a protected address every minute when something is due. Each message is claimed before it is sent, so two runs or two clicks never send it twice, and a send that was cut off is never repeated by itself. WhatsApp and LinkedIn messages and posts become "due now" with a tile on the dashboard, because only the owner can send those. Two tabs can't save or launch one campaign twice. Not yet tried on the live database
+- Leads can be edited and deleted. A change to what the Fit model reads gives a new score, and deleting asks first. Adding someone who is already in the list offers to open that lead or add them anyway. Phone numbers need 10 to 15 digits, entries like "N/A" count as empty, and a bad id in any address gets a clean 404
 
 ## In progress
 - Nothing
@@ -110,14 +111,13 @@ Last updated: 2026-12-14
 - Hot starts at 60 and warm at 35, not 70 and 40, because engagement rarely passes 65.
 
 ## Limits to state in the documentation
-- Scheduled messages go out only while someone has the follow-ups page open. A real version needs a background job and real email and WhatsApp connections.
-- Posts go out, in demo, only while someone has the calendar open. They get no invented results, so new campaigns show none.
+- WhatsApp, LinkedIn and social posts need the owner's click. Their official APIs need a business approval we don't have.
+- Replies are logged by hand, because the app can't read the owner's inbox.
 - Groq's free limit is 8,000 tokens a minute, about one campaign. If Gemini is also overloaded, a step can fail and needs the "Try this step again" button.
 - Code catches invented prices, discounts, evidence and delivery times, but not every vague claim, such as "draws repeat visitors". That is why a person approves everything.
 - The Copilot shows each step as it happens, but the answer appears all at once, not word by word.
 - The Copilot remembers the last six questions in a chat, and full tool results for the last two, to stay inside the free limits.
 - The Copilot's answer check compares numbers above 10 only, and checks that a number exists in the results, not that it is used for the right thing.
-- Replies are logged by hand, because nothing is really sent.
 - The model learned from an education company's leads, not a print shop's.
 - Only 58 training rows came from social media, so the Instagram effect is weakly supported.
 - The dataset's licence is not stated on Kaggle. We link to it and don't redistribute it.

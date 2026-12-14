@@ -11,7 +11,7 @@ import { api, messageOf } from "@/lib/client-api";
 import { LEAD_SOURCES, LEAD_STATUSES, type LeadStatus } from "@/lib/data/types";
 import { label } from "@/lib/format";
 import type { ScoredLead } from "@/lib/services/leads";
-import { AddLead } from "./add-lead";
+import { AddLead } from "./lead-form";
 import { Board } from "./board";
 import { ImportLeads } from "./import-leads";
 import { LeadsTable } from "./leads-table";
