@@ -16,7 +16,7 @@ const RULES = [
 export default async function TrustPage() {
   const { db, business } = await requireContext();
   const { caught, types, recordings, recent } = await aiChecks(db, business);
-  const most = Math.max(...types.map((t) => t.count));
+  const most = Math.max(1, ...types.map((t) => t.count));
   return (
     <div className="grid grid-cols-1 gap-16">
       <header>

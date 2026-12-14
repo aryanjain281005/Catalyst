@@ -35,7 +35,7 @@ export function FitLearning({ overview, sample }: { overview: Awaited<ReturnType
           <div className="mt-8 grid gap-10 lg:grid-cols-2">
             <div>
               <h3>What your results say</h3>
-              <FitBars scale={Math.max(...learned.map((l) => Math.abs(l.impact)))} facts={learned} />
+              <FitBars scale={Math.max(0.01, ...learned.map((l) => Math.abs(l.impact)))} facts={learned} />
               <p className="mt-3 text-xs text-muted-foreground">Bars to the right buy more often than your average lead, bars to the left less often.</p>
             </div>
             <div>

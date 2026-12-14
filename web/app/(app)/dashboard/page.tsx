@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CampaignReturns, Funnel, Scores, Sources } from "@/components/dashboard/charts";
+import { FormLink } from "@/components/app/form-link";
+import { ImportLeads } from "@/components/leads/import-leads";
+import { AddLead } from "@/components/leads/lead-form";
+import { formsOpen } from "@/lib/public-shop";
+import { siteUrl } from "@/lib/site";
 import { Insights } from "@/components/dashboard/insights";
 import { TrendChart } from "@/components/dashboard/trend-chart";
 import { PlatformTag } from "@/components/calendar/platform";
@@ -14,15 +19,33 @@ import { currentInsight, getAnalytics, type Analytics } from "@/lib/services/ana
 
 export const metadata: Metadata = { title: "Dashboard" };
 
+const START = [
+  { title: "Add a lead", text: "Someone who asked about a price today, by phone or in person.", action: <AddLead campaigns={[]} /> },
+  { title: "Import a spreadsheet", text: "A CSV of people who have already asked about your products.", action: <ImportLeads /> },
+];
+
 export default async function DashboardPage() {
   const { db, business } = await requireContext();
   const [data, insight] = await Promise.all([getAnalytics(db), currentInsight(db)]);
 
   if (data.total === 0) {
     return (
-      <div className="max-w-lg py-16">
+      <div className="max-w-3xl py-8 sm:py-12">
         <h1>{business.name} is set up</h1>
-        <p className="mt-3 text-muted-foreground">There are no leads yet. Once leads arrive, this page shows where each one stands and what they&rsquo;re worth.</p>
+        <p className="mt-3 max-w-prose text-lg text-muted-foreground">Bring in your first leads. This page then shows who to contact first and what they&rsquo;re worth.</p>
+        <ul className="mt-10 divide-y border-y">
+          {START.map(({ title, text, action }) => (
+            <li key={title} className="grid items-center gap-x-8 gap-y-4 py-6 sm:grid-cols-[1fr_auto]">
+              <div><h2>{title}</h2><p className="mt-1 max-w-prose text-muted-foreground">{text}</p></div>
+              {action}
+            </li>
+          ))}
+          <li className="py-6">
+            <h2>Share your enquiry form</h2>
+            <p className="mt-1 max-w-prose text-muted-foreground">Put the link in your Instagram bio or the QR code on your counter. Everyone who fills it in lands here with a score.</p>
+            <FormLink url={`${await siteUrl()}/f/${business.public_slug}`} name={business.public_slug} open={formsOpen()} />
+          </li>
+        </ul>
       </div>
     );
   }

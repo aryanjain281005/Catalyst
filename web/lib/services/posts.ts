@@ -79,6 +79,10 @@ export function planPosts<T extends { platform: Platform; day: number }>(drafts:
 export const listPosts = (db: Db, from: string, to: string) =>
   db.list("social_posts", { gte: { scheduled_at: fromIndiaInput(`${from}T00:00`) }, lte: { scheduled_at: fromIndiaInput(`${to}T23:59`) }, order: { by: "scheduled_at" } });
 
+/** Drafts without a day. They wait beside the calendar until someone picks one. */
+export const listUnscheduled = async (db: Db) =>
+  (await db.list("social_posts", { eq: { status: "draft" }, order: { by: "created_at", ascending: false } })).filter((p) => p.scheduled_at === null);
+
 const isDue = (p: SocialPost, now: Date) => p.status === "scheduled" && p.scheduled_at !== null && Date.parse(p.scheduled_at) <= now.getTime();
 export const countDuePosts = async (db: Db, now = new Date()) =>
   (await db.list("social_posts", { eq: { status: "scheduled" } })).filter((p) => isDue(p, now)).length;
@@ -99,10 +103,12 @@ export const postActionSchema = z.discriminatedUnion("action", [
     action: z.literal("save"),
     caption: z.string().trim().min(1, "The caption is empty").max(3000),
     hashtags: z.array(hashtag).max(30),
-    scheduled_at: z.iso.datetime("Choose a date and time"),
+    /** Only a draft can be saved without a time. */
+    scheduled_at: z.iso.datetime("Choose a date and time").nullable(),
     approve: z.boolean().default(false),
   }),
   z.object({ action: z.literal("move"), scheduled_at: z.iso.datetime("Choose a date and time") }),
+  z.object({ action: z.literal("unschedule") }),
   z.object({ action: z.literal("unapprove") }),
   z.object({ action: z.literal("delete") }),
   z.object({ action: z.literal("posted") }),
@@ -130,8 +136,11 @@ export async function changePost(db: Db, id: string, change: z.infer<typeof post
     return posted;
   }
   if (change.action === "unapprove") return db.update("social_posts", id, { status: "draft" });
+  if (change.action === "unschedule") return db.update("social_posts", id, { status: "draft", scheduled_at: null, time_reason: null });
   const moved = change.scheduled_at !== post.scheduled_at;
-  if (Date.parse(change.scheduled_at) <= now.getTime() && (moved || (change.action === "save" && change.approve))) throw new Refused("Choose a time in the future.");
+  if (change.scheduled_at === null) {
+    if (post.status !== "draft" || (change.action === "save" && change.approve)) throw new Refused("Choose a date and time.");
+  } else if (Date.parse(change.scheduled_at) <= now.getTime() && (moved || (change.action === "save" && change.approve))) throw new Refused("Choose a time in the future.");
   // A due post that gets a new time is simply scheduled again.
   const time = { scheduled_at: change.scheduled_at, ...(moved && { time_reason: null, ...(post.status === "due" && { status: "scheduled" as const }) }) };
   if (change.action === "move") return db.update("social_posts", id, time);

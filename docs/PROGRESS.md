@@ -93,7 +93,13 @@ Last updated: 2026-12-14
 - AI answers are checked harder. Numbers are compared with what they count, so "7 days" no longer proves "7 orders". Prices are read in every Indian format, and cashback, BOGO, free shipping and promised times are blocked. A total is allowed only as list price times a quantity the lead gave. Follow-ups can't stall with "we'll get back to you"; the question goes to the owner instead. Campaign findings compare the group with all leads and can't repeat how the group was chosen. Each point in the weekly summary must name one source, campaign or lead and compare two numbers
 - New "AI checks" page: what code refused and why, and the last 50 AI answers with model, tries and time
 
+### Improvement plan, phase 3: polish and scale
+- The leads page loads 50 at a time, with filters, search and page in its address. The database adds up engagement (`lead_engagement` view), and a test checks it gives the same numbers as the app. 168 sample leads, checked in a browser with paging, search and a dragged card
+- The unused `board_position` column is gone. The board sorts by priority
+- A dashboard without leads offers three ways to add some. The calendar has a tray for drafts without a day: drag one onto a day, or drop a post there to take it off. Tested in code, not yet looked at in a browser
+
 ## In progress
+- Improvement plan phase 3, left to do: guard the tool result in `chat.tsx` and stop saving Copilot errors as answers, `siteUrl()` in `signUp`, a settings page for engagement points and lead groups, remove the unused `smart` model tier, confirm before deleting a post, and set `created_by` to `user` after an edit. Then phase 4, the documentation, screenshots and PDF
 - Branch `stricter-ai-checks`: 16 tests of the recorded demo fail until the old AI recordings are made again. The stricter checks refuse some of them, for good reason: wrong counts, stalling and invented hours. The free AI limits were used up on 14 Dec 2026. `npm run record-ai -- --stale` in `web` redoes only those. `main` keeps the last version where the demo plays everything
 
 ## Next

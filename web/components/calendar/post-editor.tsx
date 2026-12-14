@@ -50,8 +50,9 @@ function Editor({ post: opened, name, onClose }: { post: SocialPost; name: strin
     return done;
   });
   const save = (approve: boolean) => {
-    if (!time) return setError("Choose a date and time.");
-    change({ action: "save", caption, hashtags, scheduled_at: time === (post.scheduled_at && toIndiaInput(post.scheduled_at)) ? post.scheduled_at : fromIndiaInput(time), approve }, approve ? "Approved and scheduled" : "Post saved");
+    if (!time && (approve || post.status !== "draft")) return setError("Choose a date and time.");
+    const scheduled_at = !time ? null : post.scheduled_at && time === toIndiaInput(post.scheduled_at) ? post.scheduled_at : fromIndiaInput(time);
+    change({ action: "save", caption, hashtags, scheduled_at, approve }, approve ? "Approved and scheduled" : "Post saved");
   };
   const suggest = (tweak: keyof typeof TWEAKS) => think(async () => {
     setError("");
@@ -105,7 +106,7 @@ function Editor({ post: opened, name, onClose }: { post: SocialPost; name: strin
                 )}
               </div>
               <div className="grid gap-2"><Label htmlFor="post-tags">Hashtags</Label><Input id="post-tags" value={tags} onChange={(e) => setTags(e.target.value)} /></div>
-              <div className="grid gap-2"><Label htmlFor="post-time">Date and time in India</Label><Input id="post-time" type="datetime-local" value={time} onChange={(e) => setTime(e.target.value)} /></div>
+              <div className="grid gap-2"><Label htmlFor="post-time">Date and time in India{post.status === "draft" && ", empty for later"}</Label><Input id="post-time" type="datetime-local" value={time} onChange={(e) => setTime(e.target.value)} /></div>
             </>
           )}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

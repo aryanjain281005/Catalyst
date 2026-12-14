@@ -29,7 +29,7 @@ export function Funnel({ funnel, lost, className = "" }: Pick<Analytics, "funnel
 
 /** Leads per source, with the part that ordered drawn inside in the darker ink. */
 export function Sources({ sources, className = "" }: Pick<Analytics, "sources"> & Styled) {
-  const most = Math.max(...sources.map((s) => s.leads));
+  const most = Math.max(1, ...sources.map((s) => s.leads));
   const best = sources.filter((s) => s.leads >= 10 && s.orders > 1).sort((a, b) => b.rate! - a.rate!)[0];
   return (
     <section aria-labelledby="sources" className={`sheet p-5 sm:p-6 ${className}`}>

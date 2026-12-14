@@ -4,14 +4,16 @@ import Link from "next/link";
 import { Calendar } from "@/components/calendar/calendar";
 import { SendDue } from "@/components/followups/send-due";
 import { requireContext } from "@/lib/context";
-import { PLATFORMS } from "@/lib/data/types";
+import { PLATFORMS, type Platform } from "@/lib/data/types";
 import { day, label } from "@/lib/format";
-import { bestTime, countDuePosts, listPosts } from "@/lib/services/posts";
+import { bestTime, countDuePosts, listPosts, listUnscheduled } from "@/lib/services/posts";
 import { addDays, indiaDay } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Calendar" };
 
 const monthName = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "long", year: "numeric" });
+/** As in an input, such as 19:30. */
+const clockTime = ({ hour, minute }: { hour: number; minute: number }) => [hour, minute].map((n) => String(n).padStart(2, "0")).join(":");
 /** The Monday on or before a day. */
 const monday = (d: string) => addDays(d, -((new Date(d).getUTCDay() + 6) % 7));
 
@@ -27,7 +29,8 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   const nextMonth = addDays(`${month}-28`, 5).slice(0, 7);
   const weeks = view === "week" ? 1 : Math.ceil((Date.parse(`${nextMonth}-01`) - Date.parse(first)) / (7 * 86_400_000));
   const days = Array.from({ length: weeks * 7 }, (_, i) => addDays(first, i));
-  const [posts, due, history] = await Promise.all([listPosts(db, days[0], days.at(-1)!), countDuePosts(db, now), db.list("social_posts", { in: { status: ["posted", "posted_mock"] } })]);
+  const [posts, unscheduled, due, history] = await Promise.all([listPosts(db, days[0], days.at(-1)!), listUnscheduled(db), countDuePosts(db, now), db.list("social_posts", { in: { status: ["posted", "posted_mock"] } })]);
+  const best = new Map(PLATFORMS.map((p) => [p, bestTime(p, history)]));
   const previous = view === "week" ? addDays(first, -7) : `${addDays(`${month}-01`, -1).slice(0, 7)}-01`;
   const next = view === "week" ? addDays(first, 7) : `${nextMonth}-01`;
   const href = (date: string, v = view) => `/calendar?view=${v}&date=${date}`;
@@ -52,13 +55,13 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
           </div>
         </div>
       </header>
-      <Calendar posts={posts} days={days} today={today} month={month} view={view} name={business.name} />
+      <Calendar posts={posts} unscheduled={unscheduled} times={Object.fromEntries([...best].map(([p, t]) => [p, clockTime(t)])) as Record<Platform, string>} days={days} today={today} month={month} view={view} name={business.name} />
       <section aria-labelledby="times">
         <h2 id="times">When to post</h2>
         <ul className="mt-3 grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
           {PLATFORMS.map((p) => {
-            const best = bestTime(p, history);
-            return <li key={p} className="text-sm"><p className="font-medium">{label(p)}, {best.hour % 12 || 12}{best.minute ? `:${best.minute}` : ""} {best.hour < 12 ? "am" : "pm"}</p><p className="text-muted-foreground">{best.reason}</p></li>;
+            const { hour, minute, reason } = best.get(p)!;
+            return <li key={p} className="text-sm"><p className="font-medium">{label(p)}, {hour % 12 || 12}{minute ? `:${minute}` : ""} {hour < 12 ? "am" : "pm"}</p><p className="text-muted-foreground">{reason}</p></li>;
           })}
         </ul>
       </section>
