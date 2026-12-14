@@ -3,8 +3,9 @@ import type { Db } from "@/lib/data/provider";
 import type { Business, FollowupMessage, Lead, Sequence } from "@/lib/data/types";
 import { Refused } from "@/lib/errors";
 import { generate } from "@/lib/llm";
+import { proseProblem } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
-import { DAY_MS, indiaTime } from "@/lib/time";
+import { catchUp, DAY_MS, indiaTime } from "@/lib/time";
 import { getLead, leadFacts, listLeads, type ScoredLead } from "./leads";
 
 export const CHANNELS = ["whatsapp", "email", "linkedin"] as const;
@@ -41,30 +42,17 @@ const replySchema = z.object({
 type Draft = z.infer<typeof replySchema>["messages"];
 
 const LENGTH: Record<Channel, number> = { whatsapp: 350, linkedin: 450, email: 900 };
-const PRICE = /(?:₹|\brs\.?|\binr)\s*([\d,]+(?:\.\d+)?)/gi;
-
-const TRACKING = /\b(we|i)('ve| have)? (saw|noticed|seen|spotted)\b|\byou (opened|clicked|viewed|visited|spent)\b/i;
-const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
-
-/** Catches what a schema can't: invented prices and discounts, unfilled blanks, links, wrong channels. */
+/** Rules a schema can't hold: channels, lengths and subjects, then the writing rules every AI text must pass. */
 export function checkDraft(messages: Draft, { channels, count, prices, samples = "" }: { channels: Channel[]; count: number; prices: number[]; samples?: string }): string | null {
   if (messages.length !== count) return `Write exactly ${count} messages, not ${messages.length}.`;
-  const sampleLines = samples.split(/\n|(?<=[.!?])\s+/).map(plain).filter((l) => l.split(" ").length >= 3);
   for (const [i, m] of messages.entries()) {
     const name = `Message ${i + 1}`;
     const text = `${m.subject} ${m.body}`;
     if (!channels.includes(m.channel)) return `${name} uses ${m.channel}. Only use: ${channels.join(", ")}.`;
     if (m.channel === "email" && !m.subject.trim()) return `${name} is an email and needs a subject.`;
     if (m.body.length > LENGTH[m.channel]) return `${name} is ${m.body.length} characters. Keep ${m.channel} under ${LENGTH[m.channel]}.`;
-    if (/\[[^\]]+\]|\{\{?[^}]+\}|<[a-z][^>]*>/i.test(text)) return `${name} has a placeholder or markup. Write finished plain text.`;
-    const copied = sampleLines.find((l) => plain(text).includes(l));
-    if (copied) return `${name} copies a sample line ("${copied}"). Keep the tone but write new words.`;
-    if (TRACKING.test(text)) return `${name} mentions watching what the lead did online. Remove that.`;
-    if (/https?:|www\./i.test(text)) return `${name} contains a link. Do not include links.`;
-    if (/\d\s*(%|percent)|\bdiscount/i.test(text)) return `${name} offers a discount the business has not agreed to. Remove it.`;
-    for (const [found, amount] of text.matchAll(PRICE)) {
-      if (!prices.includes(Number(amount.replaceAll(",", "")))) return `${name} mentions ${found.trim()}, which is not one of the given prices.`;
-    }
+    const problem = proseProblem(text, { prices, samples });
+    if (problem) return `${name} ${problem}`;
   }
   return null;
 }
@@ -206,7 +194,7 @@ export async function approveSequence(db: Db, id: string, now = new Date()) {
   if (sequence.status !== "draft") throw new Refused("These follow-ups were already approved or stopped.");
   const drafts = byStep((await db.list("followup_messages", { eq: { sequence_id: id } })).filter((m) => m.status === "draft"));
   const first = Math.min(...drafts.flatMap((m) => (m.scheduled_at ? [Date.parse(m.scheduled_at)] : [])));
-  const late = Number.isFinite(first) && first <= now.getTime() ? Math.floor((now.getTime() - first) / DAY_MS + 1) * DAY_MS : 0;
+  const late = catchUp(first, now);
   await Promise.all(drafts.map((m) => db.update("followup_messages", m.id, m.scheduled_at
     ? { status: "scheduled", scheduled_at: new Date(Date.parse(m.scheduled_at) + late).toISOString() }
     : { status: "approved" })));

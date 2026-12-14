@@ -1,0 +1,120 @@
+"use client";
+
+import { Sparkles } from "lucide-react";
+import { useState, useTransition } from "react";
+import { useAction } from "@/components/app/use-action";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { api, messageOf } from "@/lib/client-api";
+import type { SocialPost } from "@/lib/data/types";
+import { label, when } from "@/lib/format";
+import { fromIndiaInput, toIndiaInput } from "@/lib/time";
+import { PostPreview, PostStatus } from "./platform";
+
+const TWEAKS = { shorter: "Shorter", punchier: "Stronger opening", question: "End with a question", clearer: "Plainer" } as const;
+const X_LIMIT = 280;
+
+export function PostEditor({ post, name, onClose }: { post: SocialPost | null; name: string; onClose: () => void }) {
+  return (
+    <Dialog open={post !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
+        {post && <Editor key={post.id} post={post} name={name} onClose={onClose} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Editor({ post, name, onClose }: { post: SocialPost; name: string; onClose: () => void }) {
+  const [caption, setCaption] = useState(post.caption);
+  const [tags, setTags] = useState(post.hashtags.join(" "));
+  const [time, setTime] = useState(post.scheduled_at ? toIndiaInput(post.scheduled_at) : "");
+  const [ideas, setIdeas] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const [pending, run] = useAction();
+  const [thinking, think] = useTransition();
+  const hashtags = tags.split(/[\s,]+/).filter(Boolean).map((t) => (t.startsWith("#") ? t : `#${t}`));
+  const posted = post.status === "posted_mock";
+  const length = [caption, ...hashtags].join(" ").length;
+
+  const change = (body: object, done: string) => run(async () => {
+    await api(`/api/posts/${post.id}`, "PATCH", body);
+    onClose();
+    return done;
+  });
+  const save = (approve: boolean) => {
+    if (!time) return setError("Choose a date and time.");
+    change({ action: "save", caption, hashtags, scheduled_at: time === (post.scheduled_at && toIndiaInput(post.scheduled_at)) ? post.scheduled_at : fromIndiaInput(time), approve }, approve ? "Approved and scheduled" : "Post saved");
+  };
+  const suggest = (tweak: keyof typeof TWEAKS) => think(async () => {
+    setError("");
+    try {
+      setIdeas((await api<{ captions: string[] }>(`/api/posts/${post.id}/suggest`, "POST", { caption, tweak })).captions);
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  });
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle className="flex items-center gap-3">{label(post.platform)} post <PostStatus status={post.status} /></DialogTitle>
+        <DialogDescription>{posted ? "This went out in demo. Nothing was really published." : post.time_reason ?? (post.scheduled_at ? `Planned for ${when(post.scheduled_at)}` : "No time chosen yet")}</DialogDescription>
+      </DialogHeader>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[1.2fr_1fr]">
+        <div className="grid content-start gap-4">
+          {posted ? (
+            <dl className="grid grid-cols-2 gap-4">
+              {Object.entries(post.metrics).map(([key, value]) => (
+                <div key={key}><dt className="text-sm text-muted-foreground">{label(key)}</dt><dd className="text-2xl font-semibold tabular-nums">{value.toLocaleString("en-IN")}</dd></div>
+              ))}
+              {Object.keys(post.metrics).length === 0 && <p className="col-span-2 text-sm text-muted-foreground">No results, because nothing was really posted.</p>}
+            </dl>
+          ) : (
+            <>
+              <div className="grid gap-2">
+                <Label htmlFor="post-caption">Caption</Label>
+                <Textarea id="post-caption" rows={6} value={caption} maxLength={3000} onChange={(e) => setCaption(e.target.value)} />
+                {post.platform === "x" && <p className={`text-xs tabular-nums ${length > X_LIMIT ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{length} of {X_LIMIT} characters, hashtags included</p>}
+              </div>
+              <div className="grid gap-2">
+                <p className="flex items-center gap-1.5 text-sm font-medium"><Sparkles className="size-4" aria-hidden /> Rewrite with AI</p>
+                <div className="flex flex-wrap gap-2">
+                  {(Object.keys(TWEAKS) as (keyof typeof TWEAKS)[]).map((t) => (
+                    <Button key={t} type="button" variant="outline" size="sm" disabled={thinking || !caption.trim()} onClick={() => suggest(t)}>{TWEAKS[t]}</Button>
+                  ))}
+                </div>
+                {thinking && <p className="text-sm text-muted-foreground" role="status">Writing three options…</p>}
+                {!thinking && ideas.length > 0 && (
+                  <ul className="grid gap-2">
+                    {ideas.map((idea) => (
+                      <li key={idea}><button type="button" onClick={() => { setCaption(idea); setIdeas([]); }} className="w-full rounded-md bg-accent px-3 py-2 text-left text-sm outline-none hover:ring-2 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring"><span className="block">{idea}</span><span className="mt-1 block text-xs font-medium text-primary">Use this one</span></button></li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="grid gap-2"><Label htmlFor="post-tags">Hashtags</Label><Input id="post-tags" value={tags} onChange={(e) => setTags(e.target.value)} /></div>
+              <div className="grid gap-2"><Label htmlFor="post-time">Date and time in India</Label><Input id="post-time" type="datetime-local" value={time} onChange={(e) => setTime(e.target.value)} /></div>
+            </>
+          )}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        </div>
+        <div><p className="mb-2 text-sm font-medium">Preview</p><PostPreview platform={post.platform} caption={caption} hashtags={hashtags} name={name} /></div>
+      </div>
+      {!posted && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+          <Button variant="destructive" disabled={pending} onClick={() => change({ action: "delete" }, "Post deleted")}>Delete post</Button>
+          <div className="flex flex-wrap gap-2">
+            {post.status === "scheduled" ? (
+              <><Button variant="outline" disabled={pending} onClick={() => change({ action: "unapprove" }, "Back to draft")}>Back to draft</Button><Button disabled={pending} onClick={() => save(false)}>Save post</Button></>
+            ) : (
+              <><Button variant="outline" disabled={pending} onClick={() => save(false)}>Save draft</Button><Button disabled={pending} onClick={() => save(true)}>Approve and schedule</Button></>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

@@ -17,19 +17,32 @@ export function parseReply<T>(text: string, schema: z.ZodType<T>): Parsed<T> {
   return result.success ? { ok: true, value: result.data } : { ok: false, error: z.prettifyError(result.error) };
 }
 
-// Providers reject some length and format rules, so those are only checked by us afterwards.
+// Providers reject some length and format rules. We turn those into words the
+// model can read, and check them ourselves afterwards.
 const UNSUPPORTED = new Set(["$schema", "minLength", "maxLength", "pattern", "format", "minItems", "maxItems", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"]);
 
+type Node = Record<string, unknown>;
+const limits = (n: Node) => [
+  n.minItems !== undefined && `At least ${n.minItems} items.`,
+  n.maxItems !== undefined && `At most ${n.maxItems} items.`,
+  n.maxLength !== undefined && `At most ${n.maxLength} characters.`,
+  typeof n.minimum === "number" && n.minimum > Number.MIN_SAFE_INTEGER && `${n.minimum} or more.`,
+  typeof n.maximum === "number" && n.maximum < Number.MAX_SAFE_INTEGER && `${n.maximum} or less.`,
+].filter(Boolean).join(" ");
+
 /** The zod schema as plain JSON Schema that both providers accept. */
-export function providerSchema(schema: z.ZodType): Record<string, unknown> {
+export function providerSchema(schema: z.ZodType): Node {
   const clean = (node: unknown, isPropertyMap = false): unknown => {
     if (Array.isArray(node)) return node.map((n) => clean(n));
     if (node === null || typeof node !== "object") return node;
-    return Object.fromEntries(
-      Object.entries(node)
+    const source = node as Node;
+    const result = Object.fromEntries(
+      Object.entries(source)
         .filter(([key]) => isPropertyMap || !UNSUPPORTED.has(key))
         .map(([key, value]) => [key, clean(value, !isPropertyMap && key === "properties")]),
     );
+    const words = isPropertyMap ? "" : limits(source);
+    return words ? { ...result, description: [source.description && `${String(source.description).replace(/\.?$/, ".")}`, words].filter(Boolean).join(" ") } : result;
   };
-  return clean(z.toJSONSchema(schema)) as Record<string, unknown>;
+  return clean(z.toJSONSchema(schema)) as Node;
 }

@@ -8,7 +8,8 @@ export type LeadSource = (typeof LEAD_SOURCES)[number];
 
 export type LeadOrigin = "landing_page" | "form" | "chat" | "import";
 export type CreatedBy = "user" | "ai" | "demo";
-export type Platform = "instagram" | "facebook" | "linkedin" | "x";
+export const PLATFORMS = ["instagram", "facebook", "linkedin", "x"] as const;
+export type Platform = (typeof PLATFORMS)[number];
 export type ActivityType =
   | "created" | "note" | "message_sent" | "message_opened" | "link_clicked" | "reply_received"
   | "site_visit" | "quote_requested" | "opted_out" | "status_changed" | "scored";
@@ -43,6 +44,18 @@ export type Campaign = Base & {
   ends_on: string | null;
   status: "draft" | "active" | "completed";
   created_by: CreatedBy;
+};
+
+export const AGENTS = ["supervisor", "researcher", "writer", "reviewer"] as const;
+export type Agent = (typeof AGENTS)[number];
+/** One pass of the campaign agents. What each agent said is in ai_generations, under this run's id. */
+export type CampaignRun = Base & {
+  segment_id: string | null;
+  campaign_id: string | null;
+  status: "running" | "completed" | "failed";
+  current_step: Agent | "done";
+  revision_count: number;
+  input: { goal: string; budget: number; days: number; platforms: Platform[] };
 };
 
 export type CampaignMetric = Base & {
@@ -162,6 +175,7 @@ export type SocialPost = Base & {
 export type Tables = {
   segments: Segment;
   campaigns: Campaign;
+  campaign_runs: CampaignRun;
   campaign_metrics: CampaignMetric;
   leads: Lead;
   lead_scores: LeadScore;
@@ -177,7 +191,7 @@ export type TableName = keyof Tables;
 
 /** Parents before children, so rows can be inserted in this order. */
 export const INSERT_ORDER = [
-  "segments", "campaigns", "campaign_metrics", "leads", "lead_scores", "scoring_rules", "lead_activities",
+  "segments", "campaigns", "campaign_runs", "campaign_metrics", "leads", "lead_scores", "scoring_rules", "lead_activities",
   "sequences", "followup_messages", "content_items", "social_posts", "ai_generations",
 ] as const satisfies readonly TableName[];
 

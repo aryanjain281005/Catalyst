@@ -1,21 +1,31 @@
 "use client";
 
-import { LayoutDashboard, MessagesSquare, Store, Users } from "lucide-react";
+import { CalendarDays, LayoutDashboard, Megaphone, MessagesSquare, PenLine, Store, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 // Each phase adds its screens here, in the order of the loop.
 const LINKS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/leads", label: "Leads", icon: Users },
   { href: "/followups", label: "Follow-ups", icon: MessagesSquare },
+  { href: "/campaigns", label: "Campaigns", icon: Megaphone },
+  { href: "/content", label: "Content", icon: PenLine },
+  { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/profile", label: "Business profile", icon: Store },
 ];
 
 export function Nav() {
   const path = usePathname();
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // On a phone the links scroll sideways, so bring the current one into view.
+    const link = nav.current?.querySelector<HTMLElement>("[aria-current=page]");
+    if (link) nav.current?.scrollTo({ left: link.offsetLeft - nav.current.offsetLeft - 16 });
+  }, [path]);
   return (
-    <nav aria-label="Main" className="flex gap-1 overflow-x-auto md:flex-col">
+    <nav ref={nav} aria-label="Main" className="flex gap-1 overflow-x-auto [scrollbar-width:none] md:flex-col">
       {LINKS.map(({ href, label, icon: Icon }) => {
         const active = path === href || path.startsWith(`${href}/`);
         return (

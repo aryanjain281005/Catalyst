@@ -1,0 +1,71 @@
+"use client";
+
+import { Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import { api, messageOf } from "@/lib/client-api";
+import { PLATFORMS } from "@/lib/data/types";
+import { label } from "@/lib/format";
+
+const TYPES = { social: "Social posts", email: "Email", blog: "Blog post", ad: "Ad" } as const;
+
+export function GenerateContent({ campaigns }: { campaigns: { id: string; name: string }[] }) {
+  const router = useRouter();
+  const [type, setType] = useState<keyof typeof TYPES>("social");
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  return (
+    <form className="grid h-fit gap-4 rounded-lg border bg-card p-5" onSubmit={(e) => {
+      e.preventDefault();
+      const form = new FormData(e.currentTarget);
+      setError("");
+      start(async () => {
+        try {
+          await api("/api/content/generate", "POST", { type, topic: form.get("topic"), platforms: form.getAll("platform"), campaign_id: form.get("campaign") || null });
+          toast.success("Draft ready");
+          router.push("/content");
+          router.refresh();
+        } catch (e) {
+          setError(messageOf(e));
+        }
+      });
+    }}>
+      <h2 className="text-xl">Write something new</h2>
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">Type</legend>
+        <div className="grid grid-cols-2 gap-1.5">
+          {(Object.keys(TYPES) as (keyof typeof TYPES)[]).map((t) => (
+            <label key={t} className="flex h-9 cursor-pointer items-center justify-center rounded-md border border-input text-sm has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring">
+              <input type="radio" name="type" value={t} checked={type === t} onChange={() => setType(t)} className="sr-only" />{TYPES[t]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="grid gap-2">
+        <Label htmlFor="topic">What is it about?</Label>
+        <Textarea id="topic" name="topic" rows={3} required minLength={3} maxLength={400} placeholder="Making a small hostel room feel like yours" />
+      </div>
+      {type === "social" && (
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">Platforms</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {PLATFORMS.map((p) => <label key={p} className="flex items-center gap-2 text-sm"><input type="checkbox" name="platform" value={p} defaultChecked={p === "instagram"} className="size-4 accent-primary" />{label(p)}</label>)}
+          </div>
+        </fieldset>
+      )}
+      {campaigns.length > 0 && (
+        <div className="grid gap-2">
+          <Label htmlFor="campaign">Campaign</Label>
+          <NativeSelect id="campaign" name="campaign" defaultValue=""><option value="">None</option>{campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect>
+        </div>
+      )}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <Button type="submit" size="lg" disabled={pending}><Sparkles /> {pending ? "Writing…" : "Write draft"}</Button>
+    </form>
+  );
+}

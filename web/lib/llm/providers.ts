@@ -9,11 +9,22 @@ export interface Provider {
   complete(request: Request): Promise<string>;
 }
 
+/** The provider is overloaded or we hit its free limit. Worth one more try after a short wait. */
+export class Busy extends Error {
+  constructor(message: string, readonly waitMs: number) {
+    super(message);
+  }
+}
+
 async function post(url: string, headers: Record<string, string>, body: unknown, signal: AbortSignal) {
   const response = await fetch(url, {
     method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), signal,
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
+  if (!response.ok) {
+    const message = `HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`;
+    if (response.status !== 429 && response.status !== 503) throw new Error(message);
+    throw new Busy(message, Number(response.headers.get("retry-after")) * 1000 || 1500);
+  }
   return response.json();
 }
 
@@ -36,10 +47,9 @@ const gemini: Provider = {
   },
 };
 
-const groq: Provider = {
+const groq = (model: string): Provider => ({
   name: "groq",
-  // The smaller 20b model is no faster in practice and wrote weaker answers.
-  model: () => "openai/gpt-oss-120b",
+  model: () => model,
   available: () => Boolean(process.env.GROQ_API_KEY),
   async complete({ system, messages, schema, quality, signal }) {
     const data = await post(
@@ -48,13 +58,17 @@ const groq: Provider = {
       {
         model: this.model(quality),
         messages: [{ role: "system", content: system }, ...messages.map((m) => ({ role: m.role, content: m.text }))],
+        reasoning_effort: "low", // Long reasoning uses up the free token limit before the answer is finished.
         response_format: { type: "json_schema", json_schema: { name: "reply", strict: true, schema } },
       },
       signal,
     );
     return data.choices?.[0]?.message?.content ?? "";
   },
-};
+});
 
-/** In order of preference. The next one is used when the one before fails. */
-export const PROVIDERS: Provider[] = [gemini, groq];
+/**
+ * In order of preference. The next one is used when the one before fails. The
+ * smaller Groq model writes weaker text, but has its own free limit.
+ */
+export const PROVIDERS: Provider[] = [gemini, groq("openai/gpt-oss-120b"), groq("openai/gpt-oss-20b")];

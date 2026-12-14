@@ -4,7 +4,7 @@ import { createDemoStore, demoBusinessStore } from "@/lib/data/demo";
 import type { Db } from "@/lib/data/provider";
 import { AiUnavailable, generate } from "@/lib/llm";
 import { parseReply, providerSchema } from "@/lib/llm/json";
-import type { Provider } from "@/lib/llm/providers";
+import { Busy, type Provider } from "@/lib/llm/providers";
 
 const schema = z.object({ title: z.string().max(10), tags: z.array(z.string()).min(1) });
 const good = JSON.stringify({ title: "Hello", tags: ["a"] });
@@ -31,6 +31,7 @@ describe("providerSchema", () => {
   it("removes rules providers reject but keeps the shape, even for a field named like a rule", () => {
     const json = JSON.stringify(providerSchema(z.object({ title: z.string().max(10), format: z.enum(["a", "b"]) })));
     expect(json).not.toMatch(/maxLength|\$schema/);
+    expect(json).toContain("At most 10 characters.");
     expect(json).toContain('"format":{"type":"string","enum":["a","b"]}');
     expect(json).toContain('"additionalProperties":false');
   });
@@ -52,19 +53,28 @@ describe("generate", () => {
   };
   const task = { kind: "test", schema, system: "s", prompt: "p" };
 
-  it("sends a bad reply back once with the reason", async () => {
+  it("sends a bad reply back with the reason", async () => {
     const a = provider("a", "nope", good);
     expect(await generate(db, task, [a])).toEqual(JSON.parse(good));
     const second = (a.complete.mock.calls as unknown as [{ messages: { text: string }[] }][])[1][0];
     expect(second.messages.at(-1)!.text).toContain("no JSON");
   });
 
-  it("moves to the next provider after an error or two bad replies", async () => {
+  it("moves to the next provider after an error or three bad replies", async () => {
     const down = provider("down", new Error("HTTP 429"));
-    const bad = provider("bad", "{}", "{}");
+    const bad = provider("bad", "{}", "{}", "{}");
     expect(await generate(db, task, [down, bad, provider("ok", good)])).toEqual(JSON.parse(good));
     const log = await db.list("ai_generations");
     expect(log.map((g) => [g.provider, g.ok])).toEqual([["down", false], ["bad", false], ["ok", true]]);
+  });
+
+  it("waits out a short jam, but not a long one", async () => {
+    const jam = provider("jam", new Busy("503", 1), good);
+    expect(await generate(db, task, [jam])).toEqual(JSON.parse(good));
+    const stuck = provider("stuck", new Busy("429", 60_000), good);
+    const next = provider("next", good);
+    await generate(db, { ...task, prompt: "other" }, [stuck, next]);
+    expect([stuck.complete.mock.calls.length, next.complete.mock.calls.length]).toEqual([1, 1]);
   });
 
   it("reuses a saved answer instead of asking again", async () => {

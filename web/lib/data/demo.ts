@@ -8,6 +8,7 @@ type Store = { business: Business; data: DemoData };
 const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
   segments: () => ({ filter: {} }),
   campaigns: () => ({ segment_id: null, goal: "", brief: {}, budget: 0, starts_on: null, ends_on: null, status: "draft", created_by: "user" }),
+  campaign_runs: () => ({ segment_id: null, campaign_id: null, status: "running", current_step: "supervisor", revision_count: 0 }),
   campaign_metrics: () => ({ impressions: 0, clicks: 0, spend: 0 }),
   leads: () => ({
     campaign_id: null, email: null, phone: null, source: "website", origin: "form", status: "new", board_position: 0,

@@ -2,9 +2,12 @@ import { createHash } from "node:crypto";
 import type { z } from "zod";
 import type { Db } from "@/lib/data/provider";
 import { parseReply, providerSchema } from "./json";
-import { PROVIDERS, type Message, type Provider, type Quality } from "./providers";
+import { Busy, PROVIDERS, type Message, type Provider, type Quality } from "./providers";
 
-const ATTEMPTS = 2;
+const ATTEMPTS = 3;
+/** Hosting stops a request at 60 seconds, so nothing new starts after this. */
+const BUDGET_MS = 40_000;
+const LONGEST_WAIT_MS = 8_000;
 const TIMEOUT_MS: Record<Quality, number> = { fast: 15_000, smart: 40_000 };
 
 export class AiUnavailable extends Error {}
@@ -23,9 +26,20 @@ export type Task<T> = {
   check?: (value: T) => string | null;
 };
 
+/** Waits out one short traffic jam. A longer one is left to the next provider. */
+async function patiently(ask: () => Promise<string>) {
+  try {
+    return await ask();
+  } catch (error) {
+    if (!(error instanceof Busy) || error.waitMs > LONGEST_WAIT_MS) throw error;
+    await new Promise((resolve) => setTimeout(resolve, error.waitMs));
+    return ask();
+  }
+}
+
 /**
  * Asks a model for JSON that matches a schema. Repeated questions come from the
- * saved answers. A bad reply is sent back once with the problem explained, then
+ * saved answers. A bad reply is sent back with the problem explained, then
  * the next provider is tried. Every outcome is recorded in ai_generations.
  */
 export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] = PROVIDERS): Promise<T> {
@@ -49,7 +63,9 @@ export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] =
     throw new AiUnavailable("AI writing needs a key. Add GEMINI_API_KEY or GROQ_API_KEY to web/.env.local, then try again.");
   }
 
+  const begun = Date.now();
   for (const provider of usable) {
+    if (Date.now() - begun > BUDGET_MS) break;
     const started = Date.now();
     const messages: Message[] = [{ role: "user", text: prompt }];
     const record = (attempts: number, output: unknown, ok: boolean) =>
@@ -59,16 +75,18 @@ export async function generate<T>(db: Db, task: Task<T>, providers: Provider[] =
       }]);
     let attempt = 0;
     try {
-      while (attempt++ < ATTEMPTS) {
-        const text = await provider.complete({ system, messages, schema: jsonSchema, quality, signal: AbortSignal.timeout(TIMEOUT_MS[quality]) });
+      while (attempt < ATTEMPTS && Date.now() - begun < BUDGET_MS) {
+        attempt++;
+        const text = await patiently(() => provider.complete({ system, messages, schema: jsonSchema, quality, signal: AbortSignal.timeout(TIMEOUT_MS[quality]) }));
         const result = accept(text);
         if (result.ok) {
           await record(attempt, result.value, true);
           return result.value;
         }
+        console.warn(`${provider.name} reply to ${kind}${agent ? `/${agent}` : ""} was sent back: ${result.error}`);
         messages.push({ role: "assistant", text }, { role: "user", text: `That reply can't be used. ${result.error}\nSend the corrected JSON only.` });
       }
-      await record(ATTEMPTS, null, false);
+      await record(attempt, null, false);
     } catch (error) {
       console.error(`${provider.name} failed on ${kind}`, error);
       await record(attempt, null, false);

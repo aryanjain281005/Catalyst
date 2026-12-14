@@ -34,27 +34,40 @@ Last updated: 2026-12-14
 - "Gone quiet" lists open leads with no contact for 3 days, highest priority first
 - 76 web tests
 
+### Phase 4
+- Campaign generator with four AI agents: supervisor, researcher, writer, reviewer. Each step shows live with its output, model and time. The reviewer can send the draft back once
+- The researcher may only use numbered facts from our own records, and code rejects any number that isn't in the fact it cites
+- A finished campaign has posts, an email and an ad, all saved as drafts. One button approves and schedules everything
+- Campaign results: spend, leads, orders, revenue and return
+- Content assistant for social posts, emails, blog posts and ads, with one version per platform
+- Calendar by month or week: drag to another day with undo, edit with a preview per platform, AI caption rewrites, and a suggested time with its reason
+- The AI layer now waits out short overloads, stays inside a time budget, and has a second Groq model as a last fallback
+- Writing checks also reject invented evidence ("data shows") and delivery promises
+- 108 web tests. Real campaign runs tried with Gemini and Groq, in a production build
+
 ## In progress
 - Nothing
 
 ## Next
-- Phase 4: campaign generator, content assistant and social calendar
-- Replace the placeholder IMPOSTER details with the real ones from the report
+- Phase 5: analytics dashboard with weekly AI insights, and the Growth Copilot
 
 ## Not verified yet
-- Signing up on the live database, and loading the sample business into a real account. This needs a person to create an account and open the confirmation email. The lead and follow-up screens have only been tested in demo mode for the same reason.
+- Signing up on the live database, and loading the sample business into a real account. This needs a person to create an account and open the confirmation email. The screens inside the app have only been tested in demo mode for the same reason.
 
 ## Needed from the team
 - Days left, hours per day, team size
-- A copy of the IMPOSTER report in `docs/private/`, which git ignores. The placeholders are in `web/lib/data/generator/imposter.ts`
 
 ## Decisions that differ from the plan
+- IMPOSTER keeps its placeholder details. The team chose to skip the real report.
 - `Lead Origin` is not a model feature. Its values describe the education company's own forms and don't carry over. Leaving it out cost 0.0004 ROC-AUC.
 - Quick AI tasks use `gemini-3.5-flash-lite` (about 1.5 s). `gemini-3.8-flash` took 72 s on a trivial prompt, so it is kept for longer writing only.
 - Hot starts at 60 and warm at 35, not 70 and 40, because engagement rarely passes 65.
 
 ## Limits to state in the documentation
 - Scheduled messages go out only while someone has the follow-ups page open. A real version needs a background job and real email and WhatsApp connections.
+- Posts go out, in demo, only while someone has the calendar open. They get no invented results, so new campaigns show none.
+- Groq's free limit is 8,000 tokens a minute, about one campaign. If Gemini is also overloaded, a step can fail and needs the "Try this step again" button.
+- Code catches invented prices, discounts, evidence and delivery times, but not every vague claim, such as "draws repeat visitors". That is why a person approves everything.
 - Replies are logged by hand, because nothing is really sent.
 - The model learned from an education company's leads, not a print shop's.
 - Only 58 training rows came from social media, so the Instagram effect is weakly supported.

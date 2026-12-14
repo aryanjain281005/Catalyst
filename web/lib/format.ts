@@ -8,6 +8,10 @@ const dateTime = new Intl.DateTimeFormat("en-IN", {
 });
 export const when = (iso: string) => dateTime.format(new Date(iso));
 
+const dayOnly = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short" });
+/** A YYYY-MM-DD day as "5 Jan". */
+export const day = (d: string) => dayOnly.format(new Date(d));
+
 export function ago(iso: string, now = new Date()) {
   const minutes = Math.round((now.getTime() - Date.parse(iso)) / 60_000);
   if (minutes < 1) return "just now";
