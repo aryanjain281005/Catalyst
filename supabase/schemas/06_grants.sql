@@ -8,3 +8,11 @@ grant select, insert, update, delete on
   public.lead_activities, public.sequences, public.followup_messages, public.content_items,
   public.social_posts, public.insights, public.copilot_messages, public.ai_generations
 to authenticated;
+
+-- The scheduled job acts for every business, on the server only.
+grant select, insert, update, delete on
+  public.businesses, public.segments, public.campaigns, public.campaign_runs,
+  public.campaign_metrics, public.leads, public.lead_scores, public.scoring_rules,
+  public.lead_activities, public.sequences, public.followup_messages, public.content_items,
+  public.social_posts, public.insights, public.copilot_messages, public.ai_generations
+to service_role;

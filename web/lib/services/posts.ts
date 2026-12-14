@@ -83,10 +83,13 @@ const isDue = (p: SocialPost, now: Date) => p.status === "scheduled" && p.schedu
 export const countDuePosts = async (db: Db, now = new Date()) =>
   (await db.list("social_posts", { eq: { status: "scheduled" } })).filter((p) => isDue(p, now)).length;
 
+/** Marks posts whose time has come. We can't publish for the owner, so they copy the post and say when it is up. */
 export async function postDue(db: Db, now = new Date()) {
-  const due = (await db.list("social_posts", { eq: { status: "scheduled" } })).filter((p) => isDue(p, now));
-  for (const p of due) await db.update("social_posts", p.id, { status: "posted_mock" });
-  return { sent: due.length };
+  let ready = 0;
+  for (const p of (await db.list("social_posts", { eq: { status: "scheduled" } })).filter((p) => isDue(p, now))) {
+    if (await db.claim("social_posts", p.id, { status: "scheduled" }, { status: "due" })) ready++;
+  }
+  return { ready };
 }
 
 const hashtag = z.string().trim().regex(/^#?[\p{L}\p{N}_]+$/u, "Hashtags are single words, like #posters").transform((h) => (h.startsWith("#") ? h : `#${h}`));
@@ -122,12 +125,15 @@ export async function changePost(db: Db, id: string, change: z.infer<typeof post
   if (change.action === "posted") {
     if (post.status === "draft") throw new Refused("Approve this post first.");
     // The real time, because the best posting times are learned from it.
-    return db.update("social_posts", id, { status: "posted", scheduled_at: now.toISOString(), time_reason: null });
+    const posted = await db.claim("social_posts", id, { status: post.status }, { status: "posted", scheduled_at: now.toISOString(), time_reason: null });
+    if (!posted) throw new Refused("This post just changed. Reload the page to see it.");
+    return posted;
   }
   if (change.action === "unapprove") return db.update("social_posts", id, { status: "draft" });
   const moved = change.scheduled_at !== post.scheduled_at;
   if (Date.parse(change.scheduled_at) <= now.getTime() && (moved || (change.action === "save" && change.approve))) throw new Refused("Choose a time in the future.");
-  const time = { scheduled_at: change.scheduled_at, ...(moved && { time_reason: null }) };
+  // A due post that gets a new time is simply scheduled again.
+  const time = { scheduled_at: change.scheduled_at, ...(moved && { time_reason: null, ...(post.status === "due" && { status: "scheduled" as const }) }) };
   if (change.action === "move") return db.update("social_posts", id, time);
   if (change.approve && captionLength({ ...post, ...change }) > CAPTION_LIMIT.x && post.platform === "x") throw new Refused("X allows 280 characters, hashtags included. Shorten this first.");
   return db.update("social_posts", id, { ...time, caption: change.caption, hashtags: change.hashtags, ...(change.caption !== post.caption && { recorded: false }), ...(change.approve && { status: "scheduled" as const }) });

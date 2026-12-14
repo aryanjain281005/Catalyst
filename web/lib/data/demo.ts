@@ -22,7 +22,7 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
   scoring_rules: () => ({ daily_cap: null, half_life_days: 14, active: true }),
   lead_activities: () => ({ channel: null, body: "", detail: {}, is_demo: false, occurred_at: new Date().toISOString() }),
   sequences: () => ({ campaign_id: null, goal: "", status: "draft" }),
-  followup_messages: () => ({ channel_action: null, error: null, subject: null, scheduled_at: null, status: "draft", created_by: "user", recorded: false }),
+  followup_messages: () => ({ channel_action: null, error: null, claimed_at: null, subject: null, scheduled_at: null, status: "draft", created_by: "user", recorded: false }),
   content_items: () => ({ campaign_id: null, body: "", status: "draft", created_by: "user", recorded: false }),
   social_posts: () => ({
     content_item_id: null, campaign_id: null, hashtags: [], scheduled_at: null, time_reason: null,
@@ -96,6 +96,12 @@ function demoDb({ business, data }: Store): Db {
     async update(table, id, patch) {
       const row = find(table, id);
       if (!row) throw new Error(`Could not update ${table}: not found`);
+      Object.assign(row, structuredClone(patch));
+      return structuredClone(row);
+    },
+    async claim(table, id, expected, patch) {
+      const row = find(table, id);
+      if (!row || entries(expected).some(([k, v]) => row[k] !== v)) return null;
       Object.assign(row, structuredClone(patch));
       return structuredClone(row);
     },

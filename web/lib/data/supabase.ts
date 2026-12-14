@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { BusinessStore, Db, Query } from "./provider";
+import type { BusinessStore, Db, NewRow, Query } from "./provider";
 import type { Business, TableName, Tables } from "./types";
 
 const PAGE = 1000; // Supabase returns at most this many rows per request.
@@ -32,6 +32,20 @@ export function supabaseBusinessStore(client: SupabaseClient): BusinessStore {
     },
     db: (businessId) => supabaseDb(client, businessId),
   };
+}
+
+/** Every business with a message or post to handle now. Needs the service client, because it looks across accounts. */
+export async function dueBusinesses(client: SupabaseClient, now: Date) {
+  const at = now.toISOString();
+  const rows = await Promise.all([
+    client.from("followup_messages").select("business_id").eq("status", "scheduled").lte("scheduled_at", at).order("scheduled_at").limit(PAGE),
+    client.from("followup_messages").select("business_id").eq("status", "sending").limit(PAGE),
+    client.from("social_posts").select("business_id").eq("status", "scheduled").lte("scheduled_at", at).order("scheduled_at").limit(PAGE),
+  ]);
+  const ids = [...new Set(rows.flatMap((r) => check(r, "find due work").map((x) => x.business_id as string)))];
+  if (ids.length === 0) return [];
+  const businesses = check(await client.from("businesses").select(BUSINESS_COLUMNS).in("id", ids.slice(0, 100)), "load businesses") as Business[];
+  return businesses.map((business) => ({ business, db: supabaseDb(client, business.id) }));
 }
 
 function supabaseDb(client: SupabaseClient, businessId: string): Db {
@@ -77,6 +91,13 @@ function supabaseDb(client: SupabaseClient, businessId: string): Db {
         await client.from(table).update(patch as never).eq("business_id", businessId).eq("id", id).select().single(),
         `update ${table}`,
       );
+    },
+    async claim<T extends TableName>(table: T, id: string, expected: Partial<Tables[T]>, patch: NewRow<T>) {
+      let q = client.from(table).update(patch as never).eq("business_id", businessId).eq("id", id);
+      for (const [k, v] of Object.entries(expected)) q = v === null ? q.is(k, null) : q.eq(k, v as never);
+      const { data, error } = await q.select().maybeSingle();
+      if (error) throw new Error(`Could not update ${table}: ${error.message}`);
+      return data as Tables[T] | null;
     },
     async remove(table, id) {
       check(await client.from(table).delete().eq("business_id", businessId).eq("id", id).select("id"), `delete from ${table}`);

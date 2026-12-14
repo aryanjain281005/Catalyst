@@ -244,11 +244,13 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
     steps.forEach((body, s) => {
       const channel = lead.email && s === 1 ? "email" as const : "whatsapp" as const;
       const sent = state === "started" && s === 0;
-      const at = indiaTime(now, (state === "started" ? -1 : 1) + s * 3, 18, i * 5).toISOString();
+      // Two first messages are ready, so the demo shows what waits for the owner's click.
+      const due = state === "scheduled" && s === 0;
+      const at = (due ? new Date(now.getTime() - (i - 2) * 3_600_000) : indiaTime(now, (state === "started" ? -1 : 1) + s * 3, 18, i * 5)).toISOString();
       data.followup_messages.push({
         ...base(created), sequence_id: sequence.id, lead_id: lead.id, step: s + 1, channel,
         subject: channel === "email" ? `Your ${product}` : null, body, scheduled_at: at,
-        status: sent ? "sent_mock" : state === "draft" ? "draft" : "scheduled", channel_action: null, error: null, created_by: "demo", recorded: false,
+        status: sent ? "sent_mock" : state === "draft" ? "draft" : due ? "due" : "scheduled", channel_action: null, error: null, claimed_at: null, created_by: "demo", recorded: false,
       });
       if (!sent) return;
       lead.last_contacted_at = at;

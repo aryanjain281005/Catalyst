@@ -4,12 +4,13 @@ import { CampaignReturns, Funnel, Scores, Sources } from "@/components/dashboard
 import { Insights } from "@/components/dashboard/insights";
 import { TrendChart } from "@/components/dashboard/trend-chart";
 import { PlatformTag } from "@/components/calendar/platform";
+import { SendDue } from "@/components/followups/send-due";
 import { Loop } from "@/components/dashboard/loop";
 import { BandTag, ScoreBars, ScoreDiscs } from "@/components/leads/score";
 import { buttonVariants } from "@/components/ui/button";
 import { requireContext } from "@/lib/context";
 import { ago, label, money, when } from "@/lib/format";
-import { currentInsight, getAnalytics } from "@/lib/services/analytics";
+import { currentInsight, getAnalytics, type Analytics } from "@/lib/services/analytics";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -39,6 +40,8 @@ export default async function DashboardPage() {
 
   return (
     <div className="grid grid-cols-1 gap-12 sm:gap-16">
+      <SendDue due={data.overdue.messages} />
+      <SendDue due={data.overdue.posts} path="/api/posts/run-due" noun="post" />
       <header className="grid grid-cols-1 items-center gap-8 xl:grid-cols-[1.15fr_1fr] xl:gap-12">
         <div className="min-w-0">
           <h1 className="text-[clamp(3.25rem,2rem+5.4vw,7.5rem)] leading-[0.86]">{top ? `Call ${top.name} first` : `${money(data.openValue)} is still in play`}</h1>
@@ -56,6 +59,8 @@ export default async function DashboardPage() {
         </div>
         {top && <ScoreDiscs fit={top.fit} engagement={top.engagement} priority={top.priority} className="mx-auto max-w-xl" />}
       </header>
+
+      <DueNow due={data.due} />
 
       {queue.length > 0 && (
         <section aria-labelledby="queue" className="-mt-6">
@@ -153,5 +158,28 @@ export default async function DashboardPage() {
         </section>
       </div>
     </div>
+  );
+}
+
+/** What only the owner can send: WhatsApp and LinkedIn messages, and social posts. */
+function DueNow({ due }: { due: Analytics["due"] }) {
+  const { messages, posts } = due;
+  if (messages.length === 0 && posts === 0) return null;
+  const names = [...new Set(messages.map((m) => m.name))];
+  const channels = [...new Set(messages.map((m) => m.channel))];
+  const what = `${channels.length === 1 ? `${label(channels[0])} ` : ""}message${messages.length === 1 ? "" : "s"}`;
+  return (
+    <section aria-labelledby="due" className="-mt-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-xl bg-yellow px-6 py-5 text-key">
+      <div className="min-w-0">
+        <h2 id="due">{messages.length > 0 ? `${messages.length} ${what} due now` : `${posts} post${posts === 1 ? "" : "s"} due now`}</h2>
+        <p className="mt-1">
+          {messages.length > 0 ? `To ${new Intl.ListFormat("en-IN").format(names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names)}. Already approved, they only need your click.` : "Copy the caption, post it, then mark it as posted."}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        {messages.length > 0 && <Link href="/followups?tab=ready" className={buttonVariants({ size: "lg" })}>Send {messages.length === 1 ? "it" : "them"}</Link>}
+        {posts > 0 && <Link href="/calendar" className={buttonVariants({ size: "lg", variant: messages.length > 0 ? "outline" : "default" })}>{messages.length > 0 ? `${posts} post${posts === 1 ? "" : "s"} due too` : "Open calendar"}</Link>}
+      </div>
+    </section>
   );
 }

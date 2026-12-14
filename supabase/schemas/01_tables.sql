@@ -168,10 +168,11 @@ create table public.followup_messages (
   subject text,
   body text not null,
   scheduled_at timestamptz,
-  status text not null default 'draft' check (status in ('draft', 'approved', 'scheduled', 'sent', 'sent_mock', 'failed', 'replied', 'cancelled')),
+  status text not null default 'draft' check (status in ('draft', 'approved', 'scheduled', 'due', 'sending', 'sent', 'sent_mock', 'failed', 'replied', 'cancelled')),
   -- How it left the app, and why it didn't when status is failed.
   channel_action text check (channel_action in ('whatsapp_link', 'mailto', 'copied', 'resend')),
   error text,
+  claimed_at timestamptz,
   created_by text not null default 'user' check (created_by in ('user', 'ai', 'demo')),
   recorded boolean not null default false,
   created_at timestamptz not null default now(),
@@ -205,7 +206,7 @@ create table public.social_posts (
   hashtags text[] not null default '{}',
   scheduled_at timestamptz,
   time_reason text,
-  status text not null default 'draft' check (status in ('draft', 'approved', 'scheduled', 'posted', 'posted_mock')),
+  status text not null default 'draft' check (status in ('draft', 'approved', 'scheduled', 'due', 'posted', 'posted_mock')),
   metrics jsonb not null default '{}',
   created_by text not null default 'user' check (created_by in ('user', 'ai', 'demo')),
   recorded boolean not null default false,
@@ -268,6 +269,10 @@ create index on public.lead_activities (business_id, occurred_at desc);
 create index on public.sequences (business_id, lead_id);
 create index on public.sequences (business_id, campaign_id);
 create index on public.followup_messages (business_id, status, scheduled_at);
+-- The job that runs every minute looks across all businesses.
+create index on public.followup_messages (scheduled_at) where status = 'scheduled';
+create index on public.followup_messages (claimed_at) where status = 'sending';
+create index on public.social_posts (scheduled_at) where status = 'scheduled';
 create index on public.followup_messages (business_id, sequence_id);
 create index on public.followup_messages (business_id, lead_id);
 create index on public.content_items (business_id, campaign_id);

@@ -82,8 +82,8 @@ Every table has `id uuid`, `created_at`, and `business_id` (except `profiles` an
 Statuses:
 
 - Lead (also the Kanban columns): new, contacted, qualified, proposal, won, lost
-- Follow-up: draft, approved, scheduled, sent_mock, replied, cancelled
-- Post: draft, approved, scheduled, posted_mock
+- Follow-up: draft, approved, scheduled, due, sending, sent, sent_mock, failed, replied, cancelled
+- Post: draft, approved, scheduled, due, posted, posted_mock
 
 Calculated, never stored separately:
 
@@ -138,7 +138,8 @@ Next.js (login, onboarding and the business profile use server actions instead o
 | `GET, POST /api/segments` | Saved lead filters |
 | `POST /api/followups/generate` | Draft a multi-step sequence |
 | `PATCH /api/followups/[id]` | Edit, approve, schedule, cancel |
-| `POST /api/followups/run-due` | Mock-send messages that are due |
+| `POST /api/followups/run-due` | Handle messages that are due |
+| `POST /api/cron/run-due` | The same for every business, called by the database every minute with a secret |
 | `GET /api/campaigns` | List |
 | `POST /api/campaign-runs` | Start a run from a segment |
 | `POST /api/campaign-runs/[id]/next` | Run the next agent step |
@@ -201,7 +202,7 @@ The lead card shows Priority, Fit and Engagement together, with the top SHAP rea
 
 - The model learns from education leads and is applied to a print shop. Fit ranks leads. It is not a promised conversion probability, and the calibration plot applies to the Kaggle data only.
 - Points, decay and the 60/40 weights are product choices, not learned. The Kaggle data has no event history to tune them on.
-- Nothing really sends, so opens and replies in the demo are seeded or simulated events, labelled as demo data.
+- The sample business never really sends, so opens and replies in the demo are seeded or simulated events, labelled as demo data.
 
 ## 6. Campaign agents
 

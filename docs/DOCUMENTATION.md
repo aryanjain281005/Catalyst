@@ -111,7 +111,7 @@ We built the core loop first, then added depth. Each phase ended with a working 
 | 0. Plan | Scope, database design, scoring approach and research on similar products |
 | 1. Foundation | App, sign-in, business profile, database with access rules, demo mode |
 | 2. Leads and scoring | Model training, scoring service, lead list, board, import and record page |
-| 3. Follow-ups | AI message plans, approval, scheduling and mock sending |
+| 3. Follow-ups | AI message plans, approval, scheduling, and sending through WhatsApp, the owner's email app or an email service |
 | 4. Campaigns | Four agents, content assistant, calendar and campaign results |
 | 5. Insight | Dashboard, weekly AI summary and Growth Copilot |
 | 6. Delivery | Keyless demo, polish, README and this document |

@@ -13,9 +13,9 @@ export function PlatformTag({ platform }: { platform: Platform }) {
   return <span className="inline-flex items-center gap-1.5 text-xs font-semibold"><span className={`size-2 rounded-full ${DOT[platform]}`} aria-hidden />{label(platform)}</span>;
 }
 
-export const POST_STATUS: Record<SocialPost["status"], string> = { draft: "Draft", approved: "Approved", scheduled: "Scheduled", posted: "Posted", posted_mock: "Posted in demo" };
+export const POST_STATUS: Record<SocialPost["status"], string> = { draft: "Draft", approved: "Approved", scheduled: "Scheduled", due: "Post it now", posted: "Posted", posted_mock: "Posted in demo" };
 export function PostStatus({ status }: { status: SocialPost["status"] }) {
-  const tone = status === "draft" ? "bg-yellow text-key" : isPosted({ status }) ? "bg-secondary" : "bg-accent text-accent-foreground";
+  const tone = status === "draft" || status === "due" ? "bg-yellow text-key" : isPosted({ status }) ? "bg-secondary" : "bg-accent text-accent-foreground";
   return <span className={`rounded-sm px-2 py-0.5 text-xs font-medium ${tone}`}>{POST_STATUS[status]}</span>;
 }
 

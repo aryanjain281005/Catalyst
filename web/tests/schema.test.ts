@@ -29,12 +29,13 @@ async function as<T = Record<string, unknown>>(role: "anon" | "authenticated", u
 async function build(dir: "migrations" | "schemas", files = read(dir)) {
   const db = new PGlite();
   await db.exec(`
-    create role anon; create role authenticated;
+    create role anon; create role authenticated; create role service_role bypassrls;
     create schema auth;
     create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}', is_anonymous boolean not null default false, created_at timestamptz default now());
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
+    grant usage on schema public to service_role;
   `);
   for (const sql of files) await db.exec(sql);
   return db;
@@ -155,4 +156,30 @@ describe("database schema", () => {
     );
     expect(rows).toEqual([]);
   });
+
+  it("wakes the app only when something is due, with the shared secret", async () => {
+    const fresh = await build("migrations");
+    // Small stand-ins for the parts of Supabase this needs.
+    await fresh.exec(`
+      create schema vault; create table vault.decrypted_secrets (name text, decrypted_secret text);
+      create schema net; create table net.calls (url text, headers jsonb);
+      create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000)
+        returns bigint language sql as $$ insert into net.calls values (url, headers); select 1::bigint $$;
+      insert into auth.users values ('${A}', 'a@example.com', '{}');
+      insert into businesses (owner_id, name) values ('${A}', 'Shop');
+      insert into social_posts (business_id, platform, caption, status, scheduled_at) select id, 'x', 'Hi', 'scheduled', now() + interval '1 hour' from businesses;
+    `);
+    const call = async () => (await fresh.query<{ called: boolean }>("select private.call_app_when_due() as called")).rows[0].called;
+    expect(await call()).toBe(false);
+    await fresh.exec("update social_posts set scheduled_at = now() - interval '1 minute'");
+    expect(await call()).toBe(false); // No address or secret yet.
+    await fresh.exec("insert into vault.decrypted_secrets values ('app_url', 'https://example.com/'), ('cron_secret', 's3')");
+    expect(await call()).toBe(true);
+    expect((await fresh.query("select url, headers->>'authorization' as auth from net.calls")).rows).toEqual([{ url: "https://example.com/api/cron/run-due", auth: "Bearer s3" }]);
+    await fresh.exec("update social_posts set status = 'due'");
+    expect(await call()).toBe(false);
+    for (const role of ["anon", "authenticated"]) {
+      await expect(fresh.transaction(async (tx) => { await tx.exec(`set local role ${role}`); await tx.query("select private.call_app_when_due()"); })).rejects.toThrow(/permission denied/);
+    }
+  }, 30_000);
 });

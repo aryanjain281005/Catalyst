@@ -215,6 +215,10 @@ export async function nextStep(db: Db, business: Business, id: string, now = new
       prompt: JSON.stringify(prompt, null, 2),
     }, providers)).value;
 
+  /** Moves the run on only from the step we worked on. If another tab got there first, its result stands. */
+  const advance = async (patch: Partial<CampaignRun>) =>
+    (await db.claim("campaign_runs", id, { current_step: step, revision_count: run.revision_count }, patch)) ?? db.get("campaign_runs", id);
+
   const assignment = { goal, budget: money(budget), length_in_days: days, platforms, segment: segment.name };
   const leads = (await listLeads(db, now)).filter((l) => inSegment(l, segment.filter));
   const plan = latest(steps, "supervisor");
@@ -225,14 +229,14 @@ export async function nextStep(db: Db, business: Business, id: string, now = new
     await ask("supervisor", "You lead a small marketing team. Turn the assignment into a clear brief for your researcher and writer. Pick one angle. Don't state any results or statistics.", {
       assignment, leads_in_segment: leads.length, products_they_want: tally(leads, (l) => l.interest).slice(0, 4).map(([k]) => k),
     });
-    return db.update("campaign_runs", id, { current_step: "researcher" });
+    return advance({ current_step: "researcher" });
   }
   if (step === "researcher") {
     const facts = await gatherFacts(db, leads, platforms);
     await ask("researcher", "You are the researcher. From the numbered facts, pick the few that matter most for this campaign and say what each one means for it. Cite the fact's id. Use no number that isn't in that fact, and don't calculate new ones. Don't overstate: one or two orders is a hint, not proof.", {
       assignment, question: plan!.for_researcher, facts,
     }, (v) => checkFindings(v, facts));
-    return db.update("campaign_runs", id, { current_step: "writer" });
+    return advance({ current_step: "writer" });
   }
   if (step === "writer") {
     const review = latest(steps, "reviewer");
@@ -248,7 +252,7 @@ export async function nextStep(db: Db, business: Business, id: string, now = new
       findings: research!.findings.map((f) => f.insight),
       ...(review && { your_last_draft: draft, fix_these: review.fixes }),
     }, (v) => checkCampaign(v, run.input, business));
-    return db.update("campaign_runs", id, { current_step: "reviewer" });
+    return advance({ current_step: "reviewer" });
   }
 
   const review = await ask("reviewer", [
@@ -257,10 +261,19 @@ export async function nextStep(db: Db, business: Business, id: string, now = new
     "Compare the posts with each other first: list what each one says, and object if two share a point or an opening.",
     "Prices and lengths were already checked by code. Approve good work. approved must be true exactly when fixes is empty.",
   ].join("\n"), { assignment, brief: plan, draft }, (v) => (v.approved === (v.fixes.length === 0) ? null : "approved must be true exactly when fixes is empty."));
-  if (!review.approved && run.revision_count === 0) return db.update("campaign_runs", id, { current_step: "writer", revision_count: 1 });
+  if (!review.approved && run.revision_count === 0) return advance({ current_step: "writer", revision_count: 1 });
 
-  const campaign = await saveCampaign(db, run, { plan: plan!, research: research!, draft: draft!, review, recorded: steps.findLast((s) => s.agent === "writer")?.provider === "recorded" }, now);
-  return db.update("campaign_runs", id, { current_step: "done", status: "completed", campaign_id: campaign.id });
+  // Claim the last step before saving, so two tabs can't save the campaign twice.
+  if (!(await db.claim("campaign_runs", id, { current_step: step, revision_count: run.revision_count }, { current_step: "done" }))) return db.get("campaign_runs", id);
+  try {
+    const campaign = await saveCampaign(db, run, {
+      plan: plan!, research: research!, draft: draft!, review, recorded: steps.findLast((s) => s.agent === "writer")?.provider === "recorded",
+    }, now);
+    return await db.update("campaign_runs", id, { status: "completed", campaign_id: campaign.id });
+  } catch (error) {
+    await db.update("campaign_runs", id, { current_step: step });
+    throw error;
+  }
 }
 
 async function saveCampaign(
@@ -294,7 +307,7 @@ async function saveCampaign(
 export async function launchCampaign(db: Db, id: string, now = new Date()): Promise<Campaign | null> {
   const campaign = await db.get("campaigns", id);
   if (!campaign) return null;
-  if (campaign.status !== "draft") throw new Refused("This campaign was already launched.");
+  if (!(await db.claim("campaigns", id, { status: "draft" }, { status: "active" }))) throw new Refused("This campaign was already launched.");
   const [posts, items] = await Promise.all([
     db.list("social_posts", { eq: { campaign_id: id, status: "draft" } }), db.list("content_items", { eq: { campaign_id: id, status: "draft" } }),
   ]);
@@ -304,6 +317,6 @@ export async function launchCampaign(db: Db, id: string, now = new Date()): Prom
     ...items.map((i) => db.update("content_items", i.id, { status: "approved" })),
   ]);
   const shift = (day: string | null) => day && addDays(day, late / DAY_MS);
-  return db.update("campaigns", id, { status: "active", starts_on: shift(campaign.starts_on), ends_on: shift(campaign.ends_on) });
+  return db.update("campaigns", id, { starts_on: shift(campaign.starts_on), ends_on: shift(campaign.ends_on) });
 }
 export const campaignActionSchema = z.object({ action: z.literal("launch") });

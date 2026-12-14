@@ -22,6 +22,11 @@ export interface Db {
   get<T extends TableName>(table: T, id: string): Promise<Tables[T] | null>;
   insert<T extends TableName>(table: T, rows: NewRow<T>[]): Promise<Tables[T][]>;
   update<T extends TableName>(table: T, id: string, patch: NewRow<T>): Promise<Tables[T]>;
+  /**
+   * Changes a row only if it still looks as expected, in one step. Returns null when
+   * someone else changed it first, so two callers can never both do the same work.
+   */
+  claim<T extends TableName>(table: T, id: string, expected: Partial<Tables[T]>, patch: NewRow<T>): Promise<Tables[T] | null>;
   remove(table: TableName, id: string): Promise<void>;
 }
 

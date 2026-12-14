@@ -30,6 +30,8 @@ This lets visitors open the sample business without an account. Each one gets a 
 |---|---|
 | `SUPABASE_URL` | Your project address |
 | `SUPABASE_PUBLISHABLE_KEY` | The publishable key. Never the secret one |
+| `SUPABASE_SECRET_KEY` | The secret key. Only the scheduled job uses it, on the server |
+| `CRON_SECRET` | Long random text. Make it with `openssl rand -hex 32` |
 | `GEMINI_API_KEY`, `GROQ_API_KEY` | Your free keys |
 | `ML_SERVICE_URL` | The Render address, with no slash at the end |
 | `ML_SERVICE_KEY` | The key you copied from Render |
@@ -42,6 +44,17 @@ This lets visitors open the sample business without an account. Each one gets a 
 ```bash
 SMOKE_URL=https://your-site.vercel.app npm run smoke
 ```
+
+## 4. Send on time with no page open
+
+Once a minute, the database looks for approved messages and posts whose time has come. If there are any, it calls the web app. It needs to know the app's address and the secret you set in step 3. In the Supabase SQL editor, run this with your own values:
+
+```sql
+select vault.create_secret('https://your-site.vercel.app', 'app_url');
+select vault.create_secret('the same text as CRON_SECRET', 'cron_secret');
+```
+
+Approved emails then go out by themselves if Resend is set up. WhatsApp messages and posts turn into "due now" on the dashboard, because only you can send those. To see what happened, run `select status_code, content, created from net._http_response order by created desc limit 5;`.
 
 ## Good to know
 

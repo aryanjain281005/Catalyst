@@ -152,10 +152,12 @@ export type FollowupMessage = Base & Writing & {
   subject: string | null;
   body: string;
   scheduled_at: string | null;
-  status: "draft" | "approved" | "scheduled" | "sent" | "sent_mock" | "failed" | "replied" | "cancelled";
+  status: "draft" | "approved" | "scheduled" | "due" | "sending" | "sent" | "sent_mock" | "failed" | "replied" | "cancelled";
   /** How it left the app. Null in the demo and before sending. */
   channel_action: "whatsapp_link" | "mailto" | "copied" | "resend" | null;
   error: string | null;
+  /** When sending began, to notice a send that was cut off. */
+  claimed_at: string | null;
   created_by: CreatedBy;
 };
 
@@ -176,7 +178,7 @@ export type SocialPost = Base & Writing & {
   hashtags: string[];
   scheduled_at: string | null;
   time_reason: string | null;
-  status: "draft" | "approved" | "scheduled" | "posted" | "posted_mock";
+  status: "draft" | "approved" | "scheduled" | "due" | "posted" | "posted_mock";
   metrics: { reach?: number; likes?: number; comments?: number; clicks?: number };
   created_by: CreatedBy;
 };

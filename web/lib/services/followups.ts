@@ -171,7 +171,10 @@ export async function followupBoard(db: Db, now = new Date()) {
     finished: views.filter((s) => s.status === "completed" || s.status === "cancelled"),
     quiet: quiet.slice(0, 6),
     quietCount: quiet.length,
-    due: messages.filter((m) => isDue(m, now)).length,
+    /** Waiting for the owner's click. */
+    ready: views.filter((s) => s.messages.some((m) => m.status === "due")),
+    /** Their time has come, but nothing has handled them yet. */
+    overdue: messages.filter((m) => isDue(m, now)).length,
   };
 }
 
@@ -181,14 +184,14 @@ const isDue = (m: FollowupMessage, now: Date) => m.status === "scheduled" && m.s
 
 async function finishIfDone(db: Db, sequenceId: string) {
   const messages = await db.list("followup_messages", { eq: { sequence_id: sequenceId } });
-  if (messages.some(isWaiting)) return;
+  if (messages.some((m) => isWaiting(m) || m.status === "sending")) return;
   const sent = messages.some((m) => isSent(m) || m.status === "replied");
   await db.update("sequences", sequenceId, { status: sent ? "completed" : "cancelled" });
 }
 
 async function cancelWaiting(db: Db, sequenceId: string) {
   const messages = await db.list("followup_messages", { eq: { sequence_id: sequenceId } });
-  await Promise.all(messages.filter(isWaiting).map((m) => db.update("followup_messages", m.id, { status: "cancelled" })));
+  await Promise.all(messages.filter(isWaiting).map((m) => db.claim("followup_messages", m.id, { status: m.status }, { status: "cancelled" })));
   await finishIfDone(db, sequenceId);
 }
 
@@ -196,14 +199,15 @@ async function cancelWaiting(db: Db, sequenceId: string) {
 export async function approveSequence(db: Db, id: string, now = new Date()) {
   const sequence = await db.get("sequences", id);
   if (!sequence) return null;
-  if (sequence.status !== "draft") throw new Refused("These follow-ups were already approved or stopped.");
+  const approved = await db.claim("sequences", id, { status: "draft" }, { status: "active" });
+  if (!approved) throw new Refused("These follow-ups were already approved or stopped.");
   const drafts = byStep((await db.list("followup_messages", { eq: { sequence_id: id } })).filter((m) => m.status === "draft"));
   const first = Math.min(...drafts.flatMap((m) => (m.scheduled_at ? [Date.parse(m.scheduled_at)] : [])));
   const late = catchUp(first, now);
   await Promise.all(drafts.map((m) => db.update("followup_messages", m.id, m.scheduled_at
     ? { status: "scheduled", scheduled_at: new Date(Date.parse(m.scheduled_at) + late).toISOString() }
     : { status: "approved" })));
-  return db.update("sequences", id, { status: "active" });
+  return approved;
 }
 
 export async function stopSequence(db: Db, id: string) {
@@ -231,42 +235,52 @@ export async function changeMessage(db: Db, business: Business, id: string, chan
   if (!message) return null;
   if (change.action === "reply") return recordReply(db, message, change, now);
   if (!isWaiting(message)) throw new Refused("This message was already sent or cancelled.");
+  /** Fails if the message went out, or changed, while the owner was looking at it. */
+  const claim = async (patch: Partial<FollowupMessage>) => {
+    const claimed = await db.claim("followup_messages", id, { status: message.status }, patch);
+    if (!claimed) throw new Refused("This message just changed. Reload the page to see it.");
+    return claimed;
+  };
   if (change.action === "cancel") {
-    const cancelled = await db.update("followup_messages", id, { status: "cancelled" });
+    const cancelled = await claim({ status: "cancelled" });
     await finishIfDone(db, message.sequence_id);
     return cancelled;
   }
   if (change.action === "send") {
     if (message.status === "draft") throw new Refused("Approve this message before sending it.");
-    if (change.via !== "resend") return send(db, message, change.via, now);
+    const sending = { status: "sending" as const, claimed_at: now.toISOString() };
+    if (change.via !== "resend") return send(db, await claim(sending), change.via, now);
     if (!mail || business.is_demo || message.channel !== "email") throw new Refused("This message can't be emailed from here. Open it in your email app instead.");
-    return send(db, message, mail, now);
+    return send(db, await claim(sending), mail, now);
   }
   if (Date.parse(change.scheduled_at) <= now.getTime()) throw new Refused("Choose a time in the future.");
-  return db.update("followup_messages", id, {
+  return claim({
     body: change.body, scheduled_at: change.scheduled_at, ...(change.body !== message.body && { recorded: false }),
     subject: message.channel === "email" ? change.subject : null,
-    ...((message.status === "approved" || message.status === "failed") && { status: "scheduled" as const, error: null }),
+    ...(message.status !== "draft" && { status: "scheduled" as const, error: null }),
   });
 }
 
 type Sent = NonNullable<FollowupMessage["channel_action"]>;
 
-/**
- * Sends one approved message, or notes that the owner sent it: from WhatsApp, their
- * email app or by copying it. "demo" only pretends. Someone who opted out gets nothing.
- */
-async function send(db: Db, message: FollowupMessage, how: "demo" | Exclude<Sent, "resend"> | Mailer, now: Date) {
+/** The lead a message may go to, or null after cancelling it because they opted out or can't be emailed. */
+async function recipient(db: Db, message: FollowupMessage) {
   const [lead, optOuts] = await Promise.all([
     db.get("leads", message.lead_id),
     db.list("lead_activities", { eq: { lead_id: message.lead_id, type: "opted_out" }, limit: 1 }),
   ]);
-  if (!lead) return null;
-  if (optOuts.length > 0 || (message.channel === "email" && (lead.do_not_email || !lead.email))) {
-    const cancelled = await db.update("followup_messages", message.id, { status: "cancelled" });
-    await finishIfDone(db, message.sequence_id);
-    return cancelled;
-  }
+  if (lead && optOuts.length === 0 && (message.channel !== "email" || (lead.email && !lead.do_not_email))) return lead;
+  if (await db.claim("followup_messages", message.id, { status: message.status }, { status: "cancelled" })) await finishIfDone(db, message.sequence_id);
+  return null;
+}
+
+/**
+ * Sends one message that this caller has claimed, or notes that the owner sent it: from
+ * WhatsApp, their email app or by copying it. "demo" only pretends. Someone who opted out gets nothing.
+ */
+async function send(db: Db, message: FollowupMessage, how: "demo" | Exclude<Sent, "resend"> | Mailer, now: Date) {
+  const lead = await recipient(db, message);
+  if (!lead) return db.get("followup_messages", message.id);
   if (typeof how === "function") {
     try {
       await how({ id: message.id, to: lead.email!, subject: message.subject ?? "", text: message.body });
@@ -291,13 +305,32 @@ async function send(db: Db, message: FollowupMessage, how: "demo" | Exclude<Sent
   return sent;
 }
 
-/** Sends what is due. Real email goes out when it is set up; everything else is simulated. */
+const CUT_OFF_MS = 10 * 60_000;
+
+/**
+ * Handles everything that is due. Email goes out by itself when it is set up, and is
+ * simulated for the sample business. The rest becomes "due" and waits for the owner's
+ * click. Each message is claimed first, so two runs at once never send it twice.
+ */
 export async function runDue(db: Db, business: Business, now = new Date(), mail = mailer()) {
+  const result = { sent: 0, ready: 0, failed: 0, cancelled: 0 };
   const due = (await db.list("followup_messages", { eq: { status: "scheduled" }, order: { by: "scheduled_at" } })).filter((m) => isDue(m, now));
-  const result = { sent: 0, failed: 0, cancelled: 0 };
   for (const message of due) {
-    const after = await send(db, message, message.channel === "email" && mail && !business.is_demo ? mail : "demo", now);
+    const how = message.channel !== "email" ? null : business.is_demo ? "demo" as const : mail;
+    if (!how) {
+      if (!(await recipient(db, message))) result.cancelled++;
+      else if (await db.claim("followup_messages", message.id, { status: "scheduled" }, { status: "due" })) result.ready++;
+      continue;
+    }
+    const claimed = await db.claim("followup_messages", message.id, { status: "scheduled" }, { status: "sending", claimed_at: now.toISOString() });
+    if (!claimed) continue;
+    const after = await send(db, claimed, how, now);
     if (after) result[isSent(after) ? "sent" : after.status === "failed" ? "failed" : "cancelled"]++;
+  }
+  for (const m of await db.list("followup_messages", { eq: { status: "sending" } })) {
+    if (m.claimed_at && now.getTime() - Date.parse(m.claimed_at) < CUT_OFF_MS) continue;
+    const error = "Sending was cut off, so we can't tell if this went out. Check with the lead before you try again.";
+    if (await db.claim("followup_messages", m.id, { status: "sending", claimed_at: m.claimed_at }, { status: "failed", error })) result.failed++;
   }
   return result;
 }

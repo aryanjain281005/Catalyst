@@ -124,7 +124,7 @@ function Chip({ post, full, onOpen }: { post: SocialPost; full: boolean; onOpen:
       {...attributes}
       {...listeners}
       aria-disabled={false}
-      aria-label={`${label(post.platform)}, ${localTime(post)}, ${post.status === "draft" ? "draft" : locked ? "posted" : "scheduled"}: ${post.caption}. Press Enter to open${locked ? "" : ", Space to pick up and move"}.`}
+      aria-label={`${label(post.platform)}, ${localTime(post)}, ${post.status === "draft" ? "draft" : locked ? "posted" : post.status === "due" ? "due now" : "scheduled"}: ${post.caption}. Press Enter to open${locked ? "" : ", Space to pick up and move"}.`}
       onClick={onOpen}
       onKeyDown={(e) => (e.key === "Enter" ? (e.preventDefault(), onOpen()) : listeners?.onKeyDown?.(e))}
       className={`rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring ${isDragging ? "opacity-30" : ""}`}
@@ -141,7 +141,7 @@ function ChipBody({ post, full, lifted = false }: { post: SocialPost; full: bool
     <div className={`overflow-hidden rounded-md border px-2 py-1.5 transition-transform duration-200 ease-(--ease) ${tone} ${lifted ? "rotate-3 shadow-[0_18px_40px_-12px_rgb(21_16_61/0.5)]" : "hover:-translate-y-0.5"}`}>
       <div className="flex flex-wrap items-center justify-between gap-x-2">{planned ? <span className="text-xs font-bold">{label(post.platform)}</span> : <PlatformTag platform={post.platform} />}<span className="text-xs tabular-nums">{localTime(post)}</span></div>
       <p className={`text-xs ${full ? "mt-1 line-clamp-4" : "truncate"}`}>{post.caption}</p>
-      {full && <p className="mt-2 text-xs font-semibold">{POST_STATUS[post.status]}</p>}
+      {(full || post.status === "due") && <p className="mt-2 text-xs font-semibold">{POST_STATUS[post.status]}</p>}
     </div>
   );
 }

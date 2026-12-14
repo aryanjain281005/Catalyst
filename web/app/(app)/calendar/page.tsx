@@ -39,7 +39,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1>{view === "week" ? `${day(days[0])} to ${day(days[6])}` : monthName.format(new Date(`${month}-01`))}</h1>
-          <p className="mt-2 text-muted-foreground"><span className="hidden md:inline">Drag a post to another day, or open it to edit.</span><span className="md:hidden">Open a post to edit it or change its time.</span> Dashed posts are drafts. Posting is simulated.</p>
+          <p className="mt-2 text-muted-foreground"><span className="hidden md:inline">Drag a post to another day, or open it to edit.</span><span className="md:hidden">Open a post to edit it or change its time.</span> Dashed posts are drafts. When a post is due, copy it and mark it as posted.</p>
         </div>
         <div className="flex items-center gap-2">
           <Link href={href(previous)} aria-label={`Previous ${view}`} className={arrow}><ChevronLeft className="size-4" /></Link>

@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, messageOf } from "@/lib/client-api";
 import type { SocialPost } from "@/lib/data/types";
 import { label, when } from "@/lib/format";
-import { isPosted } from "@/lib/status";
+import { isPlanned, isPosted } from "@/lib/status";
 import { fromIndiaInput, toIndiaInput } from "@/lib/time";
 import { PostPreview, PostStatus } from "./platform";
 
@@ -68,7 +68,7 @@ function Editor({ post: opened, name, onClose }: { post: SocialPost; name: strin
     <>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-3">{label(post.platform)} post <PostStatus status={post.status} /></DialogTitle>
-        <DialogDescription>{post.status === "posted_mock" ? "This went out in demo. Nothing was really published." : posted ? `Posted ${when(post.scheduled_at!)}` : post.time_reason ?? (post.scheduled_at ? `Planned for ${when(post.scheduled_at)}` : "No time chosen yet")}</DialogDescription>
+        <DialogDescription>{post.status === "posted_mock" ? "This went out in demo. Nothing was really published." : posted ? `Posted ${when(post.scheduled_at!)}` : post.status === "due" ? `Due since ${when(post.scheduled_at!)}. Copy it, post it on ${label(post.platform)}, then mark it as posted.` : post.time_reason ?? (post.scheduled_at ? `Planned for ${when(post.scheduled_at)}` : "No time chosen yet")}</DialogDescription>
       </DialogHeader>
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[1.2fr_1fr]">
         <div className="grid content-start gap-4">
@@ -128,7 +128,7 @@ function Editor({ post: opened, name, onClose }: { post: SocialPost; name: strin
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
           <Button variant="destructive" disabled={pending} onClick={() => change({ action: "delete" }, "Post deleted")}>Delete post</Button>
           <div className="flex flex-wrap gap-2">
-            {post.status === "scheduled" ? (
+            {isPlanned(post) ? (
               <><Button variant="outline" disabled={pending} onClick={() => change({ action: "unapprove" }, "Back to draft")}>Back to draft</Button><Button disabled={pending} onClick={() => save(false)}>Save post</Button></>
             ) : (
               <><Button variant="outline" disabled={pending} onClick={() => save(false)}>Save draft</Button><Button disabled={pending} onClick={() => save(true)}>Approve and schedule</Button></>

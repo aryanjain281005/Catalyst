@@ -38,3 +38,38 @@ end;
 $$;
 
 revoke all on function private.delete_old_guests() from public, anon, authenticated;
+
+-- Tells the web app that something is due, but only when something is. The app's
+-- address and the shared secret live in Vault as app_url and cron_secret.
+create or replace function private.call_app_when_due()
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  app_url text;
+  secret text;
+begin
+  if not exists (select from public.followup_messages where status = 'scheduled' and scheduled_at <= now())
+    and not exists (select from public.followup_messages where status = 'sending' and claimed_at < now() - interval '10 minutes')
+    and not exists (select from public.social_posts where status = 'scheduled' and scheduled_at <= now())
+  then
+    return false;
+  end if;
+  select decrypted_secret into app_url from vault.decrypted_secrets where name = 'app_url';
+  select decrypted_secret into secret from vault.decrypted_secrets where name = 'cron_secret';
+  if app_url is null or secret is null then
+    return false;
+  end if;
+  perform net.http_post(
+    url := rtrim(app_url, '/') || '/api/cron/run-due',
+    body := '{}'::jsonb,
+    headers := jsonb_build_object('content-type', 'application/json', 'authorization', 'Bearer ' || secret),
+    timeout_milliseconds := 55000
+  );
+  return true;
+end;
+$$;
+
+revoke all on function private.call_app_when_due() from public, anon, authenticated;

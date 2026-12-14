@@ -80,11 +80,15 @@ describe("follow-up sequences", () => {
     const { id } = (await draft())!;
     await approveSequence(db, id, now);
     await runDue(db, business, later(2));
-    expect((await messagesOf(id)).map((m) => m.status)).toEqual(["sent_mock", "scheduled"]);
+    expect((await messagesOf(id)).map((m) => m.status)).toEqual(["due", "scheduled"]);
+    expect((await followupBoard(db, later(2))).ready.map((s) => s.id)).toContain(id);
+    const [first, second] = await messagesOf(id);
+    await changeMessage(db, business, first.id, { action: "send", via: "whatsapp_link" }, later(2));
     const detail = (await getLead(db, lead.id, later(2)))!;
     expect(detail.activities.some((a) => a.type === "message_sent" && a.body.includes(message.body))).toBe(true);
     expect(detail.lead.last_contacted_at).toBe(later(2).toISOString());
     await runDue(db, business, later(9));
+    await changeMessage(db, business, second.id, { action: "send", via: "demo" }, later(9));
     expect((await db.get("sequences", id))!.status).toBe("completed");
   });
 
@@ -173,7 +177,7 @@ describe("sending for real", () => {
     const own = { ...business, is_demo: false };
     const mail = vi.fn(async () => {});
     const id = await approved([email]);
-    expect(await runDue(db, own, later(2), mail)).toEqual({ sent: 1, failed: 0, cancelled: 0 });
+    expect(await runDue(db, own, later(2), mail)).toEqual({ sent: 1, ready: 0, failed: 0, cancelled: 0 });
     expect(mail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ to: "riya@example.com", subject: "Your poster", text: message.body }));
     expect((await messagesOf(id))[0]).toMatchObject({ status: "sent", channel_action: "resend" });
     const second = await approved([email]);
@@ -182,6 +186,40 @@ describe("sending for real", () => {
     expect((await messagesOf(second))[0]).toMatchObject({ status: "sent_mock", channel_action: null });
     const [third] = await messagesOf(await approved([email]));
     await expect(changeMessage(db, business, third.id, { action: "send", via: "resend" }, now, mail)).rejects.toThrow(/can't be emailed/);
+  });
+
+  it("sends a message once, even when two runs and a click come at the same moment", async () => {
+    const own = { ...business, is_demo: false };
+    const mail = vi.fn(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    const id = await approved([email]);
+    const [m] = await messagesOf(id);
+    const runs = await Promise.allSettled([
+      runDue(db, own, later(2), mail), runDue(db, own, later(2), mail),
+      changeMessage(db, own, m.id, { action: "send", via: "resend" }, later(2), mail),
+    ]);
+    expect(mail).toHaveBeenCalledTimes(1);
+    expect(runs.filter((r) => r.status === "rejected")).toHaveLength(1);
+    const sent = (await db.list("lead_activities", { eq: { lead_id: lead.id, type: "message_sent" } })).filter((a) => a.body.includes(email.body));
+    expect(sent).toHaveLength(1);
+  });
+
+  it("leaves an email for the owner when no email service is set up", async () => {
+    const id = await approved([email]);
+    expect(await runDue(db, { ...business, is_demo: false }, later(2), null)).toMatchObject({ sent: 0, ready: 1 });
+    expect((await messagesOf(id))[0].status).toBe("due");
+  });
+
+  it("never sends again by itself after a send was cut off", async () => {
+    const own = { ...business, is_demo: false };
+    const id = await approved([email]);
+    const [m] = await messagesOf(id);
+    await db.update("followup_messages", m.id, { status: "sending", claimed_at: later(2).toISOString() });
+    const mail = vi.fn(async () => {});
+    const minutes = (n: number) => new Date(later(2).getTime() + n * 60_000);
+    expect(await runDue(db, own, minutes(5), mail)).toMatchObject({ failed: 0 });
+    expect(await runDue(db, own, minutes(11), mail)).toMatchObject({ failed: 1 });
+    expect(mail).not.toHaveBeenCalled();
+    expect((await messagesOf(id))[0]).toMatchObject({ status: "failed", error: expect.stringMatching(/cut off/) });
   });
 
   it("keeps a message that couldn't be emailed, says why, and lets the owner try again", async () => {
@@ -201,7 +239,7 @@ describe("demo follow-ups", () => {
   it("include every state, with sent messages on the timeline in order", async () => {
     const board = await followupBoard(db, now);
     expect([board.drafts.length, board.running.length]).toEqual([3, 5]);
-    expect(board.due).toBe(0);
+    expect([board.overdue, board.ready.length]).toEqual([0, 2]);
     for (const s of board.running) for (const m of s.messages.filter((m) => m.status === "sent_mock")) {
       const acts = await db.list("lead_activities", { eq: { lead_id: s.lead_id } });
       expect(acts.some((a) => a.occurred_at === m.scheduled_at)).toBe(true);

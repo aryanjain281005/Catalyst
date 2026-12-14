@@ -5,7 +5,7 @@ import { label, money } from "@/lib/format";
 import { generate } from "@/lib/llm";
 import { numbers } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
-import { isPosted, isSent } from "@/lib/status";
+import { isPlanned, isPosted, isSent } from "@/lib/status";
 import { addDays, DAY_MS, indiaDay } from "@/lib/time";
 import { campaignResults, checkFindings, numbered, type Fact } from "./campaigns";
 import { quietLeads } from "./followups";
@@ -63,8 +63,8 @@ export async function getAnalytics(db: Db, now = new Date()) {
     /** One number per step of the loop, in order. */
     loop: {
       leads: leads.length, hot: open.filter((l) => l.band === "hot").length,
-      followups: messages.filter((m) => m.status === "scheduled").length, campaigns: campaigns.filter((c) => c.status === "active").length,
-      content: content.length, posts: posts.filter((p) => p.status === "scheduled").length, orders: won.length,
+      followups: messages.filter(isPlanned).length, campaigns: campaigns.filter((c) => c.status === "active").length,
+      content: content.length, posts: posts.filter(isPlanned).length, orders: won.length,
     },
     openCount: open.length, openValue: sum(open),
     won: won.length, closed: won.length + lost.length, revenue: sum(won),
@@ -91,7 +91,7 @@ export async function getAnalytics(db: Db, now = new Date()) {
     }).filter((p) => p.posts > 0),
     followups: {
       sent: sent.length, replied: sent.filter((m) => m.status === "replied").length,
-      scheduled: messages.filter((m) => m.status === "scheduled").length,
+      scheduled: messages.filter(isPlanned).length,
       toApprove: sequences.filter((s) => s.status === "draft").length,
       quiet: quietLeads(leads, sequences, optOuts, now).length,
       hotQuiet: quietLeads(leads, sequences, optOuts, now).filter((l) => l.band === "hot").length,
@@ -100,6 +100,16 @@ export async function getAnalytics(db: Db, now = new Date()) {
     recent: activities.slice(0, 6).map((a) => ({ ...a, leadName: names.get(a.lead_id) ?? "Unknown lead" })),
     upcoming: posts.filter((p) => p.status === "scheduled" && p.scheduled_at && p.scheduled_at >= now.toISOString())
       .sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!)).slice(0, 5),
+    /** Waiting for the owner's click right now. */
+    due: {
+      messages: messages.filter((m) => m.status === "due").map((m) => ({ channel: m.channel, name: names.get(m.lead_id) ?? "a lead" })),
+      posts: posts.filter((p) => p.status === "due").length,
+    },
+    /** Their time has come, but nothing has handled them yet. */
+    overdue: {
+      messages: messages.filter((m) => m.status === "scheduled" && m.scheduled_at && m.scheduled_at <= now.toISOString()).length,
+      posts: posts.filter((p) => p.status === "scheduled" && p.scheduled_at && p.scheduled_at <= now.toISOString()).length,
+    },
     postsToApprove: posts.filter((p) => p.status === "draft").length,
   };
 }

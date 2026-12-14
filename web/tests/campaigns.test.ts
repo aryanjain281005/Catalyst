@@ -121,6 +121,20 @@ describe("campaign run", () => {
   });
 });
 
+describe("two tabs at once", () => {
+  it("save one campaign, and launch it once", async () => {
+    const run = (await start())!;
+    const provider = says(plan, plan, research, research, draft, draft, approved, approved);
+    for (let i = 0; i < 4; i++) await Promise.all([nextStep(db, business, run.id, now, [provider]), nextStep(db, business, run.id, now, [provider])]);
+    const done = (await getRun(db, run.id))!.run;
+    expect(done).toMatchObject({ status: "completed", current_step: "done" });
+    const saved = (await db.list("campaigns")).filter((c) => c.name === plan.name);
+    expect(saved.map((c) => c.id)).toEqual([done.campaign_id]);
+    const launches = await Promise.allSettled([launchCampaign(db, saved[0].id, now), launchCampaign(db, saved[0].id, now)]);
+    expect(launches.map((l) => l.status).sort()).toEqual(["fulfilled", "rejected"]);
+  });
+});
+
 describe("best time", () => {
   const past = (hour: string, reach: number): SocialPost => ({
     id: "", business_id: "", created_at: "", content_item_id: null, campaign_id: null, platform: "instagram", caption: "", hashtags: [],
@@ -149,14 +163,15 @@ describe("posts and content", () => {
     await expect(changePost(db, old.id, { action: "delete" }, now)).rejects.toThrow(/already went out/);
   });
 
-  it("only go out once approved and due, without inventing results", async () => {
+  it("only come due once approved, without inventing results", async () => {
     const p = await upcoming();
     await changePost(db, p.id, { action: "unapprove" }, now);
     await postDue(db, later(60));
     expect((await db.get("social_posts", p.id))!.status).toBe("draft");
     await changePost(db, p.id, { action: "save", caption: "New", hashtags: ["#a"], scheduled_at: later(1).toISOString(), approve: true }, now);
     await postDue(db, later(2));
-    expect(await db.get("social_posts", p.id)).toMatchObject({ status: "posted_mock", metrics: {} });
+    expect(await db.get("social_posts", p.id)).toMatchObject({ status: "due", metrics: {} });
+    expect(await changePost(db, p.id, { action: "move", scheduled_at: later(5).toISOString() }, later(2))).toMatchObject({ status: "scheduled" });
   });
 
   it("stores real results for a post the owner published, and learns the best time from them", async () => {
