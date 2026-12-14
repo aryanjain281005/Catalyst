@@ -3,14 +3,13 @@
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { LEAD_STATUSES, type LeadStatus } from "@/lib/data/types";
+import type { LeadStatus } from "@/lib/data/types";
 import { label, money } from "@/lib/format";
+import type { Column as ColumnData } from "@/lib/services/lead-list";
 import type { ScoredLead } from "@/lib/services/leads";
 import { BandTag, ScoreBars } from "./score";
 
-const VISIBLE = 12;
-
-export function Board({ leads, onMove }: { leads: ScoredLead[]; onMove: (lead: ScoredLead, status: LeadStatus) => void }) {
+export function Board({ columns, onMove, onMore }: { columns: ColumnData[]; onMove: (lead: ScoredLead, status: LeadStatus) => void; onMore: () => void }) {
   const [dragging, setDragging] = useState<ScoredLead | null>(null);
   // A click opens the lead; only a real drag moves it.
   const sensors = useSensors(
@@ -21,7 +20,7 @@ export function Board({ leads, onMove }: { leads: ScoredLead[]; onMove: (lead: S
     <DndContext
       id="lead-board"
       sensors={sensors}
-      onDragStart={({ active }) => setDragging(leads.find((l) => l.id === active.id) ?? null)}
+      onDragStart={({ active }) => setDragging(columns.flatMap((c) => c.leads).find((l) => l.id === active.id) ?? null)}
       onDragCancel={() => setDragging(null)}
       onDragEnd={({ over }) => {
         if (dragging && over) onMove(dragging, over.id as LeadStatus);
@@ -29,31 +28,27 @@ export function Board({ leads, onMove }: { leads: ScoredLead[]; onMove: (lead: S
       }}
     >
       <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-4">
-        {LEAD_STATUSES.map((status) => <Column key={status} status={status} leads={leads.filter((l) => l.status === status)} />)}
+        {columns.map((c) => <Column key={c.status} column={c} onMore={onMore} />)}
       </div>
       <DragOverlay>{dragging && <Card lead={dragging} lifted />}</DragOverlay>
     </DndContext>
   );
 }
 
-function Column({ status, leads }: { status: LeadStatus; leads: ScoredLead[] }) {
+function Column({ column: { status, count, value, leads }, onMore }: { column: ColumnData; onMore: () => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
-  const [all, setAll] = useState(false);
-  const shown = all ? leads : leads.slice(0, VISIBLE);
   return (
     <section ref={setNodeRef} aria-label={label(status)} className={`flex w-[17rem] shrink-0 snap-start flex-col rounded-lg p-2 transition-colors ${isOver ? "bg-yellow" : "bg-tint"}`}>
       <header className="px-2 pt-1 pb-3">
-        <h2>{label(status)} <span className="font-normal text-muted-foreground tabular-nums">{leads.length}</span></h2>
-        <p className="text-sm text-muted-foreground tabular-nums">{money(leads.reduce((sum, l) => sum + l.est_value, 0))}</p>
+        <h2>{label(status)} <span className="font-normal text-muted-foreground tabular-nums">{count}</span></h2>
+        <p className="text-sm text-muted-foreground tabular-nums">{money(value)}</p>
       </header>
       <div className="grid gap-2">
-        {shown.map((l) => <DraggableCard key={l.id} lead={l} />)}
+        {leads.map((l) => <DraggableCard key={l.id} lead={l} />)}
         {leads.length === 0 && <p className="px-2 py-6 text-center text-sm text-muted-foreground">Drop a lead here</p>}
       </div>
-      {leads.length > VISIBLE && (
-        <button type="button" onClick={() => setAll(!all)} className="mt-2 rounded-md py-2 text-sm font-medium text-primary hover:underline">
-          {all ? "Show fewer" : `Show ${leads.length - VISIBLE} more`}
-        </button>
+      {count > leads.length && (
+        <button type="button" onClick={onMore} className="mt-2 rounded-md py-2 text-sm font-medium text-primary hover:underline">Show more of {count}</button>
       )}
     </section>
   );

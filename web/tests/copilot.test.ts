@@ -42,7 +42,7 @@ async function ask(message: string, chat: ChatProvider | ChatProvider[], lead_id
   for await (const e of askCopilot(db, business, { id: crypto.randomUUID(), thread_id, message, lead_id }, now, [chat].flat(), [writer])) events.push(e);
   return events;
 }
-const quiet = async () => quietLeads(await listLeads(db, now), await db.list("sequences"), await db.list("lead_activities", { eq: { type: "opted_out" } }), now).filter((l) => l.phone);
+const quiet = async () => quietLeads(await listLeads(db, now), await db.list("sequences"), now).filter((l) => l.phone);
 
 describe("answer check", () => {
   const sources = ['{"facts":["63 new leads, ₹21,083, in the last 7 days"],"shown":[{"id":"a"},{"id":"b"},{"id":"c"}]}'];

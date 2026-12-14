@@ -142,7 +142,6 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
   });
 
   const names = new Set<string>();
-  const positions: Record<string, number> = {};
   for (let n = 0; n < LEAD_COUNT; n++) {
     // Each lead has its own random stream, so its facts never depend on the time of day.
     random = seeded(SEED + (n + 1) * 7919);
@@ -182,7 +181,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
       name,
       email: src.source === "whatsapp" && random() < 0.6 ? null : `${name.toLowerCase().replace(" ", ".")}@example.com`,
       phone: src.source === "instagram" && random() < 0.5 ? null : `+91 00000 ${String(10000 + n * 37).slice(-5)}`,
-      source: src.source, origin: pick(src.origins), status: "new", board_position: 0,
+      source: src.source, origin: pick(src.origins), status: "new",
       interest: interest.name,
       est_value: Math.round(between(interest.value[0], interest.value[1])),
       buyer_type: null,
@@ -242,7 +241,6 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
       }
     }
     lead.buyer_type = buyerOf(lead.interest, lead.status, seeded(SEED + (n + 1) * 104_729)());
-    lead.board_position = positions[lead.status] = (positions[lead.status] ?? 0) + 1;
     data.leads.push(lead);
     const recorded = recordedScore(lead);
     if (recorded) data.lead_scores.push({ ...base(created), lead_id: leadId, ...recorded, reason: null, next_best_action: null, recorded: false });

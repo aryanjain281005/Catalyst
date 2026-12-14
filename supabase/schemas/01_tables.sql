@@ -92,7 +92,6 @@ create table public.leads (
   source text not null default 'website' check (source in ('website', 'instagram', 'whatsapp', 'referral', 'google', 'import')),
   origin text not null default 'form' check (origin in ('landing_page', 'form', 'chat', 'import')),
   status text not null default 'new' check (status in ('new', 'contacted', 'qualified', 'proposal', 'won', 'lost')),
-  board_position double precision not null default 0,
   interest text not null default '',
   est_value numeric(12, 2) not null default 0 check (est_value >= 0),
   -- Null when nobody noted who is buying.
@@ -285,7 +284,7 @@ create index on public.campaigns (business_id, segment_id);
 create index on public.campaign_runs (business_id, segment_id);
 create index on public.campaign_runs (business_id, campaign_id);
 create index on public.campaign_metrics (business_id, campaign_id);
-create index on public.leads (business_id, status, board_position);
+create index on public.leads (business_id, status);
 create index on public.leads (business_id, created_at desc);
 create index on public.leads (business_id, campaign_id);
 create index on public.lead_scores (business_id, lead_id, created_at desc);

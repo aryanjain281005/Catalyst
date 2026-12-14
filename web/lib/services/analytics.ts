@@ -25,11 +25,13 @@ function furthest(lead: Lead, moves: LeadActivity[]) {
 
 /** Everything on the dashboard, counted from stored rows. No figure is typed in or estimated. */
 export async function getAnalytics(db: Db, now = new Date()) {
-  const [leads, activities, posts, messages, sequences, campaigns, metrics, content] = await Promise.all([
-    listLeads(db, now), db.list("lead_activities", { order: { by: "occurred_at", ascending: false } }), db.list("social_posts"),
+  const ago = (days: number) => new Date(now.getTime() - days * DAY_MS).toISOString();
+  const [leads, moves, replies, latest, posts, messages, sequences, campaigns, metrics, content] = await Promise.all([
+    listLeads(db, now), db.list("lead_activities", { eq: { type: "status_changed" } }),
+    db.list("lead_activities", { eq: { type: "reply_received" }, gte: { occurred_at: ago(14) } }),
+    db.list("lead_activities", { order: { by: "occurred_at", ascending: false }, limit: 6 }), db.list("social_posts"),
     db.list("followup_messages"), db.list("sequences"), db.list("campaigns"), db.list("campaign_metrics"), db.list("content_items"),
   ]);
-  const ago = (days: number) => new Date(now.getTime() - days * DAY_MS).toISOString();
   const won = leads.filter((l) => l.status === "won");
   const lost = leads.filter((l) => l.status === "lost");
   const open = leads.filter((l) => l.status !== "won" && l.status !== "lost");
@@ -42,7 +44,7 @@ export async function getAnalytics(db: Db, now = new Date()) {
   });
   const count = (rows: unknown[]) => rows.length;
 
-  const byLead = Map.groupBy(activities.filter((a) => a.type === "status_changed"), (a) => a.lead_id);
+  const byLead = Map.groupBy(moves, (a) => a.lead_id);
   const reached = leads.map((l) => furthest(l, byLead.get(l.id) ?? []));
   const funnel = FUNNEL.map((stage, i) => ({ stage, count: reached.filter((r) => r >= i).length }))
     .map((s, i, all) => ({ ...s, fromPrevious: i ? share(s.count, all[i - 1].count) : null }));
@@ -57,9 +59,8 @@ export async function getAnalytics(db: Db, now = new Date()) {
 
   const sent = messages.filter((m) => isSent(m) || m.status === "replied");
   const names = new Map(leads.map((l) => [l.id, l.name]));
-  const optOuts = activities.filter((a) => a.type === "opted_out");
   const posted = posts.filter((p) => isPosted(p) && p.metrics.reach);
-  const quiet = quietLeads(leads, sequences, optOuts, now);
+  const quiet = quietLeads(leads, sequences, now);
   return {
     total: leads.length,
     /** One number per step of the loop, in order. */
@@ -72,7 +73,7 @@ export async function getAnalytics(db: Db, now = new Date()) {
     won: won.length, closed: won.length + lost.length, revenue: sum(won),
     week: {
       leads: compare(leads, (l) => l.created_at, count),
-      replies: compare(activities.filter((a) => a.type === "reply_received"), (a) => a.occurred_at, count),
+      replies: compare(replies, (a) => a.occurred_at, count),
       orders: compare(won, (l) => l.converted_at, count),
       revenue: compare(won, (l) => l.converted_at, sum),
     },
@@ -101,7 +102,7 @@ export async function getAnalytics(db: Db, now = new Date()) {
       waiting: quiet.filter((l) => l.band === "hot").sort((x, y) => y.est_value - x.est_value).slice(0, 2),
     },
     first: topLeads(leads, 5),
-    recent: activities.slice(0, 6).map((a) => ({ ...a, leadName: names.get(a.lead_id) ?? "Unknown lead" })),
+    recent: latest.map((a) => ({ ...a, leadName: names.get(a.lead_id) ?? "Unknown lead" })),
     upcoming: posts.filter((p) => p.status === "scheduled" && p.scheduled_at && p.scheduled_at >= now.toISOString())
       .sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!)).slice(0, 5),
     /** Waiting for the owner's click right now. */

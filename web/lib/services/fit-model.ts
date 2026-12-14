@@ -16,8 +16,9 @@ export async function retrain(db: Db, business: Business): Promise<FitModel> {
   const won = leads.filter((l) => l.status === "won").length;
   if (leads.length < MIN_CLOSED) throw new Refused(`You have ${leads.length} won or lost leads. This needs at least ${MIN_CLOSED}.`);
   if (Math.min(won, leads.length - won) < MIN_EACH) throw new Refused(`You have ${won} won and ${leads.length - won} lost leads. This needs at least ${MIN_EACH} of each.`);
-  const byLead = Map.groupBy(asked, (a) => a.lead_id);
-  const examples: Example[] = leads.map((l) => ({ ...firstFacts(l, byLead.get(l.id) ?? []), won: l.status === "won" }));
+  // Oldest last, so each lead keeps its first request.
+  const firstAsked = new Map(asked.toSorted((a, b) => b.occurred_at.localeCompare(a.occurred_at)).map((a) => [a.lead_id, a.occurred_at]));
+  const examples: Example[] = leads.map((l) => ({ ...firstFacts(l, firstAsked.get(l.id)), won: l.status === "won" }));
   const products = business.products.map((p) => p.name);
   const { auc, std } = crossValidate(examples, products);
   const [model] = await db.insert("fit_models", [{

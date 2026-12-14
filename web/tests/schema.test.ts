@@ -3,7 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateDemoData } from "@/lib/data/generator";
-import { INSERT_ORDER } from "@/lib/data/types";
+import { INSERT_ORDER, type LeadActivity, type ScoringRule } from "@/lib/data/types";
+import { engagement } from "@/lib/scoring";
 
 const supabase = join(__dirname, "../../supabase");
 const read = (dir: string) =>
@@ -49,6 +50,7 @@ async function shape(db: PGlite) {
     `select tablename, regexp_replace(indexdef, 'INDEX \\S+ ON', 'INDEX ON') as def from pg_indexes where schemaname = 'public' order by 1, 2`,
     `select tablename, policyname, cmd, roles::text, qual, with_check from pg_policies order by 1, 2`,
     `select proname, pg_get_functiondef(oid) from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace) order by 1`,
+    `select viewname, definition from pg_views where schemaname = 'public' order by 1`,
     `select tgrelid::regclass::text, pg_get_triggerdef(oid) from pg_trigger where not tgisinternal order by 1, 2`,
     `select table_name, grantee, privilege_type from information_schema.table_privileges where table_schema = 'public' order by 1, 2, 3`,
   ];
@@ -132,6 +134,28 @@ describe("database schema", () => {
       expect(n).toBeGreaterThanOrEqual(data[table].length);
       expect(await as("authenticated", B, `select 1 from ${table} where business_id = '${id}'`)).toEqual([]);
     }
+  });
+
+  it("adds up engagement exactly like the app does, and shows each owner only their own", async () => {
+    const [{ id }] = await as<{ id: string }>("authenticated", A, "select id from businesses");
+    await as("authenticated", A, `insert into lead_activities (business_id, lead_id, type, occurred_at) select business_id, id, t, now() - make_interval(hours => h)
+      from (select business_id, id from leads where business_id = '${id}' order by id limit 5) l, (values ('site_visit', 1), ('site_visit', 1), ('site_visit', 2), ('site_visit', 3), ('link_clicked', 30), ('reply_received', -5)) v(t, h)`);
+    const rows = await db.transaction(async (tx) => {
+      const all = async <T>(sql: string) => (await tx.query<T>(sql)).rows;
+      const [{ at }] = await all<{ at: Date }>("select now() as at");
+      const activities = await all<{ lead_id: string; type: LeadActivity["type"]; occurred_at: Date }>(`select lead_id, type, occurred_at from lead_activities where business_id = '${id}'`);
+      const rules = await all<ScoringRule>(`select * from scoring_rules where business_id = '${id}'`);
+      const view = await all<{ lead_id: string; engagement: number; opted_out: boolean }>(`select * from lead_engagement where business_id = '${id}'`);
+      return view.map((v) => {
+        const own = activities.filter((a) => a.lead_id === v.lead_id).map((a) => ({ type: a.type, occurred_at: a.occurred_at.toISOString() }));
+        return { view: [v.engagement, v.opted_out], app: (({ score, optedOut }) => [score, optedOut])(engagement(own, rules, at)) };
+      });
+    });
+    expect(rows.length).toBeGreaterThan(100);
+    expect(new Set(rows.map((r) => r.view[0])).size).toBeGreaterThan(20);
+    for (const r of rows) expect(r.view).toEqual(r.app);
+    expect(await as("authenticated", B, `select 1 from lead_engagement where business_id = '${id}'`)).toEqual([]);
+    await expect(as("anon", null, "select * from lead_engagement")).rejects.toThrow(/permission denied/);
   });
 
   it("deletes guests and everything they own after two days, and nobody else", async () => {

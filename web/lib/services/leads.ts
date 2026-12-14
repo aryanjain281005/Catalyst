@@ -15,6 +15,7 @@ export type ScoredLead = Lead & {
   /** The public model's score, before the shop's own results are mixed in. */
   public_fit: number | null;
   fit: number | null; engagement: number; priority: number | null; band: Band | null;
+  opted_out: boolean;
 };
 
 const isOpen = (status: LeadStatus) => status !== "won" && status !== "lost";
@@ -24,35 +25,27 @@ export const currentModel = async (db: Db): Promise<FitModel | null> =>
   (await db.list("fit_models", { order: { by: "version", ascending: false }, limit: 1 }))[0] ?? null;
 
 /** What the shop's own results say about a lead, and how much that counts. */
-function ownFit(lead: Lead, model: FitModel | null, activities: LeadActivity[]) {
+function ownFit(lead: Lead, model: FitModel | null, firstQuoteRequest: string | null | undefined) {
   if (!model) return null;
-  const { chance, contributions } = predict(model.coefficients, firstFacts(lead, activities));
+  const { chance, contributions } = predict(model.coefficients, firstFacts(lead, firstQuoteRequest));
   return { score: Math.round(chance * 100), weight: ownWeight(model), contributions, n: model.n, cv_auc: model.cv_auc, cv_std: model.cv_std };
 }
 export type OwnFit = NonNullable<ReturnType<typeof ownFit>>;
 
-function withScores(lead: Lead, score: LeadScore | undefined, engaged: Engagement, own: OwnFit | null): ScoredLead {
-  const public_fit = score?.fit_score ?? null;
+function withScores(lead: Lead, public_fit: number | null, engaged: number, opted_out: boolean, own: OwnFit | null): ScoredLead {
   const fit = public_fit !== null && own ? blend(public_fit, own.score, own.weight) : public_fit;
-  const total = priority(fit, engaged.score);
-  return { ...lead, public_fit, fit, engagement: engaged.score, priority: total, band: total === null ? null : band(total) };
+  const total = priority(fit, engaged);
+  return { ...lead, public_fit, fit, engagement: engaged, opted_out, priority: total, band: total === null ? null : band(total) };
 }
 
 /** Every lead with both scores, highest priority first. */
 export async function listLeads(db: Db, now = new Date()): Promise<ScoredLead[]> {
-  const [leads, scores, rules, activities, model] = await Promise.all([
-    db.list("leads", { order: { by: "created_at", ascending: false } }),
-    db.list("lead_scores", { order: { by: "created_at", ascending: false } }),
-    db.list("scoring_rules"),
-    db.list("lead_activities"),
-    currentModel(db),
-  ]);
-  const newest = new Map(scores.toReversed().map((s) => [s.lead_id, s]));
-  const byLead = Map.groupBy(activities, (a) => a.lead_id);
+  const [leads, stats, model] = await Promise.all([db.list("leads", { order: { by: "created_at", ascending: false } }), db.leadStats(now), currentModel(db)]);
+  const statsOf = new Map(stats.map((s) => [s.lead_id, s]));
   return leads
     .map((l) => {
-      const own = byLead.get(l.id) ?? [];
-      return withScores(l, newest.get(l.id), engagement(own, rules, now), ownFit(l, model, own));
+      const s = statsOf.get(l.id);
+      return withScores(l, s?.fit ?? null, s?.engagement ?? 0, s?.opted_out ?? false, ownFit(l, model, s?.first_quote_request));
     })
     .sort((a, b) => (b.priority ?? -1) - (a.priority ?? -1));
 }
@@ -70,8 +63,9 @@ export async function getLead(db: Db, id: string, now = new Date()): Promise<Lea
     currentModel(db),
   ]);
   const engaged = engagement(activities, rules, now);
-  const own = scores[0] ? ownFit(lead, model, activities) : null;
-  return { lead: withScores(lead, scores[0], engaged, own), score: scores[0] ?? null, own, engaged, activities };
+  // Activities are newest first, so the last request is the first one made.
+  const own = scores[0] ? ownFit(lead, model, activities.findLast((a) => a.type === "quote_requested")?.occurred_at) : null;
+  return { lead: withScores(lead, scores[0]?.fit_score ?? null, engaged.score, engaged.optedOut, own), score: scores[0] ?? null, own, engaged, activities };
 }
 
 /** Asks the model. If it can't be reached, uses its saved answers when they cover exactly these facts. */
@@ -106,8 +100,7 @@ export async function tryScoring(db: Db, leads: Lead[]) {
 }
 
 export async function scoreUnscored(db: Db) {
-  const scored = new Set((await db.list("lead_scores")).map((s) => s.lead_id));
-  return scoreLeads(db, (await db.list("leads")).filter((l) => !scored.has(l.id)));
+  return scoreLeads(db, (await listLeads(db)).filter((l) => l.priority === null));
 }
 
 const amount = (max: number) => z.coerce.number<string | number | undefined>().min(0).max(max).default(0);

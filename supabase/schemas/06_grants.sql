@@ -1,7 +1,7 @@
 -- Grants: signed-in users only. Anonymous visitors get nothing.
 
 revoke all on all tables in schema public from anon, authenticated;
-grant select on public.profiles, public.latest_lead_scores to authenticated;
+grant select on public.profiles, public.latest_lead_scores, public.lead_engagement to authenticated;
 grant select, insert, update, delete on
   public.businesses, public.segments, public.campaigns, public.campaign_runs,
   public.campaign_metrics, public.leads, public.lead_scores, public.fit_models, public.scoring_rules,
@@ -10,6 +10,7 @@ grant select, insert, update, delete on
 to authenticated;
 
 -- The scheduled job acts for every business, on the server only.
+grant select on public.latest_lead_scores, public.lead_engagement to service_role;
 grant select, insert, update, delete on
   public.businesses, public.segments, public.campaigns, public.campaign_runs,
   public.campaign_metrics, public.leads, public.lead_scores, public.fit_models, public.scoring_rules,

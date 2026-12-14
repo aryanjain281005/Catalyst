@@ -1,19 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ago, label, money } from "@/lib/format";
 import type { ScoredLead } from "@/lib/services/leads";
 import { BandTag, ScoreBars } from "./score";
 
-const PAGE = 20;
+type Props = { leads: ScoredLead[]; first: number; found: number; page: number; pages: number; onPage: (page: number) => void };
 
-export function LeadsTable({ leads }: { leads: ScoredLead[] }) {
-  const [page, setPage] = useState(0);
-  const pages = Math.ceil(leads.length / PAGE);
-  const rows = leads.slice(page * PAGE, (page + 1) * PAGE);
+export function LeadsTable({ leads: rows, first, found, page, pages, onPage }: Props) {
   return (
     <div>
       <ul className="grid gap-2 md:hidden">
@@ -69,10 +65,10 @@ export function LeadsTable({ leads }: { leads: ScoredLead[] }) {
       </div>
       {pages > 1 && (
         <div className="flex items-center justify-between py-5 text-sm">
-          <p className="text-muted-foreground">{page * PAGE + 1} to {Math.min(leads.length, (page + 1) * PAGE)} of {leads.length}</p>
+          <p className="text-muted-foreground">{first} to {first + rows.length - 1} of {found}</p>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button>
-            <Button variant="outline" size="sm" disabled={page === pages - 1} onClick={() => setPage(page + 1)}>Next</Button>
+            <Button variant="outline" size="sm" disabled={page === 1} onClick={() => onPage(page - 1)}>Previous</Button>
+            <Button variant="outline" size="sm" disabled={page === pages} onClick={() => onPage(page + 1)}>Next</Button>
           </div>
         </div>
       )}

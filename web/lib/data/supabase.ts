@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { newSlug } from "@/lib/slug";
-import type { BusinessStore, Db, NewRow, Query } from "./provider";
+import type { BusinessStore, Db, LeadStats, NewRow, Query } from "./provider";
 import type { Business, TableName, Tables } from "./types";
 
 const PAGE = 1000; // Supabase returns at most this many rows per request.
@@ -59,7 +59,28 @@ export async function dueBusinesses(client: SupabaseClient, now: Date) {
 function supabaseDb(client: SupabaseClient, businessId: string): Db {
   // Row level security already limits access. The explicit business_id filter
   // keeps queries on the index and makes the scope obvious.
+  const every = async <R>(view: string, columns: string) => {
+    const rows: R[] = [];
+    for (;;) {
+      const page = check(await client.from(view).select(columns).eq("business_id", businessId).order("lead_id").range(rows.length, rows.length + PAGE - 1), `load ${view}`) as R[];
+      rows.push(...page);
+      if (page.length < PAGE) return rows;
+    }
+  };
   return {
+    // The database uses its own clock for this.
+    async leadStats() {
+      const [scores, active] = await Promise.all([
+        every<{ lead_id: string; fit_score: number }>("latest_lead_scores", "lead_id, fit_score"),
+        every<Omit<LeadStats, "fit">>("lead_engagement", "lead_id, engagement, opted_out, first_quote_request"),
+      ]);
+      const fit = new Map(scores.map((s) => [s.lead_id, s.fit_score]));
+      const known = new Set(active.map((a) => a.lead_id));
+      return [
+        ...active.map((a) => ({ ...a, fit: fit.get(a.lead_id) ?? null })),
+        ...scores.filter((s) => !known.has(s.lead_id)).map((s) => ({ lead_id: s.lead_id, fit: s.fit_score, engagement: 0, opted_out: false, first_quote_request: null })),
+      ];
+    },
     async list<T extends TableName>(table: T, query: Query<Tables[T]> = {}) {
       const rows: Tables[T][] = [];
       const limit = query.limit ?? Infinity;

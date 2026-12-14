@@ -9,6 +9,9 @@ export type Query<Row> = {
   limit?: number;
 };
 
+/** What a list needs to know about a lead beyond its own row. Leads with no score and no activity are missing. */
+export type LeadStats = { lead_id: string; fit: number | null; engagement: number; opted_out: boolean; first_quote_request: string | null };
+
 export type NewRow<T extends TableName> = Partial<Tables[T]>;
 export type BusinessInput = Omit<Business, "id" | "created_at" | "public_slug">;
 
@@ -18,6 +21,8 @@ export type BusinessInput = Omit<Business, "id" | "created_at" | "public_slug">;
  * is limited to one business.
  */
 export interface Db {
+  /** Scores and activity of every lead, already added up, for lists that don't need the details. */
+  leadStats(now: Date): Promise<LeadStats[]>;
   list<T extends TableName>(table: T, query?: Query<Tables[T]>): Promise<Tables[T][]>;
   get<T extends TableName>(table: T, id: string): Promise<Tables[T] | null>;
   insert<T extends TableName>(table: T, rows: NewRow<T>[]): Promise<Tables[T][]>;

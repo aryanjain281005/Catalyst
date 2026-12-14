@@ -2,7 +2,7 @@
 
 import { Columns3, Rows3, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useMemo, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,48 +10,68 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { api, messageOf } from "@/lib/client-api";
 import { LEAD_SOURCES, LEAD_STATUSES, type LeadStatus } from "@/lib/data/types";
 import { label } from "@/lib/format";
+import type { LeadFilters, LeadPage } from "@/lib/services/lead-list";
 import type { ScoredLead } from "@/lib/services/leads";
 import { AddLead, PasteChat, type CampaignChoice } from "./lead-form";
 import { Board } from "./board";
 import { ImportLeads } from "./import-leads";
 import { LeadsTable } from "./leads-table";
 
-export type Filters = { view: "table" | "board"; q: string; status: string; source: string; band: string };
-const EMPTY = { q: "", status: "open", source: "", band: "" };
+const EMPTY = { q: "", status: "open", source: "", band: "" } as const;
+const DEFAULTS = { view: "table", ...EMPTY, page: 1, show: 25 };
 
-export function LeadsView({ leads: initial, campaigns, filters: start }: { leads: ScoredLead[]; campaigns: CampaignChoice[]; filters: Filters }) {
+export function LeadsView({ data, campaigns, filters: current }: { data: LeadPage; campaigns: CampaignChoice[]; filters: LeadFilters }) {
   const router = useRouter();
-  const [filters, setFilters] = useState(start);
-  const [moved, setMoved] = useState<Record<string, LeadStatus>>({});
+  // What the person chose, which is ahead of the page until the server answers.
+  const [filters, setFilters] = useState(current);
+  const [moved, setMoved] = useState<Record<string, { from: LeadStatus; to: LeadStatus }>>({});
+  const [loading, startLoading] = useTransition();
   const [scoring, startScoring] = useTransition();
+  const [typing, setTyping] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
-  // Keep the address in step, so a filtered view can be reloaded or shared.
-  const set = (patch: Partial<Filters>) => {
-    const next = { ...filters, ...patch };
+  // A link to this page, such as Leads in the menu, changes the address without going through here.
+  const address = JSON.stringify(current);
+  const [seen, setSeen] = useState(address);
+  if (seen !== address) {
+    setSeen(address);
+    if (!typing) setFilters(current);
+  }
+
+  // The address holds the filters, so a filtered view can be reloaded or shared. Any new filter starts at page 1.
+  const set = (patch: Partial<LeadFilters>) => {
+    const next = { ...filters, page: 1, show: DEFAULTS.show, ...patch };
     setFilters(next);
-    const params = new URLSearchParams(Object.entries(next).filter(([k, v]) => v && v !== (k === "view" ? "table" : k === "status" ? "open" : "")));
-    window.history.replaceState(null, "", params.size ? `?${params}` : window.location.pathname);
+    const params = new URLSearchParams(Object.entries(next).filter(([k, v]) => v !== DEFAULTS[k as keyof typeof DEFAULTS]).map(([k, v]) => [k, String(v)]));
+    clearTimeout(timer.current);
+    const go = () => { setTyping(false); startLoading(() => router.replace(params.size ? `/leads?${params}` : "/leads", { scroll: false })); };
+    if (patch.q) { setTyping(true); timer.current = setTimeout(go, 250); } else go();
   };
 
-  const leads = useMemo(() => initial.map((l) => (moved[l.id] ? { ...l, status: moved[l.id] } : l)), [initial, moved]);
-  const query = useDeferredValue(filters.q.trim().toLowerCase());
-  const shown = useMemo(() => leads.filter((l) =>
-    (!query || [l.name, l.email, l.phone, l.interest].some((v) => v?.toLowerCase().includes(query)))
-    && (!filters.source || l.source === filters.source)
-    && (!filters.band || l.band === filters.band)
-    && (filters.view === "board" || filters.status === "all" || (filters.status === "open" ? l.status !== "won" && l.status !== "lost" : l.status === filters.status)),
-  ), [leads, query, filters]);
-  const unscored = leads.filter((l) => l.priority === null).length;
+  // A card moves the moment it is dropped. Once the server sends it from its new column, the move no longer applies.
+  const placeOf = (l: ScoredLead) => (moved[l.id]?.from === l.status ? moved[l.id].to : l.status);
+  const columns = data.columns.map((c) => {
+    const arrived = data.columns.flatMap((x) => (x.status === c.status ? [] : x.leads.filter((l) => placeOf(l) === c.status)));
+    const left = c.leads.filter((l) => placeOf(l) !== c.status);
+    const value = (rows: ScoredLead[]) => rows.reduce((sum, l) => sum + l.est_value, 0);
+    return {
+      ...c, count: c.count + arrived.length - left.length, value: c.value + value(arrived) - value(left),
+      leads: [...c.leads.filter((l) => !left.includes(l)), ...arrived.map((l) => ({ ...l, status: c.status }))].sort((a, b) => (b.priority ?? -1) - (a.priority ?? -1)),
+    };
+  });
+  const { unscored } = data;
 
   const move = async (lead: ScoredLead, status: LeadStatus) => {
     const before = lead.status;
     if (before === status) return;
-    setMoved((m) => ({ ...m, [lead.id]: status }));
+    setMoved((m) => ({ ...m, [lead.id]: { from: before, to: status } }));
     try {
       await api(`/api/leads/${lead.id}`, "PATCH", { status });
+      router.refresh();
       toast.success(`${lead.name} moved to ${label(status)}`, { action: { label: "Undo", onClick: () => void move({ ...lead, status }, before) } });
     } catch (error) {
-      setMoved((m) => ({ ...m, [lead.id]: before }));
+      setMoved((m) => Object.fromEntries(Object.entries(m).filter(([id]) => id !== lead.id)));
       toast.error(messageOf(error));
     }
   };
@@ -66,7 +86,7 @@ export function LeadsView({ leads: initial, campaigns, filters: start }: { leads
     }
   });
 
-  if (leads.length === 0) {
+  if (data.total === 0) {
     return (
       <div className="max-w-lg py-12">
         <h1>No leads yet</h1>
@@ -80,9 +100,9 @@ export function LeadsView({ leads: initial, campaigns, filters: start }: { leads
     <div className="grid grid-cols-1 gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1>{leads.filter((l) => l.band === "hot" && l.status !== "won" && l.status !== "lost").length} hot leads, {leads.length} in all</h1>
+          <h1>{data.hot} hot leads, {data.total} in all</h1>
           <p className="mt-2 text-muted-foreground" aria-live="polite">
-            Showing {shown.length === leads.length ? "everyone" : shown.length}, highest priority first
+            Showing {data.found === data.total ? "everyone" : data.found}, highest priority first
           </p>
         </div>
         <div className="flex flex-wrap gap-2"><ImportLeads /><PasteChat campaigns={campaigns} /><AddLead campaigns={campaigns} /></div>
@@ -101,17 +121,17 @@ export function LeadsView({ leads: initial, campaigns, filters: start }: { leads
           <Input type="search" aria-label="Search leads" placeholder="Name, contact or product" value={filters.q} onChange={(e) => set({ q: e.target.value })} className="pl-9" />
         </div>
         {filters.view === "table" && (
-          <NativeSelect className="min-w-0 basis-[calc(50%-0.25rem)] grow sm:grow-0 sm:basis-auto" aria-label="Stage" value={filters.status} onChange={(e) => set({ status: e.target.value })}>
+          <NativeSelect className="min-w-0 basis-[calc(50%-0.25rem)] grow sm:grow-0 sm:basis-auto" aria-label="Stage" value={filters.status} onChange={(e) => set({ status: e.target.value as LeadFilters["status"] })}>
             <option value="open">Open leads</option>
             <option value="all">All stages</option>
             {LEAD_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
           </NativeSelect>
         )}
-        <NativeSelect className="min-w-0 basis-[calc(50%-0.25rem)] grow sm:grow-0 sm:basis-auto" aria-label="Source" value={filters.source} onChange={(e) => set({ source: e.target.value })}>
+        <NativeSelect className="min-w-0 basis-[calc(50%-0.25rem)] grow sm:grow-0 sm:basis-auto" aria-label="Source" value={filters.source} onChange={(e) => set({ source: e.target.value as LeadFilters["source"] })}>
           <option value="">All sources</option>
           {LEAD_SOURCES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
         </NativeSelect>
-        <NativeSelect className="min-w-0 basis-[calc(50%-0.25rem)] grow sm:grow-0 sm:basis-auto" aria-label="Priority" value={filters.band} onChange={(e) => set({ band: e.target.value })}>
+        <NativeSelect className="min-w-0 basis-[calc(50%-0.25rem)] grow sm:grow-0 sm:basis-auto" aria-label="Priority" value={filters.band} onChange={(e) => set({ band: e.target.value as LeadFilters["band"] })}>
           <option value="">Any priority</option>
           <option value="hot">Hot</option>
           <option value="warm">Warm</option>
@@ -127,16 +147,18 @@ export function LeadsView({ leads: initial, campaigns, filters: start }: { leads
         </div>
       </div>
 
-      {shown.length === 0 ? (
-        <div className="sheet p-10 text-center">
-          <p className="text-lg font-semibold">No leads match these filters</p>
-          <Button variant="outline" className="mt-4" onClick={() => set(EMPTY)}>Clear filters</Button>
-        </div>
-      ) : filters.view === "table" ? (
-        <LeadsTable key={JSON.stringify(filters)} leads={shown} />
-      ) : (
-        <Board leads={shown} onMove={move} />
-      )}
+      <div aria-busy={loading} className={`transition-opacity duration-200 ${loading ? "opacity-60" : ""}`}>
+        {data.found === 0 ? (
+          <div className="sheet p-10 text-center">
+            <p className="text-lg font-semibold">No leads match these filters</p>
+            <Button variant="outline" className="mt-4" onClick={() => set(EMPTY)}>Clear filters</Button>
+          </div>
+        ) : current.view === "table" ? (
+          <LeadsTable leads={data.rows} first={data.first} found={data.found} page={data.page} pages={data.pages} onPage={(page) => { set({ page }); window.scrollTo({ top: 0 }); }} />
+        ) : (
+          <Board columns={columns} onMove={move} onMore={() => set({ show: filters.show + 25 })} />
+        )}
+      </div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { engagement } from "@/lib/scoring";
 import { generateDemoData, IMPOSTER } from "./generator";
 import type { BusinessStore, Db, Query } from "./provider";
 import { INSERT_ORDER, type Business, type DemoData, type TableName, type Tables } from "./types";
@@ -11,7 +12,7 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
   campaign_runs: () => ({ segment_id: null, campaign_id: null, status: "running", current_step: "supervisor", revision_count: 0 }),
   campaign_metrics: () => ({ impressions: 0, clicks: 0, spend: 0 }),
   leads: () => ({
-    campaign_id: null, email: null, phone: null, source: "website", origin: "form", status: "new", board_position: 0,
+    campaign_id: null, email: null, phone: null, source: "website", origin: "form", status: "new",
     interest: "", est_value: 0, buyer_type: null, visits: null, time_on_site: null, pages_per_visit: null, do_not_email: false,
     last_contacted_at: null, converted_at: null, is_demo: false,
   }),
@@ -76,6 +77,16 @@ function demoDb({ business, data }: Store): Db {
   const rowsOf = <T extends TableName>(table: T) => data[table] as Tables[T][];
   const find = <T extends TableName>(table: T, id: string) => rowsOf(table).find((r) => r.id === id);
   return {
+    async leadStats(now) {
+      const activities = Map.groupBy(data.lead_activities, (a) => a.lead_id);
+      const newest = new Map(data.lead_scores.toSorted((a, b) => a.created_at.localeCompare(b.created_at)).map((s) => [s.lead_id, s.fit_score]));
+      return [...new Set([...activities.keys(), ...newest.keys()])].map((lead_id) => {
+        const own = activities.get(lead_id) ?? [];
+        const { score, optedOut } = engagement(own, data.scoring_rules, now);
+        const asked = own.filter((a) => a.type === "quote_requested").map((a) => a.occurred_at).sort();
+        return { lead_id, fit: newest.get(lead_id) ?? null, engagement: score, opted_out: optedOut, first_quote_request: asked[0] ?? null };
+      });
+    },
     async list<T extends TableName>(table: T, query: Query<Tables[T]> = {}) {
       const tests = [
         ...entries(query.eq).map(([k, v]) => (r: Tables[T]) => r[k] === v),

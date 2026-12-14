@@ -86,7 +86,6 @@ export type Lead = Base & {
   source: LeadSource;
   origin: LeadOrigin;
   status: LeadStatus;
-  board_position: number;
   interest: string;
   est_value: number;
   buyer_type: BuyerType | null;

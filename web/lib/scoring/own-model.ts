@@ -46,10 +46,10 @@ export function productOf(interest: string, products: string[]): string {
   return best > 0 && shared.filter((s) => s === best).length === 1 ? products[shared.indexOf(best)] : "other";
 }
 
-export const firstFacts = (lead: Lead, activities: { type: string; occurred_at: string }[]): FirstFacts => ({
+export const firstFacts = (lead: Lead, firstQuoteRequest: string | null | undefined): FirstFacts => ({
   source: lead.source, interest: lead.interest, est_value: lead.est_value, buyer_type: lead.buyer_type,
   // Asked for a quote within a day of getting in touch.
-  asked_price: activities.some((a) => a.type === "quote_requested" && Date.parse(a.occurred_at) - Date.parse(lead.created_at) <= DAY_MS),
+  asked_price: Boolean(firstQuoteRequest) && Date.parse(firstQuoteRequest!) - Date.parse(lead.created_at) <= DAY_MS,
 });
 
 function levels(f: FirstFacts, { cuts, products }: Pick<Coefficients, "cuts" | "products">): Record<OwnFeature, string> {

@@ -100,7 +100,7 @@ export const TOOLS: Record<string, Tool> = {
     async run({ db, now }, { text, stages, source, band, needs_followup, sort = "priority", limit = 5 }) {
       const leads = await listLeads(db, now);
       const pool = needs_followup
-        ? quietLeads(leads, await db.list("sequences"), await db.list("lead_activities", { eq: { type: "opted_out" } }), now)
+        ? quietLeads(leads, await db.list("sequences"), now)
         : leads;
       const words = text?.toLowerCase().replace(/\.$/, "").trim();
       const found = pool.filter((l) => (!words || `${l.name} ${l.interest}`.toLowerCase().includes(words))
