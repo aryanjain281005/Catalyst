@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { askCopilot } from "@/lib/copilot";
 import { createDemoStore, demoBusinessStore } from "@/lib/data/demo";
 import type { Insight } from "@/lib/data/types";
-import { CAMPAIGN_EXAMPLE, CHAT_EXAMPLE, CONTENT_EXAMPLES, COPILOT_EXAMPLES, LEAD_EXAMPLES, TEST_EXAMPLE } from "@/lib/llm/examples";
+import { CAMPAIGN_EXAMPLE, CHAT_EXAMPLE, CONTENT_EXAMPLES, COPILOT_EXAMPLES, INSTAGRAM_CHAT_EXAMPLE, LEAD_EXAMPLES, TEST_EXAMPLE } from "@/lib/llm/examples";
 import { recordingKey, startTape, type Recording } from "@/lib/llm/recorded";
 import { analyticsFacts, checkNarrative, getAnalytics, writeInsight } from "@/lib/services/analytics";
 import { nextStep, startRun, startRunSchema } from "@/lib/services/campaigns";
@@ -75,6 +75,7 @@ async function main() {
     }],
     ["versions example", (s) => writeVersions(s.db, s.business, versionsSchema.parse(TEST_EXAMPLE))],
     ["chat example", async (s) => console.log("   ", JSON.stringify(await readChat(s.db, s.business, chatSchema.parse({ text: CHAT_EXAMPLE }))))],
+    ["instagram chat example", async (s) => console.log("   ", JSON.stringify(await readChat(s.db, s.business, chatSchema.parse({ text: INSTAGRAM_CHAT_EXAMPLE, channel: "instagram" }))))],
     ...CONTENT_EXAMPLES.map((c): [string, (s: Shop) => Promise<unknown>] => [`content ${c.type} ${c.topic}`, async (s) => {
       const item = await createContent(s.db, s.business, contentRequestSchema.parse(c), s.now);
       if (c.type === "social") await writeBriefs(s.db, s.business, { content_item_id: item.id });

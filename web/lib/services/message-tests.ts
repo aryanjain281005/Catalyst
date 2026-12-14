@@ -12,9 +12,9 @@ import { isSent } from "@/lib/status";
 
 /** Two versions of one follow-up message. Leads are split evenly, and replies decide. */
 
-export const CHANNELS = ["whatsapp", "email", "linkedin"] as const;
+export const CHANNELS = ["whatsapp", "email", "instagram", "linkedin"] as const;
 export type Channel = (typeof CHANNELS)[number];
-export const LENGTH: Record<Channel, number> = { whatsapp: 350, linkedin: 450, email: 900 };
+export const LENGTH: Record<Channel, number> = { whatsapp: 350, instagram: 350, linkedin: 450, email: 900 };
 
 const words = z.object({
   subject: z.string().trim().max(200).default(""),
@@ -115,7 +115,7 @@ export const versionsSchema = z.object(about);
 /** Two versions that try different ideas, so the result teaches something. */
 export async function writeVersions(db: Db, business: Business, { goal, step, channel }: z.output<typeof versionsSchema>, providers?: Provider[]) {
   const language = business.language;
-  const piece = z.object({ idea: z.string().min(1).max(80).describe("What this version tries, in plain English"), subject: z.string().max(90).describe("Email subject. Empty for WhatsApp and LinkedIn."), body: z.string().min(1).max(900) });
+  const piece = z.object({ idea: z.string().min(1).max(80).describe("What this version tries, in plain English"), subject: z.string().max(90).describe("Email subject. Empty for the others."), body: z.string().min(1).max(900) });
   const { value, recorded } = await generate(db, {
     kind: "message_versions", sample: business.is_demo, about: [goal, step, channel, ...(language === "english" ? [] : [language])], fresh: true,
     schema: z.object({ a: piece, b: piece }),

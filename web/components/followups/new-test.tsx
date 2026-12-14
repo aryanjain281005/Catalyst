@@ -64,7 +64,7 @@ export function NewTest({ sample }: { sample: boolean }) {
           <div className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr]">
             <div className="grid gap-2"><Label htmlFor="test-goal">Goal of the follow-up</Label><NativeSelect id="test-goal" className="w-full" value={what.goal} onChange={(e) => pick({ goal: e.target.value as typeof what.goal })}>{GOALS.map((g) => <option key={g}>{g}</option>)}</NativeSelect></div>
             <div className="grid gap-2"><Label htmlFor="test-step">Message</Label><NativeSelect id="test-step" className="w-full" value={what.step} onChange={(e) => pick({ step: e.target.value })}>{[1, 2, 3, 4].map((n) => <option key={n}>{n}</option>)}</NativeSelect></div>
-            <div className="grid gap-2"><Label htmlFor="test-channel">Channel</Label><NativeSelect id="test-channel" className="w-full" value={what.channel} onChange={(e) => pick({ channel: e.target.value as typeof what.channel })}>{["whatsapp", "email", "linkedin"].map((c) => <option key={c} value={c}>{label(c)}</option>)}</NativeSelect></div>
+            <div className="grid gap-2"><Label htmlFor="test-channel">Channel</Label><NativeSelect id="test-channel" className="w-full" value={what.channel} onChange={(e) => pick({ channel: e.target.value as typeof what.channel })}>{["whatsapp", "email", "instagram", "linkedin"].map((c) => <option key={c} value={c}>{label(c)}</option>)}</NativeSelect></div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" variant="outline" disabled={writing} onClick={() => attempt(write, async () => {

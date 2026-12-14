@@ -12,6 +12,9 @@ export function internationalNumber(phone: string): string | null {
   return digits.length > 10 && digits.length <= 15 ? digits : null;
 }
 
+/** Opens the chat with this person in Instagram. It can't carry a text, so the message is copied first. */
+export const instagramLink = (username: string) => `https://ig.me/m/${username}`;
+
 /** Without a number, WhatsApp asks who to send it to. Sample leads use that, because their numbers are invented. */
 export function whatsappLink(phone: string | null, text: string): string | null {
   const number = phone === null ? "" : internationalNumber(phone);

@@ -1,6 +1,6 @@
 "use client";
 
-import { BriefcaseBusiness, Mail, MessageCircle, type LucideIcon } from "lucide-react";
+import { BriefcaseBusiness, Camera, Mail, MessageCircle, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { copyText } from "@/components/app/copy-buttons";
@@ -12,12 +12,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/client-api";
 import type { FollowupMessage } from "@/lib/data/types";
 import { ago, label, langOf, when } from "@/lib/format";
-import { mailtoLink, whatsappLink } from "@/lib/outreach";
+import { instagramLink, mailtoLink, whatsappLink } from "@/lib/outreach";
 import type { Channel, SequenceView } from "@/lib/services/followups";
 import { isSent, isWaiting } from "@/lib/status";
 import { fromIndiaInput, toIndiaInput } from "@/lib/time";
 
-const ICONS: Record<Channel, LucideIcon> = { whatsapp: MessageCircle, email: Mail, linkedin: BriefcaseBusiness };
+const ICONS: Record<Channel, LucideIcon> = { whatsapp: MessageCircle, email: Mail, instagram: Camera, linkedin: BriefcaseBusiness };
 
 const HOW = { whatsapp_link: "Sent on WhatsApp", mailto: "Sent from your email app", copied: "Copied and sent by you", resend: "Emailed" };
 
@@ -131,6 +131,7 @@ function SendButtons({ message: m, lead, pending, run }: { message: FollowupMess
           return "Email sent";
         })}>Send email now</Button>}
         {mailto && <a href={mailto} onClick={() => send("mailto", "Your email app is open. Press send there. It's on the timeline.")} className={buttonVariants({ size: "sm", variant: email ? "outline" : "default" })}>Open in email{demo}</a>}
+        {m.channel === "instagram" && lead.instagram && <a href={instagramLink(lead.instagram)} target="_blank" rel="noreferrer" onClick={async () => { if (await copyText(m.body)) send("copied", "Copied, and Instagram is open. Paste it there and press send."); }} className={buttonVariants({ size: "sm" })}>Copy and open Instagram</a>}
         <Button variant="outline" size="sm" disabled={pending} onClick={async () => { if (await copyText(m.body)) send("copied", "Copied and marked as sent"); }}>Copy and mark as sent</Button>
         {lead.is_demo && <Button variant="outline" size="sm" disabled={pending} onClick={() => send("demo", "Sent in demo. Nothing left the app.")}>Pretend to send</Button>}
       </div>

@@ -22,7 +22,7 @@ const GOAL_FOR: Record<LeadStatus, string> = {
 };
 
 type Props = {
-  lead: Pick<Lead, "id" | "name" | "status" | "email" | "phone" | "do_not_email">;
+  lead: Pick<Lead, "id" | "name" | "status" | "email" | "phone" | "instagram" | "do_not_email">;
   again?: boolean;
   variant?: "default" | "outline";
 };
@@ -35,6 +35,7 @@ export function DraftButton({ lead, again = false, variant = "default" }: Props)
   const channels = [
     { id: "whatsapp", ready: Boolean(lead.phone), why: "no phone number", on: true },
     { id: "email", ready: Boolean(lead.email) && !lead.do_not_email, why: lead.do_not_email ? "opted out" : "no address", on: true },
+    { id: "instagram", ready: Boolean(lead.instagram), why: "no username", on: !lead.phone },
     { id: "linkedin", ready: true, why: "", on: false },
   ];
   return (

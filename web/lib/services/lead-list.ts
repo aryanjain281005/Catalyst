@@ -24,7 +24,7 @@ const isOpen = (l: ScoredLead) => l.status !== "won" && l.status !== "lost";
 
 export function matches(l: ScoredLead, { view, q, status, source, band }: Omit<LeadFilters, "page" | "show">) {
   const query = q.toLowerCase();
-  return (!query || [l.name, l.email, l.phone, l.interest].some((v) => v?.toLowerCase().includes(query)))
+  return (!query || [l.name, l.email, l.phone, l.instagram, l.interest].some((v) => v?.toLowerCase().includes(query)))
     && (!source || l.source === source) && (!band || l.band === band)
     // The board shows every stage side by side.
     && (view === "board" || status === "all" || (status === "open" ? isOpen(l) : l.status === status));

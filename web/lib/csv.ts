@@ -46,6 +46,7 @@ export const IMPORT_FIELDS = {
   name: ["name", "full name", "lead name", "customer", "customer name"],
   email: ["email", "email address", "e-mail", "mail"],
   phone: ["phone", "phone number", "mobile", "mobile number", "whatsapp", "contact number"],
+  instagram: ["instagram", "instagram name", "instagram username", "instagram handle", "insta"],
   source: ["source", "lead source", "channel"],
   interest: ["interest", "interested in", "product", "requirement"],
   est_value: ["value", "estimated value", "est value", "amount", "budget"],
@@ -79,7 +80,7 @@ export function readLeads(text: string): { columns: ImportField[]; rows: Record<
     if (index >= 0) at.set(field, index);
   }
   if (!at.has("name")) return { error: "We couldn't find a Name column. Add a heading row with Name, and Email or Phone." };
-  if (!at.has("email") && !at.has("phone")) return { error: "We couldn't find an Email or Phone column. Each lead needs one of them." };
+  if (!at.has("email") && !at.has("phone") && !at.has("instagram")) return { error: "We couldn't find an Email, Phone or Instagram column. Each lead needs one of them." };
 
   const number = (s: string) => s.replace(/[₹,\s]|^rs\.?/gi, "") || undefined;
   const rows = body.map((cells) => {

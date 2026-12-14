@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError, messageOf } from "@/lib/client-api";
 import { BUYER_TYPES, LANGUAGES, LEAD_SOURCES, type Campaign, type Lead } from "@/lib/data/types";
 import { label } from "@/lib/format";
-import { CHAT_EXAMPLE } from "@/lib/llm/examples";
+import { CHAT_EXAMPLES } from "@/lib/llm/examples";
 import type { ChatDraft } from "@/lib/services/chat-intake";
 
 export type CampaignChoice = Pick<Campaign, "id" | "name">;
@@ -34,6 +34,7 @@ function LeadFields({ lead, campaigns, full = false }: { lead?: Partial<Lead>; c
       <div className="grid gap-4 sm:grid-cols-2">
         {field("email", "Email", { type: "email" })}
         {field("phone", "Phone", { type: "tel" })}
+        {field("instagram", "Instagram name", { placeholder: "@username", maxLength: 80 })}
         {field("interest", "Interested in", { maxLength: 200 })}
         {field("est_value", "Order value in ₹", { type: "number", min: 0, step: "any" })}
         {choice("source", "Source", lead?.source ?? "website", LEAD_SOURCES.filter((s) => s !== "import" || lead?.source === "import").map((s) => <option key={s} value={s}>{label(s)}</option>))}
@@ -103,7 +104,7 @@ export function AddLead({ campaigns }: { campaigns: CampaignChoice[] }) {
       <DialogContent className="max-h-[92dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add a lead</DialogTitle>
-          <DialogDescription>Add an email or a phone number so you can reach them.</DialogDescription>
+          <DialogDescription>Add an email, a phone number or an Instagram name so you can reach them.</DialogDescription>
         </DialogHeader>
         <NewLead campaigns={campaigns} onSaved={() => setOpen(false)} />
       </DialogContent>
@@ -116,6 +117,7 @@ export function PasteChat({ campaigns }: { campaigns: CampaignChoice[] }) {
   const { sample, keyless } = usePlayback();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  const [channel, setChannel] = useState<keyof typeof CHAT_EXAMPLES>("whatsapp");
   const [draft, setDraft] = useState<ChatDraft | null>(null);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -126,7 +128,7 @@ export function PasteChat({ campaigns }: { campaigns: CampaignChoice[] }) {
       <DialogContent className="max-h-[92dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{draft ? "Check what we found" : "Turn a chat into a lead"}</DialogTitle>
-          <DialogDescription>{draft ? "Correct anything that's wrong, then add the lead." : "Paste a WhatsApp or Instagram conversation. Phone numbers and email addresses are taken out before the AI reads it."}</DialogDescription>
+          <DialogDescription>{draft ? "Correct anything that's wrong, then add the lead." : "Paste a WhatsApp or Instagram conversation. Phone numbers, email addresses and @usernames are taken out before the AI reads it."}</DialogDescription>
         </DialogHeader>
         {draft ? (
           <>
@@ -136,7 +138,6 @@ export function PasteChat({ campaigns }: { campaigns: CampaignChoice[] }) {
         ) : (
           <form className="grid gap-4" onSubmit={(e) => {
             e.preventDefault();
-            const channel = new FormData(e.currentTarget).get("channel");
             start(async () => {
               setError("");
               try {
@@ -149,15 +150,15 @@ export function PasteChat({ campaigns }: { campaigns: CampaignChoice[] }) {
             <div className="grid gap-2">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="chat-text">Conversation</Label>
-                {sample && <Button type="button" variant="link" size="sm" className="px-0" onClick={() => setText(CHAT_EXAMPLE)}>Use an example chat</Button>}
+                {sample && <Button type="button" variant="link" size="sm" className="px-0" onClick={() => setText(CHAT_EXAMPLES[channel])}>Use an example chat</Button>}
               </div>
               <Textarea id="chat-text" rows={9} maxLength={8000} required value={text} onChange={(e) => setText(e.target.value)} />
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <NativeSelect name="channel" aria-label="Where the chat was" defaultValue="whatsapp"><option value="whatsapp">From WhatsApp</option><option value="instagram">From Instagram</option></NativeSelect>
+              <NativeSelect aria-label="Where the chat was" value={channel} onChange={(e) => setChannel(e.target.value as typeof channel)}><option value="whatsapp">From WhatsApp</option><option value="instagram">From Instagram</option></NativeSelect>
               <Button type="submit" disabled={pending || !text.trim()} className="ml-auto px-4">{pending ? "Reading…" : "Read the chat"}</Button>
             </div>
-            {keyless && <p className="text-xs text-muted-foreground">Without an AI key, this demo can only read the example chat.</p>}
+            {keyless && <p className="text-xs text-muted-foreground">Without an AI key, this demo can only read the example chats.</p>}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           </form>
         )}

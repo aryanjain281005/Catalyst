@@ -190,6 +190,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
       name,
       email: src.source === "whatsapp" && random() < 0.6 ? null : `${name.toLowerCase().replace(" ", ".")}@example.com`,
       phone: src.source === "instagram" && random() < 0.5 ? null : `+91 00000 ${String(10000 + n * 37).slice(-5)}`,
+      instagram: null, // Invented usernames could belong to real people.
       source: src.source, origin: pick(src.origins), status: "new",
       interest: interest.name,
       est_value: Math.round(between(interest.value[0], interest.value[1])),

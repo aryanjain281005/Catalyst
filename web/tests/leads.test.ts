@@ -29,7 +29,7 @@ describe("CSV reading", () => {
   });
   it("says what is missing", () => {
     expect(readLeads("email\na@example.com")).toMatchObject({ error: expect.stringContaining("Name column") });
-    expect(readLeads("name\nAsha")).toMatchObject({ error: expect.stringContaining("Email or Phone") });
+    expect(readLeads("name\nAsha")).toMatchObject({ error: expect.stringContaining("Email, Phone or Instagram") });
     expect(readLeads("name,email")).toMatchObject({ error: expect.stringContaining("no rows") });
   });
 });
@@ -92,7 +92,7 @@ describe("leads", () => {
   it("tidy an email, and treat placeholders as nothing at all", () => {
     expect(newLeadSchema.parse({ name: "Asha", email: "  Asha@Example.com ", phone: " N/A " })).toMatchObject({ email: "asha@example.com", phone: null });
     for (const none of ["n/a", "NA", "-", "none", "Nil", "not given", "", null, undefined]) {
-      expect(newLeadSchema.safeParse({ name: "Asha", email: none, phone: none }).error!.issues[0].message).toMatch(/Add an email or a phone/);
+      expect(newLeadSchema.safeParse({ name: "Asha", email: none, phone: none }).error!.issues[0].message).toMatch(/Add an email, a phone number/);
     }
   });
 
@@ -115,7 +115,7 @@ describe("leads", () => {
     expect(await scores()).toBe(1);
     await edit({ source: "referral" });
     expect(await scores()).toBe(2);
-    await expect(edit({ phone: "" })).rejects.toThrow(/Add an email or a phone/);
+    await expect(edit({ phone: "" })).rejects.toThrow(/Add an email, a phone number/);
     await expect(edit({ phone: "123" })).rejects.toThrow(/10 to 15/);
     expect(await edit({ email: "asha@example.com", phone: "n/a", status: "won" })).toMatchObject({ phone: null, status: "won", converted_at: expect.any(String) });
     for (const bad of [{}, { business_id: "x" }, { status: "gone" }]) expect(leadEditSchema.safeParse(bad).success).toBe(false);

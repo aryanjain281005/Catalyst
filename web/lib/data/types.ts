@@ -90,6 +90,8 @@ export type Lead = Base & {
   name: string;
   email: string | null;
   phone: string | null;
+  /** Their username, without the @. */
+  instagram: string | null;
   source: LeadSource;
   origin: LeadOrigin;
   status: LeadStatus;
@@ -187,7 +189,7 @@ export type Version = "a" | "b";
 export type MessageTest = Base & Writing & {
   goal: string;
   step: number;
-  channel: "email" | "whatsapp" | "linkedin";
+  channel: "email" | "whatsapp" | "instagram" | "linkedin";
   subject_a: string | null;
   body_a: string;
   subject_b: string | null;
@@ -202,7 +204,7 @@ export type FollowupMessage = Base & Writing & {
   sequence_id: string;
   lead_id: string;
   step: number;
-  channel: "email" | "whatsapp" | "linkedin";
+  channel: "email" | "whatsapp" | "instagram" | "linkedin";
   subject: string | null;
   body: string;
   scheduled_at: string | null;

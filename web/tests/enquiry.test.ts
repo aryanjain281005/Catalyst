@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createDemoStore, demoBusinessStore } from "@/lib/data/demo";
 import type { Db } from "@/lib/data/provider";
 import type { Business, Campaign } from "@/lib/data/types";
-import { CHAT_EXAMPLE } from "@/lib/llm/examples";
+import { CHAT_EXAMPLE, INSTAGRAM_CHAT_EXAMPLE } from "@/lib/llm/examples";
 import type { Provider } from "@/lib/llm/providers";
 import { ENQUIRIES_PER_TEN_MINUTES } from "@/lib/limits";
 import { getCampaign, logResults, resultsSchema } from "@/lib/services/campaigns";
@@ -179,6 +179,23 @@ describe("a pasted chat", () => {
     const { hidden, contacts } = hideContacts("Call +91 98765 43210 or 9876501234, mail a.b@x.co.in. ₹1,299 for 40, 10/01/2027");
     expect(hidden).toBe("Call PHONE_1 or PHONE_2, mail EMAIL_1. ₹1,299 for 40, 10/01/2027");
     expect(Object.fromEntries(contacts)).toEqual({ PHONE_1: "+91 98765 43210", PHONE_2: "9876501234", EMAIL_1: "a.b@x.co.in" });
+  });
+
+  it("reads an Instagram chat that only has a username", async () => {
+    const wall = business.products.find((p) => /wall/i.test(p.name))!;
+    const provider = says({ ...found, name: "", phone: "", instagram: "USERNAME_1", product: wall.name, wants: "", quantity: 2, needed_by: "5 January", buyer_type: "unknown" });
+    const draft = await readChat(db, business, chatSchema.parse({ text: INSTAGRAM_CHAT_EXAMPLE, channel: "instagram" }), [provider]);
+    expect(draft).toMatchObject({ name: "", instagram: "@nila.prints.demo", interest: wall.name, est_value: wall.price * 2, source: "instagram" });
+    expect(seen).toContain("USERNAME_1");
+    expect(seen).toContain("come from the app, not from the customer");
+    expect(seen).not.toContain("nila.prints.demo");
+    expect(newLeadSchema.parse({ ...draft, name: "Nila" })).toMatchObject({ instagram: "nila.prints.demo", phone: null });
+  });
+
+  it("hides usernames but not email addresses twice", () => {
+    const { hidden, contacts } = hideContacts("@asha_k. wrote from asha@x.co.in, ask @asha_k or @b.k");
+    expect(hidden).toBe("USERNAME_1. wrote from EMAIL_1, ask USERNAME_1 or USERNAME_2");
+    expect(contacts.get("USERNAME_2")).toBe("@b.k");
   });
 
   it("says so when there is no customer in the text", async () => {

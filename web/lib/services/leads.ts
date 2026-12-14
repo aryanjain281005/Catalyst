@@ -122,11 +122,16 @@ const contact = <T extends z.ZodType>(check: T) =>
 const phoneNumber = z.string("Enter a valid phone number").max(40, "Enter a valid phone number")
   .refine((v) => { const n = v.replace(/\D/g, "").length; return n >= 10 && n <= 15; }, "Enter the full phone number, 10 to 15 digits");
 
+/** A username typed as @name, name, or a link to the profile. */
+const username = z.string().transform((v) => v.toLowerCase().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//, "").replace(/^@/, "").replace(/[/?].*$/, ""))
+  .refine((v) => /^[a-z0-9._]{1,30}$/.test(v), "Enter an Instagram username, like @yourshop");
+
 export const newLeadSchema = z
   .object({
     name: z.string().trim().min(1, "Enter a name").max(160),
     email: contact(z.email("Enter a valid email address").toLowerCase()),
     phone: contact(phoneNumber),
+    instagram: contact(username),
     source: z.enum(LEAD_SOURCES, "Choose where this lead came from").default("website"),
     interest: z.string().trim().max(200).default(""),
     campaign_id: z.preprocess((v) => v || null, z.uuid("Choose a campaign").nullable()),
@@ -138,7 +143,7 @@ export const newLeadSchema = z
     pages_per_visit: measured(1000),
     do_not_email: z.boolean().default(false),
   })
-  .refine((l) => l.email || l.phone, { path: ["email"], message: "Add an email or a phone number" });
+  .refine((l) => l.email || l.phone || l.instagram, { path: ["email"], message: "Add an email, a phone number or an Instagram name" });
 export type NewLead = z.output<typeof newLeadSchema>;
 
 const ADDED: Record<Lead["origin"], string> = { form: "Added by hand", chat: "Added from a pasted chat", import: "Imported from a CSV file", landing_page: "Filled in your enquiry form" };
@@ -151,9 +156,9 @@ async function addLeads(db: Db, input: NewLead[], origin: Lead["origin"]) {
   return { leads, scored: await tryScoring(db, leads) };
 }
 
-/** An email or a phone number that only one person would have. Phones match on their last ten digits. */
-export const contactKeys = (l: Pick<Lead, "email" | "phone">) =>
-  [l.email?.toLowerCase(), l.phone?.replace(/\D/g, "").slice(-10)].filter((k): k is string => Boolean(k));
+/** A contact that only one person would have. Phones match on their last ten digits. */
+export const contactKeys = (l: Pick<Lead, "email" | "phone" | "instagram">) =>
+  [l.email?.toLowerCase(), l.phone?.replace(/\D/g, "").slice(-10), l.instagram && `@${l.instagram}`].filter((k): k is string => Boolean(k));
 
 async function checkCampaign(db: Db, id: string | null) {
   if (id && !(await db.get("campaigns", id))) throw new Refused("That campaign no longer exists. Choose another one.");
@@ -207,7 +212,7 @@ export async function importLeads(db: Db, rows: unknown[]) {
   return { added: good.length, duplicates, problems, scored: result.scored };
 }
 
-export const EDITABLE = ["name", "email", "phone", "source", "interest", "est_value", "buyer_type", "language", "campaign_id", "visits", "time_on_site", "pages_per_visit", "do_not_email"] as const satisfies (keyof NewLead)[];
+export const EDITABLE = ["name", "email", "phone", "instagram", "source", "interest", "est_value", "buyer_type", "language", "campaign_id", "visits", "time_on_site", "pages_per_visit", "do_not_email"] as const satisfies (keyof NewLead)[];
 export const leadEditSchema = z.strictObject({
   ...Object.fromEntries(EDITABLE.map((k) => [k, z.unknown().optional()])) as Record<(typeof EDITABLE)[number], z.ZodOptional<z.ZodUnknown>>,
   status: z.enum(LEAD_STATUSES, "Choose a valid stage").optional(),
@@ -279,7 +284,7 @@ export function leadFacts({ lead, score, own, engaged, activities }: LeadDetail,
     ...(own && own.weight > 0 && { what_this_shops_own_results_say: own.contributions.filter((c) => Math.abs(c.impact) >= 0.05)
       .map((c) => ({ fact: describeOwn(c), effect: c.impact > 0 ? "buys more often than average here" : "buys less often than average here" })) }),
     recent_activity: activities.filter((a) => score?.basis !== "source_only" || a.type !== "site_visit").slice(0, 6).map((a) => ({ what: a.body || label(a.type), when: ago(a.occurred_at, now) })),
-    can_reach_by: [lead.email && !lead.do_not_email && "email", lead.phone && "WhatsApp or phone"].filter(Boolean),
+    can_reach_by: [lead.email && !lead.do_not_email && "email", lead.phone && "WhatsApp or phone", lead.instagram && "Instagram"].filter(Boolean),
     last_contacted: lead.last_contacted_at ? ago(lead.last_contacted_at, now) : "never",
     asked_not_to_be_contacted: engaged.optedOut,
   };

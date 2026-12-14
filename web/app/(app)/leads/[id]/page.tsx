@@ -46,6 +46,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
     ["Campaign", campaigns.find((c) => c.id === lead.campaign_id)?.name ?? "None"],
     ["Email", lead.email ? `${lead.email}${lead.do_not_email ? " (opted out)" : ""}` : "None"],
     ["Phone", lead.phone ?? "None"],
+    ...(lead.instagram ? [["Instagram", `@${lead.instagram}`] as [string, string]] : []),
     ["Last contacted", lead.last_contacted_at ? ago(lead.last_contacted_at) : "Never"],
   ];
 

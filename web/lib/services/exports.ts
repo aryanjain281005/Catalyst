@@ -16,10 +16,10 @@ export async function exportLeads(db: Db, filters: LeadFilters, now = new Date()
   const [leads, campaigns] = await Promise.all([listLeads(db, now), db.list("campaigns")]);
   const names = new Map(campaigns.map((c) => [c.id, c.name]));
   return toCsv(
-    ["Name", "Email", "Phone", "Source", "Interested in", "Estimated value", "Campaign", "Buyer type", "Language", "Visits", "Time on site", "Pages per visit", "Do not email",
+    ["Name", "Email", "Phone", "Instagram", "Source", "Interested in", "Estimated value", "Campaign", "Buyer type", "Language", "Visits", "Time on site", "Pages per visit", "Do not email",
       "Stage", "Priority", "Fit", "Engagement", "Temperature", "Asked us to stop", "Added", "Last contacted", "Sample data"],
     leads.filter((l) => matches(l, filters)).map((l) => [
-      l.name, l.email, l.phone, label(l.source), l.interest, l.est_value, names.get(l.campaign_id ?? "") ?? "", l.buyer_type && label(l.buyer_type), plain(l.language), l.visits, l.time_on_site, l.pages_per_visit, yes(l.do_not_email),
+      l.name, l.email, l.phone, l.instagram, label(l.source), l.interest, l.est_value, names.get(l.campaign_id ?? "") ?? "", l.buyer_type && label(l.buyer_type), plain(l.language), l.visits, l.time_on_site, l.pages_per_visit, yes(l.do_not_email),
       label(l.status), l.priority, l.fit, l.engagement, l.band && label(l.band), yes(l.opted_out), at(l.created_at), at(l.last_contacted_at), yes(l.is_demo),
     ]),
   );
