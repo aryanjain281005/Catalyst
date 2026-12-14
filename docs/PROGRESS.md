@@ -115,4 +115,4 @@ Last updated: 2026-12-14
 - Without an AI key, the weekly summary plays only while the sample data is untouched. After changes it says there is no recording.
 
 ## Known bugs
-- None known
+- Fit is unreliable for leads with no website data, such as most WhatsApp and Instagram leads. Blank website fields are stored as 0, which the model reads as "spent no time on the site". The same WhatsApp lead scores 24 with zeros and 70 with the fields unknown, and the reasons mention a website the lead never visited. Fix: a separate score for leads without website data
