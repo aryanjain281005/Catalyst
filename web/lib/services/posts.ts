@@ -145,7 +145,7 @@ export async function changePost(db: Db, id: string, change: z.infer<typeof post
   const time = { scheduled_at: change.scheduled_at, ...(moved && { time_reason: null, ...(post.status === "due" && { status: "scheduled" as const }) }) };
   if (change.action === "move") return db.update("social_posts", id, time);
   if (change.approve && captionLength({ ...post, ...change }) > CAPTION_LIMIT.x && post.platform === "x") throw new Refused("X allows 280 characters, hashtags included. Shorten this first.");
-  return db.update("social_posts", id, { ...time, caption: change.caption, hashtags: change.hashtags, ...(change.caption !== post.caption && { recorded: false }), ...(change.approve && { status: "scheduled" as const }) });
+  return db.update("social_posts", id, { ...time, caption: change.caption, hashtags: change.hashtags, ...(change.caption !== post.caption && { recorded: false }), ...((change.caption !== post.caption || change.hashtags.join() !== post.hashtags.join()) && { created_by: "user" as const }), ...(change.approve && { status: "scheduled" as const }) });
 }
 
 // --- Caption help ---------------------------------------------------------

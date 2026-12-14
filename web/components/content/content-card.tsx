@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Poster } from "@/components/app/poster";
 import { CopyButtons } from "@/components/app/copy-buttons";
+import { DeleteButton } from "@/components/app/delete-button";
 import { RecordedTag } from "@/components/app/recorded";
 import { useAction } from "@/components/app/use-action";
 import { PlatformTag, PostStatus } from "@/components/calendar/platform";
@@ -82,9 +83,7 @@ export function ContentCard({ item, posts, campaign, name, seed }: Props) {
           {!social && <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>Edit</Button>}
           {!social && item.status === "draft" && <Button variant="ghost" size="sm" disabled={pending} onClick={() => change({ action: "approve" }, "Approved")}>Approve</Button>}
           <CopyButtons title={item.title} text={social ? posts.map((p) => `${label(p.platform)}\n${[p.caption, p.hashtags.join(" ")].filter(Boolean).join("\n\n")}`).join("\n\n---\n\n") || item.body : `${item.type === "email" ? "Subject: " : ""}${item.title}\n\n${item.body}`} />
-          <Button variant="ghost" size="sm" disabled={pending} onClick={() => {
-            if (window.confirm(social ? "Delete this idea and its posts that haven't gone out?" : "Delete this draft? This can't be undone.")) change({ action: "delete" }, "Deleted");
-          }}>Delete</Button>
+          <DeleteButton label="Delete" variant="ghost" size="sm" question={social ? "Delete this idea and its posts that haven't gone out?" : "Delete this text for good?"} pending={pending} onDelete={() => change({ action: "delete" }, "Deleted")} />
         </footer>
       )}
       </div>

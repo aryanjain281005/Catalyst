@@ -267,9 +267,10 @@ export async function changeMessage(db: Db, business: Business, id: string, chan
     return send(db, await claim(sending), mail, now);
   }
   if (Date.parse(change.scheduled_at) <= now.getTime()) throw new Refused("Choose a time in the future.");
+  const subject = message.channel === "email" ? change.subject : null;
   return claim({
-    body: change.body, scheduled_at: change.scheduled_at, ...(change.body !== message.body && { recorded: false }),
-    subject: message.channel === "email" ? change.subject : null,
+    body: change.body, scheduled_at: change.scheduled_at, ...(change.body !== message.body && { recorded: false }), subject,
+    ...((change.body !== message.body || subject !== message.subject) && { created_by: "user" as const }),
     ...(message.status !== "draft" && { status: "scheduled" as const, error: null }),
   });
 }

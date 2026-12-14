@@ -97,5 +97,7 @@ export async function changeContent(db: Db, id: string, change: z.infer<typeof c
   // Editing approved text puts it back to draft, so nothing goes out unread.
   return db.update("content_items", id, change.action === "approve" ? { status: "approved" } : {
     title: change.title, body: change.body, status: "draft", ...(change.body !== item.body && { recorded: false }),
+    // Once a person rewrites it, the words are theirs.
+    ...((change.body !== item.body || change.title !== item.title) && { created_by: "user" as const }),
   });
 }

@@ -3,6 +3,7 @@
 import { Sparkles } from "lucide-react";
 import { useState, useTransition } from "react";
 import { CopyButtons } from "@/components/app/copy-buttons";
+import { DeleteButton } from "@/components/app/delete-button";
 import { RecordedTag } from "@/components/app/recorded";
 import { useAction } from "@/components/app/use-action";
 import { Button } from "@/components/ui/button";
@@ -127,7 +128,7 @@ function Editor({ post: opened, name, onClose }: { post: SocialPost; name: strin
       </div>
       {!posted && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
-          <Button variant="destructive" disabled={pending} onClick={() => change({ action: "delete" }, "Post deleted")}>Delete post</Button>
+          <DeleteButton label="Delete post" question="Delete this post for good?" pending={pending} onDelete={() => change({ action: "delete" }, "Post deleted")} />
           <div className="flex flex-wrap gap-2">
             {isPlanned(post) ? (
               <><Button variant="outline" disabled={pending} onClick={() => change({ action: "unapprove" }, "Back to draft")}>Back to draft</Button><Button disabled={pending} onClick={() => save(false)}>Save post</Button></>
