@@ -3,27 +3,37 @@ title: Catalyst
 subtitle: AI-powered business growth and marketing automation
 ---
 
-SVC Tech AI Buildathon 2026, Problem Statement 02
+<section class="cover">
+<i class="crop tl"></i><i class="crop tr"></i><i class="crop bl"></i><i class="crop br"></i>
+<p class="event">SVC Tech AI Buildathon 2026<br>Problem Statement 02</p>
+<p class="title">Catalyst</p>
+<p class="tagline">AI-powered business growth and marketing automation for small shops whose sales happen in chats.</p>
+<div class="loop"><span>Lead</span><i>→</i><span>Score</span><i>→</i><span>Follow-up</span><i>→</i><span>Campaign</span><i>→</i><span>Content</span><i>→</i><span>Calendar</span><i>→</i><span>Dashboard</span></div>
+<div class="cover-foot">
+<img src="images/live-qr.png" alt="QR code for the live site">
+<p><b>Try it live</b><br><a href="https://catalyst-theta-two.vercel.app">catalyst-theta-two.vercel.app</a><br>Choose "Open the demo". No sign-up.</p>
+<p><b>Read the code</b><br><a href="https://github.com/aryanjain281005/Catalyst">github.com/aryanjain281005/Catalyst</a><br>Runs on a laptop with no keys.</p>
+</div>
+<div class="colorbar"><i></i><i></i><i></i><i></i></div>
+</section>
 
-::: glance
+<section class="glance">
+<p class="kicker">At a glance</p>
+<div class="stats">
+<div><b>0.825</b><span>ROC-AUC of the lead scoring model on 1,848 held-out leads. The top fifth converted at 2.08 times the average rate.</span></div>
+<div><b>97%</b><span>of the facts the chat reader suggests are right, on 40 WhatsApp chats labelled by hand.</span></div>
+<div><b>852</b><span>automated tests, plus a browser test of the tour that passes on the live site.</span></div>
+<div><b>₹0</b><span>to run. Every service is on a free plan.</span></div>
+</div>
+<div class="claims">
+<p><b>Every required feature, in one loop.</b> Seven screens plus a Growth Copilot, all sharing one set of records.</p>
+<p><b>AI that can't make things up.</b> Code checks every AI answer for invented prices, numbers and promises, and sends it back with the reason.</p>
+</div>
+</section>
 
-![](images/live-qr.png){.qr}
+::: tryit
 
-**Live:** [catalyst-theta-two.vercel.app](https://catalyst-theta-two.vercel.app). Choose "Open the demo" for a private copy of the sample shop, with no sign-up.\
-**Code:** [github.com/aryanjain281005/Catalyst](https://github.com/aryanjain281005/Catalyst). It also runs on a laptop with no accounts or keys.
-
-| At a glance | |
-|---|---|
-| Every required feature | Seven screens plus a Growth Copilot, sharing one set of records in one loop |
-| Lead scoring model | ROC-AUC 0.825 on 1,848 held-out leads, with the reasons for every score. The top fifth converted at 2.08 times the average rate |
-| AI that can't make things up | Code checks every AI answer for invented prices, numbers and promises and sends it back with the reason. The owner can see each refusal |
-| Reading WhatsApp chats | 97% of the facts it suggests are right, on 40 chats labelled by hand |
-| Tested | 852 automated tests, and a browser test of the tour that passes on the live site |
-| Cost to run | Nothing: every service is on a free plan |
-
-:::
-
-**Try it in three minutes** on the live site:
+**Try it in three minutes** on the live site
 
 1. **Today:** the home screen lists the money moves for today, each with its evidence and the rupees at stake. Mark one done.
 2. **Leads:** open the first lead. Its Fit score shows which facts raised or lowered it. Choose "Explain this score".
@@ -32,13 +42,13 @@ SVC Tech AI Buildathon 2026, Problem Statement 02
 5. **Calendar:** the campaign's posts are on it. Drag one to another day.
 6. **Dashboard:** choose "Write this week's summary". Every number in it is checked against the records.
 
-## 1. Project Overview
+:::
+
+## <span class="n">1.</span> Project Overview {#project-overview}
 
 <p class="lede">Catalyst is one place where a small shop turns enquiries into orders: it shows who to answer first, writes the messages, plans the marketing and counts what earned money. AI does the work, and the owner decides.</p>
 
-What makes it different is that these are not seven separate tools. They share one set of records and form one loop:
-
-<div class="loop"><span>Lead</span><i>→</i><span>Score</span><i>→</i><span>Follow-up</span><i>→</i><span>Campaign</span><i>→</i><span>Content</span><i>→</i><span>Calendar</span><i>→</i><span>Dashboard</span></div>
+What makes it different is that these are not seven separate tools. They share one set of records and form one loop: lead, score, follow-up, campaign, content, calendar and dashboard, each feeding the next.
 
 On top sits the Growth Copilot, a chat that can search those same records and prepare work. Ask it to "write follow-ups for my two hottest quiet leads" and it finds the leads, reads their history, writes the messages and shows them with an approve button.
 
@@ -66,7 +76,7 @@ The demo business is IMPOSTER, a sample shop that prints custom posters. All its
 | Extra: Growth Copilot | A chat that uses eight tools on the business's own records |
 | Extra: AI checks | What code refused in AI answers, and why |
 
-## 2. Problem Statement
+## <span class="n">2.</span> Problem Statement {#problem-statement}
 
 <p class="lede">A small shop's sales happen in chats, and nothing in a chat app says which customer is worth money today.</p>
 
@@ -87,7 +97,7 @@ General AI chat tools help with writing, but they don't know the business. They 
 
 The task is to build one platform that manages leads, scores them, automates follow-ups, creates and plans content, generates campaigns and reports results.
 
-## 3. Proposed Solution
+## <span class="n">3.</span> Proposed Solution {#proposed-solution}
 
 <p class="lede">Catalyst follows a customer from the first message to the repeat order. Each step below feeds the next, and a person approves anything that leaves the shop.</p>
 
@@ -158,7 +168,7 @@ The **Growth Copilot** reaches all of this from one chat. Ask it to "write follo
 
 An approved WhatsApp message opens with one tap, already written, and the owner presses send. Instagram works the same way with the text copied first. Approved emails go out by themselves at the planned time when an email service is connected. Posts are copied and published by hand. Messages to the sample business's invented leads never leave the app.
 
-## 4. System Architecture
+## <span class="n">4.</span> System Architecture {#system-architecture}
 
 <p class="lede">One Next.js app, one Postgres database that keeps every shop's rows apart, a small Python scoring service, and a single gate that every AI request passes through.</p>
 
@@ -182,7 +192,7 @@ An approved WhatsApp message opens with one tap, already written, and the owner 
 
 **Where it runs.** The web app is on Vercel in Mumbai, next to the Supabase database in the same region, because one page makes many small database calls. The scoring service runs on Render. Visitors who choose "Open the demo" are signed in as guests and get their own copy of the sample shop, which is deleted after two days. Without the Supabase settings, the live site refuses to start rather than show sample data by mistake.
 
-## 5. Technologies and Tools Used
+## <span class="n">5.</span> Technologies and Tools Used {#technologies-and-tools-used}
 
 <p class="lede">Widely used tools with free plans, chosen so the whole system costs nothing to run.</p>
 
@@ -204,7 +214,7 @@ Every service has a free plan that is enough for this project.
 
 We also studied five open-source projects for ideas: Atomic CRM, its CopilotKit fork, Twenty, Postiz and Mautic. No code was copied from them. The README lists what each one inspired.
 
-## 6. Implementation Methodology
+## <span class="n">6.</span> Implementation Methodology {#implementation-methodology}
 
 <p class="lede">We built the whole loop first, then deepened it, and every AI answer passes through the same six steps before anyone sees it.</p>
 
@@ -234,7 +244,7 @@ We built the core loop first, then added depth. Each phase ended with a working 
 
 **How we tested.** There are 852 automated tests: 828 for the web app and 24 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check in all three languages, the campaign steps, scheduled sending, the Copilot's limits, the business metrics (each checked against SQL written by hand on the sample data) and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the main steps of the tour against the demo or a live address (all 9 pass on the demo, and 8 on the live site at catalyst-theta-two.vercel.app, where the recorded WhatsApp sample is not offered), and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
 
-## 7. AI/ML Model Details
+## <span class="n">7.</span> AI/ML Model Details {#aiml-model-details}
 
 <p class="lede">A trained model ranks leads and explains every score. Language models do the writing, and code checks everything they write.</p>
 
@@ -313,7 +323,7 @@ Quick tasks go to Gemini 3.5 Flash-Lite first, then gpt-oss-120b and gpt-oss-20b
 
 The Copilot has eight tools: search leads, read a lead, read results, find money leaks, read one measured rate, draft follow-ups, prepare drafts for approval and prepare a campaign. The two measuring tools give no rate from fewer than 10 cases, so the model has nothing to quote, and any number in an answer that is not in a tool result is sent back. None of them can send, schedule or launch. The tools leave out surnames, phone numbers and email addresses before anything goes to a language model.
 
-## 8. Dataset Information
+## <span class="n">8.</span> Dataset Information {#dataset-information}
 
 <p class="lede">The scoring model learned from 9,240 real leads in a public dataset. The app is filled with an invented print shop, labelled as demo data everywhere.</p>
 
@@ -342,7 +352,7 @@ The sample business is generated by our own code: 168 leads from 30 days of acti
 
 Every demo lead who was sent a quote has one (47), and each of the 23 won leads has an order. A quote's total equals the lead's value, so the money on the dashboard is the same whichever way it is counted. When a chat shows the customer saying yes and paying, the order's payment comes from that message.
 
-## 9. API Integrations
+## <span class="n">9.</span> API Integrations {#api-integrations}
 
 <p class="lede">Free AI services with fallbacks, Supabase for data and sign-in, and our own routes for every screen. Each outside service can fail without taking the app down.</p>
 
@@ -410,7 +420,7 @@ The scoring service only answers callers that send a shared secret key. AI route
 
 Keys stay on the server in environment files and are never sent to the browser. The repository contains only an example file with empty values.
 
-## 10. Screenshots of the Application
+## <span class="n">10.</span> Screenshots of the Application {#screenshots-of-the-application}
 
 <p class="lede">The seven required features and the Copilot, one screen each, in the order of the loop.</p>
 
@@ -436,9 +446,11 @@ The same screens on a phone:
 
 ![Dashboard, leads, calendar and campaigns at phone width.](images/phones.png)
 
-## 11. Challenges Faced
+## <span class="n">11.</span> Challenges Faced {#challenges-faced}
 
 <p class="lede">Our hardest problems were about honesty: data that gives away the answer, AI that invents, checks that were too loose, and bugs that only a live site shows.</p>
+
+::: cards
 
 **A tempting data leak.** The dataset has columns that staff filled in while working on a lead. Using them would have raised our ROC-AUC from 0.827 to 0.958. They hint at the answer and don't exist when a lead arrives, so we measured their effect, reported it and left them out.
 
@@ -465,7 +477,9 @@ The same screens on a phone:
 
 **Scores that looked too low.** Our first limit for a hot lead was 70, which almost no lead could reach, because engagement rarely passes 65. We looked at the spread and moved it to 60.
 
-## 12. Future Enhancements
+:::
+
+## <span class="n">12.</span> Future Enhancements {#future-enhancements}
 
 <p class="lede">Next is moving from built and tested to connected and automatic.</p>
 

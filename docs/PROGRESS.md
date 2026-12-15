@@ -134,6 +134,8 @@ Last updated: 2026-12-14
 
 - Submission document (15 Dec 2026): page 1 of `docs/Catalyst-Documentation.pdf` is now a cover for the jury with the live link and a QR code to it, the GitHub link, six proof points taken from the sections that measure them, and a three-minute path through the live site. Added where the app runs (System Architecture), phases 8 and 9 (Implementation Methodology), the four bugs only the live site showed (Challenges) and a real WhatsApp number as the first future step. 23 pages, 5.0 MB, all 12 required sections
 
+- Documentation design (15 Dec 2026): the PDF now looks like the app. A yellow poster cover with crop marks, halftone dots, the loop, a QR code and both links; an "At a glance" page with four number tiles and the three-minute path; each section opens on a new page with its number in magenta over a cyan, magenta, yellow and key colour bar; Archivo throughout (kept in `docs/fonts` with its OFL licence so the build works offline); page numbers; challenges as cards; screenshots with a yellow offset shadow. 28 pages, 6.1 MB. Text and numbers unchanged
+
 ## In progress
 - None
 

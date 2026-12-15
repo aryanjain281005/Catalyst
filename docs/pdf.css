@@ -1,41 +1,104 @@
-@page { size: A4; margin: 18mm 17mm; }
-* { box-sizing: border-box; }
-body { margin: 0; max-width: none; color: #1b1838; font: 10.5pt/1.42 "Helvetica Neue", Arial, sans-serif; }
-header { padding: 12mm 10mm; margin-bottom: 8mm; border-radius: 3mm; background: #ffd400; color: #15103d; -webkit-print-color-adjust: exact; }
-header h1 { margin: 0; font-size: 46pt; line-height: 1; font-weight: 800; letter-spacing: -.02em; color: #15103d; }
-header .subtitle { margin: 3mm 0 0; font-size: 14pt; }
-h2 { margin: 9mm 0 3mm; padding-top: 2mm; font-size: 18pt; line-height: 1.2; color: #3520a8; break-after: avoid; }
-#screenshots-of-the-application { break-before: page; }
-h3 { margin: 6mm 0 2mm; font-size: 12.5pt; break-after: avoid; }
+/* Catalyst documentation, printed like the shop it was built for: four process inks, Archivo, crop marks. */
+@font-face { font-family: "Archivo"; src: url("fonts/archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-style: normal; }
+@font-face { font-family: "Archivo"; src: url("fonts/archivo-italic.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-style: italic; }
+
+:root { --c: #00a0dc; --m: #e0146c; --m-ink: #b80d56; --y: #ffd400; --k: #15103d; --violet: #3520a8; --rule: #dcdbe8; --tint: #f5f4fa; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+@page { size: A4; margin: 17mm 17mm 18mm;
+  @bottom-left { content: "Catalyst"; font: 700 8pt "Archivo"; color: #8a87a6; }
+  @bottom-right { content: counter(page); font: 700 8pt "Archivo"; color: #8a87a6; } }
+@page cover { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+
+body { margin: 0; max-width: none; color: var(--k); font: 400 10pt/1.48 "Archivo", "Helvetica Neue", sans-serif; }
+body > header { display: none; }
 p, ul, ol { margin: 0 0 3mm; }
-li { margin-bottom: 1.2mm; }
-table { width: 100%; margin: 2mm 0 5mm; border-collapse: collapse; font-size: 9.5pt; line-height: 1.4; }
-th, td { padding: 1.5mm 2.5mm; border-bottom: .3mm solid #d9dce8; text-align: left; vertical-align: top; }
-thead th { background: #e4e1f3; } thead tr:has(th:empty) { display: none; }
-tr, figure, .pair { break-inside: avoid; }
-code { font-size: 9pt; overflow-wrap: anywhere; }
-a { color: #3520a8; }
-figure { margin: 0 0 7mm; text-align: center; }
+li { margin-bottom: 1.3mm; }
+li::marker { color: var(--m); font-weight: 700; }
+strong, b { font-weight: 700; }
+a { color: var(--violet); text-decoration-thickness: .3mm; text-underline-offset: .6mm; }
+code { font-size: 8.6pt; padding: 0 .8mm; background: var(--tint); border-radius: .8mm; overflow-wrap: anywhere; }
+
+/* ---- Cover: a poster ---- */
+.cover { page: cover; position: relative; height: 297mm; padding: 26mm 22mm 0; overflow: hidden; break-after: page;
+  background: var(--y); }
+.cover::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 120% 95% at 100% 0%, transparent 0 18%, rgba(255,212,0,.55) 38%, var(--y) 58%),
+    radial-gradient(circle, var(--k) 0 .55mm, transparent .65mm) 0 0 / 3.4mm 3.4mm; }
+.cover > * { position: relative; }
+.cover .crop { position: absolute; width: 9mm; height: 9mm; border-color: var(--k); border-style: solid; border-width: 0; }
+.cover .tl { top: 9mm; left: 9mm; border-top-width: .4mm; border-left-width: .4mm; }
+.cover .tr { top: 9mm; right: 9mm; border-top-width: .4mm; border-right-width: .4mm; }
+.cover .bl { bottom: 9mm; left: 9mm; border-bottom-width: .4mm; border-left-width: .4mm; }
+.cover .br { bottom: 9mm; right: 9mm; border-bottom-width: .4mm; border-right-width: .4mm; }
+.cover .event { margin: 0 0 30mm; font: 700 10pt/1.35 "Archivo"; letter-spacing: .02em; }
+.cover .title { margin: 0; font: 900 118pt/.82 "Archivo"; font-stretch: 68%; letter-spacing: -.01em; color: var(--k); }
+.cover .tagline { max-width: 128mm; margin: 8mm 0 22mm; font: 600 17pt/1.25 "Archivo"; font-stretch: 88%; }
+.cover .loop { margin: 0 0 26mm; }
+.cover-foot { display: grid; grid-template-columns: 34mm 1fr 1fr; gap: 7mm; align-items: center; padding: 6mm; background: #fff; border-radius: 3mm; }
+.cover-foot img { width: 34mm; height: 34mm; display: block; }
+.cover-foot p { margin: 0; font-size: 9.5pt; line-height: 1.45; }
+.cover-foot b { font-size: 11pt; }
+.colorbar { position: absolute !important; left: 0; right: 0; bottom: 0; height: 7mm; display: grid; grid-template-columns: repeat(4, 1fr); }
+.colorbar i:nth-child(1) { background: var(--c); } .colorbar i:nth-child(2) { background: var(--m); }
+.colorbar i:nth-child(3) { background: #fff; } .colorbar i:nth-child(4) { background: var(--k); }
+
+/* The loop, as press stages */
+.loop { display: flex; align-items: center; justify-content: space-between; margin: 3mm 0 5mm; }
+.loop span { flex: none; white-space: nowrap; padding: 1.8mm 2.8mm; border-radius: 1.6mm; background: var(--k); color: var(--y); font: 700 9.5pt "Archivo"; font-stretch: 90%; }
+.loop i { font-style: normal; font-weight: 800; color: var(--m); }
+
+/* ---- At a glance ---- */
+.kicker { margin: 0 0 4mm; font: 900 30pt/1 "Archivo"; font-stretch: 72%; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-bottom: 5mm; }
+.stats div { padding: 5mm 5mm 4.5mm; border-radius: 2.5mm; background: var(--tint); border-top: 1.6mm solid var(--c); }
+.stats div:nth-child(2) { border-top-color: var(--m); } .stats div:nth-child(3) { border-top-color: var(--y); } .stats div:nth-child(4) { border-top-color: var(--k); }
+.stats b { display: block; font: 900 40pt/1 "Archivo"; font-stretch: 75%; margin-bottom: 2mm; }
+.stats span { display: block; font-size: 9.5pt; line-height: 1.4; color: #3d3a5c; }
+.claims { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-bottom: 6mm; }
+.claims p { margin: 0; padding: 4mm; border: .5mm solid var(--k); border-radius: 2.5mm; font-size: 9.5pt; }
+.tryit { padding: 5mm 6mm 2mm; border-radius: 2.5mm; background: var(--k); color: #fff; break-inside: avoid; }
+.tryit > p:first-child { margin: 0 0 3mm; font: 800 15pt "Archivo"; font-stretch: 85%; color: var(--y); }
+.tryit ol { padding-left: 6mm; }
+.tryit li::marker { color: var(--y); }
+.tryit strong { color: var(--y); }
+
+/* ---- Section openers ---- */
+h2 { break-before: page; margin: 0 0 3mm; padding-bottom: 4mm; font: 800 25pt/1.08 "Archivo"; font-stretch: 82%; color: var(--k); break-after: avoid;
+  background: linear-gradient(90deg, var(--c) 0 25%, var(--m) 25% 50%, var(--y) 50% 75%, var(--k) 75%) bottom / 100% 1.6mm no-repeat; }
+h2 .n { display: block; margin-bottom: 1mm; font: 900 46pt/1 "Archivo"; font-stretch: 68%; color: var(--m); }
+.lede { margin: 5mm 0 6mm; font: 600 13pt/1.38 "Archivo"; font-stretch: 92%; color: var(--k); }
+h3 { margin: 6mm 0 2mm; font: 800 12.5pt/1.25 "Archivo"; font-stretch: 90%; break-after: avoid; }
+h3::before { content: ""; display: inline-block; width: 2.4mm; height: 2.4mm; margin-right: 2.2mm; background: var(--m); vertical-align: .3mm; }
+
+/* ---- Tables ---- */
+table { width: 100%; margin: 2mm 0 5mm; border-collapse: separate; border-spacing: 0; font-size: 9pt; line-height: 1.4; border-radius: 2mm; overflow: hidden; }
+th, td { padding: 1.7mm 2.6mm; text-align: left; vertical-align: top; }
+thead th { background: var(--k); color: #fff; font-weight: 700; }
+thead tr:has(th:empty) { display: none; }
+tbody tr:nth-child(even) td { background: var(--tint); }
+td { border-bottom: .25mm solid var(--rule); }
+td:first-child { font-weight: 600; }
+tr, figure, .pair, .scene, .rules, .stats div, .cards > p { break-inside: avoid; }
+
+/* ---- Callouts ---- */
+.scene { margin: 2mm 0 5mm; padding: 5mm 6mm; background: #fff6c2; border-left: 2mm solid var(--y); border-radius: 0 2.5mm 2.5mm 0; font-size: 10.5pt; }
+.scene p { margin: 0; }
+.rules { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin: 2mm 0 5mm; }
+.rules p { margin: 0; padding: 4mm; border-radius: 2.5mm; background: var(--k); color: #fff; }
+.rules strong { color: var(--y); }
+.cards > p, .cards > ul { margin: 0 0 3.5mm; padding: 3.5mm 4.5mm; border-radius: 2.5mm; background: var(--tint); border-left: 1.6mm solid var(--m); }
+.cards > ul { padding-left: 9mm; background: #fff; border: .4mm solid var(--rule); border-left: 1.6mm solid var(--m); }
+.cards > p strong:first-child { display: block; margin-bottom: .8mm; font-size: 10.5pt; color: var(--m-ink); }
+
+/* ---- Figures ---- */
+figure { margin: 2mm 0 7mm; text-align: center; }
 img { max-width: 100%; max-height: 104mm; }
-img[src$="1-dashboard.png"] { max-height: 208mm; }
-#screenshots-of-the-application ~ figure img { border: .3mm solid #d9dce8; }
-figcaption { margin-top: 1.5mm; font-size: 9.5pt; color: #5b5f7e; }
+figcaption { margin-top: 2mm; font-size: 9pt; color: #55526f; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-items: end; }
 .pair img { max-height: 70mm; }
-.glance { margin: 0 0 5mm; padding: 5mm 6mm 2mm; border: .6mm solid #15103d; border-radius: 3mm; break-inside: avoid; }
-.glance p:first-child { margin: 0; }
-.glance img.qr { float: right; width: 30mm; height: 30mm; max-height: none; margin: 0 0 2mm 5mm; }
-.glance table { clear: both; margin: 3mm 0 0; }
-.glance td:first-child { width: 32%; font-weight: 700; }
-#project-overview { break-before: page; }
-header { padding: 9mm 10mm; margin-bottom: 5mm; }
-.glance td, .glance th { padding: 1.1mm 2.5mm; }
-.lede { margin: 0 0 4mm; font-size: 12.5pt; line-height: 1.38; color: #15103d; font-weight: 500; }
-.loop { display: flex; align-items: center; justify-content: space-between; margin: 3mm 0 5mm; }
-.loop span { flex: none; white-space: nowrap; padding: 1.6mm 2.6mm; border-radius: 2mm; background: #15103d; color: #ffd400; font-weight: 700; font-size: 9.5pt; -webkit-print-color-adjust: exact; }
-.loop i { font-style: normal; color: #3520a8; font-weight: 700; }
-.scene { margin: 2mm 0 4mm; padding: 4mm 5mm; border-left: 1.6mm solid #ffd400; background: #fff8cc; border-radius: 0 2mm 2mm 0; -webkit-print-color-adjust: exact; }
-.scene p { margin: 0; }
-.rules { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin: 2mm 0 5mm; break-inside: avoid; }
-.rules p { margin: 0; padding: 3.5mm 4mm; border: .5mm solid #3520a8; border-radius: 2mm; }
-#proposed-solution ~ h3 { margin-top: 5mm; padding-bottom: 1mm; border-bottom: .5mm solid #ffd400; }
+#system-architecture ~ figure img { padding: 3mm; border: .4mm solid var(--rule); border-radius: 2.5mm; }
+#screenshots-of-the-application ~ figure img { border-radius: 2mm; border: .4mm solid var(--rule); box-shadow: 2mm 2mm 0 var(--y); }
+#screenshots-of-the-application ~ figure figcaption { max-width: 150mm; margin: 3mm auto 0; padding: 2mm 3.5mm; border-radius: 1.6mm; background: var(--tint); color: var(--k); text-align: left; }
+img[src$="1-dashboard.png"] { max-height: 168mm; }
