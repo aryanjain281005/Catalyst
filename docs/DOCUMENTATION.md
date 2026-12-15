@@ -325,23 +325,23 @@ Keys stay on the server in environment files and are never sent to the browser. 
 
 ## 10. Screenshots of the Application
 
-All screens show the IMPOSTER sample business. New AI text in them comes from live model calls. The older sample posts and messages are demo data.
+All screens show the IMPOSTER sample business in the keyless demo, taken on 15 Dec 2026. Its AI text was written by live models when it was recorded, is played back without a key and is marked "Recorded output". The sample posts and messages are demo data.
 
 ![1. Analytics dashboard. The next lead to call, the whole loop in numbers, this week against last, and an AI summary whose numbers are checked by code.](images/screenshots/1-dashboard.png)
 
 ![2. Lead management. Every lead sorted by priority, with Fit and Engagement side by side.](images/screenshots/2-leads.png)
 
-![3. AI lead scoring. The three scores, the facts behind them, one next step and the full timeline.](images/screenshots/3-lead-score.png)
+![3. AI lead scoring. The three scores, an AI explanation that ends in one next step, and the facts it was written from.](images/screenshots/3-lead-score.png)
 
 ![4. Follow-up assistant. A plan across WhatsApp and email, waiting for approval. Leads gone quiet are on the right.](images/screenshots/4-follow-ups.png)
 
 ![5. Campaign generator. The agents at work, with the model, time and corrections shown for each.](images/screenshots/5-campaign-agents.png)
 
-![6. Content assistant. An email and social posts written in the brand voice, ready to edit or approve.](images/screenshots/6-content.png)
+![6. Content assistant. Social posts written in the brand voice, with the form for writing more.](images/screenshots/6-content.png)
 
-![7. Social media planner. Drag posts between days. Suggested times come from past results.](images/screenshots/7-calendar.png)
+![7. Social media planner. Drag posts between days. Dashed posts are drafts.](images/screenshots/7-calendar.png)
 
-![8. Growth Copilot. One request finds two quiet leads and drafts their messages, with approve buttons.](images/screenshots/8-copilot.png)
+![8. Growth Copilot. Asked where the shop is losing money, it reads the leak report and answers from its numbers.](images/screenshots/8-copilot.png)
 
 The same screens on a phone:
 

@@ -127,12 +127,13 @@ Last updated: 2026-12-14
 - M8, live WhatsApp sync, built and tested with samples only (the user chose this on 15 Dec 2026; no Meta app or number exists). `POST /api/webhooks/whatsapp` checks `X-Hub-Signature-256`, reads `messages` and `smb_message_echoes` (field names checked against Meta's reference), finds the shop by `phone_number_id` (new `businesses.whatsapp_number_id`, unique, set in Business profile) and saves through `import_chat`, keyed by Meta's message id. New leads have origin `whatsapp` and are scored. Migration `20261215040000_whatsapp_sync.sql`. Today puts an enquiry still inside its first hour first in its group. The keyless demo has "Play a sample WhatsApp message", which runs `lib/data/samples/whatsapp-webhook.json` through the same code and opens the new chat. `docs/WHATSAPP.md` has the coexistence steps, India rates from provider pages (Meta's rate card not read directly; sources disagree on its date) and what is missing. Tests: signed valid, wrong signature, changed body, repeated delivery, unknown number, known customer by phone with the owner's reply and a stopped follow-up, the sample reaching Today. axe clean on Today and Business profile at desktop and phone width. The smoke test plays the sample
 
 - S0, recordings and checks (15 Dec 2026): `record-ai --stale` redid every recording our checks no longer accept, including the three new Copilot questions and the two M2b drafts, which now quote the saved delivery time. The recorder gained `--at=<time>` to record on a later demo date beside the versions already saved, and a job that records the campaign a played-back Copilot plan starts. Copilot playback now plays the first saved version that passes the answer check, as other AI tasks already did (test in `tests/copilot-playback.test.ts`). No check was relaxed. 273 recordings; all 824 web tests, 24 scoring tests, the build and 9 smoke tests pass. Chat reader accuracy committed in `ml/reports/extraction.json`: precision 0.97, recall 0.77, details right 101 of 104, on 40 invented chats
+- S0, screenshots and PDF (15 Dec 2026): the 8 screenshots were retaken from the keyless demo at 1440 px wide (2x), with recorded AI output marked as such, and `docs/Catalyst-Documentation.pdf` rebuilt: 21 pages, 5.0 MB
 
 ## In progress
-- S0: new screenshots and the PDF
+- S0: `chat-import` merged into `main` locally (a fast-forward: it already holds `stricter-ai-checks`). Not pushed yet, waiting for the user
 
 ## Next
-- S0: screenshots, PDF, merge into `main`, then ask before pushing. Deploy after asking. P3 ideas after asking
+- S0: push `main` to GitHub (ask first), check the README there, then deploy (ask first). P3 ideas after asking
 - Deploy, then add the live link to the README and the submission form
 
 ## Not verified yet
