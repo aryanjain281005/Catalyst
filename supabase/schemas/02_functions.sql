@@ -106,11 +106,12 @@ begin
   end if;
   if person is null then
     insert into public.leads (business_id, name, phone, source, origin, status, chat_import_id, last_contacted_at, created_at)
-    values (shop, plan -> 'lead' ->> 'name', plan -> 'lead' ->> 'phone', 'whatsapp', 'import',
+    values (shop, plan -> 'lead' ->> 'name', plan -> 'lead' ->> 'phone', 'whatsapp', coalesce(plan ->> 'origin', 'import'),
       case when wrote_at is null then 'new' else 'contacted' end, file, wrote_at, (plan ->> 'first_at')::timestamptz)
     returning id into person;
     insert into public.lead_activities (business_id, lead_id, type, channel, body, detail, occurred_at)
-    values (shop, person, 'created', via, 'Added from a WhatsApp chat', jsonb_build_object('import_id', file), (plan ->> 'first_at')::timestamptz);
+    values (shop, person, 'created', via, case when plan ->> 'origin' = 'whatsapp' then 'Wrote to your WhatsApp number' else 'Added from a WhatsApp chat' end,
+      jsonb_build_object('import_id', file), (plan ->> 'first_at')::timestamptz);
     is_new := true;
   end if;
   insert into public.conversations (business_id, lead_id, channel, title) values (shop, person, via, plan ->> 'title')

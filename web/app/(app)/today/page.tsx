@@ -4,6 +4,8 @@ import { Insights } from "@/components/dashboard/insights";
 import { CardActions } from "@/components/today/action-card";
 import { PushButton } from "@/components/today/push-button";
 import { RadarPlan } from "@/components/today/radar-plan";
+import { WhatsAppSample } from "@/components/today/whatsapp-sample";
+import { isDemoMode } from "@/lib/env";
 import { festivalRadar, MIN_ORDERS, WINDOW_DAYS } from "@/lib/services/radar";
 import { pushReady, vapidPublicKey } from "@/lib/push";
 import type { ActionKind } from "@/lib/data/types";
@@ -117,6 +119,13 @@ async function Cards() {
         </details>
       )}
       <Radar {...radar} />
+      {isDemoMode() && (
+        <section aria-labelledby="whatsapp" className="grid gap-3">
+          <h2 id="whatsapp">Messages to your WhatsApp number</h2>
+          <p className="max-w-prose text-muted-foreground">Once your number is connected, messages customers send it arrive here by themselves, along with the replies you send from the WhatsApp Business app. Nothing is sent from Catalyst. The demo has no number, so this plays a recorded message through the same steps.</p>
+          <div><WhatsAppSample /></div>
+        </section>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">{list.doneToday} done today{list.snoozed > 0 && `, ${list.snoozed} snoozed`}.</p>
         {pushReady() && <PushButton publicKey={vapidPublicKey()!} />}

@@ -116,7 +116,7 @@ function Chat({ chat, lead }: { chat: LeadChat; lead: Person }) {
 export function ChatAndTimeline({ lead, chats, children }: { lead: Person; chats: LeadChat[]; children: React.ReactNode }) {
   const count = chats.reduce((n, c) => n + c.messages.length + c.older, 0);
   return (
-    <section aria-label="Conversation and timeline" className="sheet h-fit min-w-0 p-5 sm:p-6">
+    <section id="chat" aria-label="Conversation and timeline" className="sheet h-fit min-w-0 scroll-mt-6 p-5 sm:p-6">
       <Tabs defaultValue={count > 0 ? "conversation" : "timeline"} className="gap-5">
         <TabsList className="w-full bg-secondary group-data-horizontal/tabs:h-10">
           <TabsTrigger value="conversation">Conversation</TabsTrigger>

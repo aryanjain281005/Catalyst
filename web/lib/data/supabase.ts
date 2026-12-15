@@ -8,7 +8,7 @@ const PAGE = 1000; // Supabase returns at most this many rows per request.
 type Listed<S> = S extends `${infer First}, ${infer Rest}` ? First | Listed<Rest> : S;
 /** A column of Business that is missing from the list doesn't compile. */
 const every = <S extends string>(columns: S & ([Exclude<keyof Business, Listed<S>>] extends [never] ? S : never)): S => columns;
-const BUSINESS_COLUMNS = every("id, name, website, city, products, audience, tone, voice_examples, language, brand_colours, keep_chat_text, upi_id, review_url, is_demo, public_slug, created_at");
+const BUSINESS_COLUMNS = every("id, name, website, city, products, audience, tone, voice_examples, language, brand_colours, keep_chat_text, upi_id, review_url, whatsapp_number_id, is_demo, public_slug, created_at");
 /** Products live in their own table. They come along in the same request. */
 const BUSINESS_SELECT = BUSINESS_COLUMNS.replace("products", "products(id, name, unit, unit_price, active, position)");
 type Row = Omit<Business, "products"> & { products: ProductRow[] };
@@ -61,6 +61,13 @@ export async function quoteByPaymentLink(client: SupabaseClient, linkId: string)
   const { data, error } = await client.from("quotes").select("*").eq("payment_link_id", linkId).maybeSingle();
   if (error) throw new Error(`Could not find the quote: ${error.message}`);
   return data && { quote: data as Tables["quotes"], db: supabaseDb(client, data.business_id) };
+}
+
+/** The business that owns a WhatsApp number, for Meta's webhook. Needs the service client, because it looks across accounts. */
+export async function businessByWhatsAppNumber(client: SupabaseClient, numberId: string) {
+  const { data, error } = await client.from("businesses").select("id, keep_chat_text").eq("whatsapp_number_id", numberId).maybeSingle();
+  if (error) throw new Error(`Could not find the business: ${error.message}`);
+  return data && { business: { keep_chat_text: Boolean(data.keep_chat_text) }, db: supabaseDb(client, data.id as string) };
 }
 
 /** Every business with a message or post to handle now. Needs the service client, because it looks across accounts. */

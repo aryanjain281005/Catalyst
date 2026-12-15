@@ -25,5 +25,7 @@ export const IMPOSTER: BusinessInput = {
   upi_id: "imposter.demo@example",
   // Deliberately on example.com: the sample shop has no real review page.
   review_url: "https://example.com/imposter/review",
+  // Meta's ids are unique, and every sample account copies this profile, so none is set.
+  whatsapp_number_id: null,
   is_demo: true,
 };

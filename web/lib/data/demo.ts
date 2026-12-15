@@ -204,11 +204,11 @@ function demoDb({ business, data }: Store): Db {
       const is_new = person === null;
       if (person === null) {
         const [lead] = await this.insert("leads", [{
-          ...plan.lead, source: "whatsapp", origin: "import", status: plan.last_out_at ? "contacted" : "new",
+          ...plan.lead, source: "whatsapp", origin: plan.origin ?? "import", status: plan.last_out_at ? "contacted" : "new",
           chat_import_id: file, last_contacted_at: plan.last_out_at, created_at: plan.first_at,
         }]);
         person = lead.id;
-        await this.insert("lead_activities", [{ lead_id: person, type: "created", channel: plan.channel, body: "Added from a WhatsApp chat", detail: { import_id: file }, occurred_at: plan.first_at }]);
+        await this.insert("lead_activities", [{ lead_id: person, type: "created", channel: plan.channel, body: plan.origin === "whatsapp" ? "Wrote to your WhatsApp number" : "Added from a WhatsApp chat", detail: { import_id: file }, occurred_at: plan.first_at }]);
       }
       let talk = data.conversations.find((c) => c.lead_id === person && c.channel === plan.channel);
       if (talk) talk.title = plan.title;

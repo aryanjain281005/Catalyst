@@ -1,0 +1,32 @@
+{
+  "about": "A webhook in the shape Meta's WhatsApp Cloud API sends, recorded for the demo. The customer, the numbers and the ids are invented.",
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "200000000000002",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": { "display_phone_number": "910000000000", "phone_number_id": "100000000000001" },
+            "contacts": [{ "profile": { "name": "Ritika Sood" }, "wa_id": "910000099001" }],
+            "messages": [
+              { "from": "910000099001", "id": "wamid.SAMPLE.RITIKA.1", "timestamp": "1765780000", "type": "text", "text": { "body": "Hi! We're opening a small cafe in Indiranagar next month. Do you print framed posters?" } },
+              { "from": "910000099001", "id": "wamid.SAMPLE.RITIKA.2", "timestamp": "1765780030", "type": "image", "image": { "mime_type": "image/jpeg", "id": "300000000000003" } },
+              { "from": "910000099001", "id": "wamid.SAMPLE.RITIKA.3", "timestamp": "1765780075", "type": "text", "text": { "body": "Something like this, about 6 pieces in A2. We need them before 10 January." } }
+            ]
+          }
+        },
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": { "display_phone_number": "910000000000", "phone_number_id": "100000000000001" },
+            "statuses": [{ "id": "wamid.SAMPLE.EARLIER", "status": "read", "timestamp": "1765779000", "recipient_id": "910000099002" }]
+          }
+        }
+      ]
+    }
+  ]
+}

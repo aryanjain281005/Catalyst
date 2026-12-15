@@ -27,6 +27,8 @@ create table public.businesses (
   upi_id text check (upi_id ~ '^[A-Za-z0-9._-]{2,255}@[A-Za-z][A-Za-z0-9.]{1,63}$'),
   -- Where customers leave a review, such as the shop's Google review link.
   review_url text check (review_url ~ '^https://[^\s]+$' and char_length(review_url) <= 500),
+  -- Meta's id for the shop's WhatsApp number. Messages sent to that number arrive through the webhook.
+  whatsapp_number_id text unique check (whatsapp_number_id ~ '^[0-9]{5,20}$'),
   is_demo boolean not null default false,
   -- The address of the public enquiry form. The app writes a readable one.
   public_slug text not null unique default 'shop-' || substr(md5(random()::text), 1, 10) check (public_slug ~ '^[a-z0-9][a-z0-9-]{1,59}$'),
@@ -115,7 +117,7 @@ create table public.leads (
   -- Their Instagram username, without the @.
   instagram text check (instagram ~ '^[a-z0-9._]{1,30}$'),
   source text not null default 'website' check (source in ('website', 'instagram', 'whatsapp', 'referral', 'google', 'import')),
-  origin text not null default 'form' check (origin in ('landing_page', 'form', 'chat', 'import')),
+  origin text not null default 'form' check (origin in ('landing_page', 'form', 'chat', 'import', 'whatsapp')),
   status text not null default 'new' check (status in ('new', 'contacted', 'qualified', 'proposal', 'won', 'lost')),
   interest text not null default '',
   est_value numeric(12, 2) not null default 0 check (est_value >= 0),

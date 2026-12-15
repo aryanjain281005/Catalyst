@@ -187,6 +187,8 @@ test("a festival on the radar opens the campaign builder with last year's buyers
     await page.getByRole("button", { name: "Open the demo" }).click();
   }
   await page.waitForURL(/\/today/, { timeout: 30_000 });
+  // The line under the radar, so the radar has arrived before it is counted.
+  await expect(page.getByText(/done today/)).toBeVisible();
   const plan = page.getByRole("button", { name: /^Plan a campaign for / });
   // The radar shows festivals three to six weeks away, and some weeks of the year have none.
   test.skip((await plan.count()) === 0, "No festival is three to six weeks away today");
@@ -212,4 +214,18 @@ test("the leak report counts money lost from records, and this week names one fi
   await expect(page.getByRole("heading", { name: "Fix this week" })).toBeVisible();
   await page.getByRole("link", { name: "See every leak" }).click();
   await page.waitForURL(/\/insights\/leaks/);
+});
+
+test("a recorded WhatsApp webhook brings a new customer's chat, with their card on Today", async ({ page }) => {
+  await page.goto("/login");
+  if (page.url().includes("/login")) await page.getByRole("button", { name: "Open the demo" }).click();
+  await page.waitForURL(/\/today/, { timeout: 30_000 });
+  await page.getByRole("button", { name: "Play a sample WhatsApp message" }).click();
+  await page.waitForURL(/\/leads\/[^/]+#chat$/);
+  await expect(page.getByRole("region", { name: "WhatsApp chat with Ritika Sood" })).toContainText("about 6 pieces in A2");
+  await page.goto("/today");
+  // On top, unless fresher or bigger enquiries are waiting: then among the rest.
+  const card = page.getByRole("link", { name: "Reply to Ritika Sood" });
+  if (!(await card.isVisible())) await page.getByText(/more cards?, most rupees first/).click();
+  await expect(card).toBeVisible();
 });

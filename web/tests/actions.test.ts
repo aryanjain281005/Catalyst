@@ -167,6 +167,12 @@ describe("picking the top cards", () => {
     expect(top.map((x: { kind: string; expected_inr: number | null }) => `${x.kind} ${x.expected_inr}`)).toEqual(["new_enquiry 900", "advance_due 100", "review_ask null", "gone_quiet 5000", "new_enquiry 800"]);
     expect(rest).toHaveLength(1);
   });
+
+  it("put an enquiry still inside its first hour ahead of bigger ones", () => {
+    const card = (expected_inr: number, minutesLeft: number) => ({ kind: "new_enquiry" as const, expected_inr, due_at: new Date(now.getTime() + minutesLeft * 60_000).toISOString() });
+    const { top, rest } = pickToday([card(5000, -30), card(200, 50), card(900, 10)], 1, now);
+    expect([top, rest]).toEqual([[card(900, 10)], [card(200, 50), card(5000, -30)]]);
+  });
 });
 
 describe("rupees recovered", () => {

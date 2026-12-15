@@ -19,6 +19,7 @@ export const businessSchema = z.object({
   brand_colours: z.array(z.string().regex(/^#[0-9a-f]{6}$/i, "Use six-digit colour codes, like #e0146c").toLowerCase()).max(MAX_COLOURS, `Add up to ${MAX_COLOURS} colours`).transform((c) => [...new Set(c)]).default([]),
   keep_chat_text: z.boolean().default(false),
   review_url: z.union([z.literal(""), z.url("Enter the full link, starting with https://").startsWith("https://", "Enter the full link, starting with https://").max(500)]).default("").transform((v) => v || null),
+  whatsapp_number_id: z.union([z.literal(""), z.string().trim().regex(/^[0-9]{5,20}$/, "Enter the phone number ID from WhatsApp Manager: digits only")]).default("").transform((v) => v || null),
   upi_id: z.union([z.literal(""), z.string().trim().regex(/^[A-Za-z0-9._-]{2,255}@[A-Za-z][A-Za-z0-9.]{1,63}$/, "Enter a UPI ID like yourshop@okbank")]).default("").transform((v) => v || null),
   products: z
     .array(z.object({

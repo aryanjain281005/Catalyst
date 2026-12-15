@@ -16,7 +16,7 @@ export type BuyerType = (typeof BUYER_TYPES)[number];
 export const LANGUAGES = ["english", "hindi", "hinglish"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-export type LeadOrigin = "landing_page" | "form" | "chat" | "import";
+export type LeadOrigin = "landing_page" | "form" | "chat" | "import" | "whatsapp";
 export type CreatedBy = "user" | "ai" | "demo";
 export const PLATFORMS = ["instagram", "facebook", "linkedin", "x"] as const;
 export type Platform = (typeof PLATFORMS)[number];
@@ -50,6 +50,8 @@ export type Business = {
   upi_id: string | null;
   /** Where customers leave a review, such as the Google review link. */
   review_url: string | null;
+  /** Meta's id for the shop's WhatsApp number, for the webhook. */
+  whatsapp_number_id: string | null;
   is_demo: boolean;
   /** The address of its public enquiry form: /f/<public_slug>. */
   public_slug: string;
@@ -261,6 +263,8 @@ export type ChatPlan = {
   /** Null adds a new lead, unless a chat with this title is already there. */
   lead_id: string | null;
   lead: { name: string; phone: string | null };
+  /** How a new lead arrived. Imports when left out. */
+  origin?: "import" | "whatsapp";
   /** Null for pasted text. */
   import: { id: string; file_name: string; errors: string[] } | null;
   first_at: string;

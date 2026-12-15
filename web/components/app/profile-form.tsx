@@ -15,7 +15,7 @@ import { LANGUAGES, type Business, type Language } from "@/lib/data/types";
 import { label } from "@/lib/format";
 
 type Values = {
-  name: string; website: string; city: string; audience: string; tone: string; voice_examples: string; language: Language; brand_colours: string[]; keep_chat_text: boolean; upi_id: string; review_url: string;
+  name: string; website: string; city: string; audience: string; tone: string; voice_examples: string; language: Language; brand_colours: string[]; keep_chat_text: boolean; upi_id: string; review_url: string; whatsapp_number_id: string;
   products: { id?: string; name: string; price: string; unit: string }[];
 };
 type TextField = Exclude<keyof Values, "products" | "language" | "brand_colours" | "keep_chat_text">;
@@ -27,7 +27,7 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [values, setValues] = useState<Values>({
     name: business?.name ?? "", website: business?.website ?? "", city: business?.city ?? "",
-    audience: business?.audience ?? "", tone: business?.tone ?? "", voice_examples: business?.voice_examples ?? "", language: business?.language ?? "english", brand_colours: business?.brand_colours ?? [], keep_chat_text: business?.keep_chat_text ?? false, upi_id: business?.upi_id ?? "", review_url: business?.review_url ?? "",
+    audience: business?.audience ?? "", tone: business?.tone ?? "", voice_examples: business?.voice_examples ?? "", language: business?.language ?? "english", brand_colours: business?.brand_colours ?? [], keep_chat_text: business?.keep_chat_text ?? false, upi_id: business?.upi_id ?? "", review_url: business?.review_url ?? "", whatsapp_number_id: business?.whatsapp_number_id ?? "",
     products: business?.products.map((p) => ({ ...p, price: String(p.price) })) ?? [EMPTY_PRODUCT],
   });
   const set = (patch: Partial<Values>) => setValues((v) => ({ ...v, ...patch }));
@@ -94,6 +94,12 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
         <Input {...field("review_url")} type="url" placeholder="https://g.page/r/…/review" autoComplete="off" spellCheck={false} aria-describedby={"review_url" in errors ? "review_url-error" : "review-help"} />
         <p id="review-help" className="text-sm text-muted-foreground">Your Google review link, or any page where customers can leave a review. Review requests after delivery include it.</p>
         {error("review_url")}
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="whatsapp_number_id">WhatsApp phone number ID <span className="font-normal text-muted-foreground">(optional)</span></Label>
+        <Input {...field("whatsapp_number_id")} inputMode="numeric" placeholder="106540352242922" autoComplete="off" spellCheck={false} className="sm:w-80" aria-describedby={"whatsapp_number_id" in errors ? "whatsapp_number_id-error" : "whatsapp-help"} />
+        <p id="whatsapp-help" className="text-sm text-muted-foreground">From WhatsApp Manager, once your number is connected to the Cloud API. Messages customers send to it then arrive here by themselves. You keep replying from the WhatsApp Business app.</p>
+        {error("whatsapp_number_id")}
       </div>
 
       <fieldset className="grid gap-3">

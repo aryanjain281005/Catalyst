@@ -153,7 +153,7 @@ export const newLeadSchema = z
   .refine((l) => l.email || l.phone || l.instagram, { path: ["email"], message: "Add an email, a phone number or an Instagram name" });
 export type NewLead = z.output<typeof newLeadSchema>;
 
-const ADDED: Record<Lead["origin"], string> = { form: "Added by hand", chat: "Added from a pasted chat", import: "Imported from a CSV file", landing_page: "Filled in your enquiry form" };
+const ADDED: Record<Lead["origin"], string> = { form: "Added by hand", chat: "Added from a pasted chat", import: "Imported from a CSV file", landing_page: "Filled in your enquiry form", whatsapp: "Wrote to your WhatsApp number" };
 
 async function addLeads(db: Db, input: NewLead[], origin: Lead["origin"]) {
   const leads = await db.insert("leads", input.map((l) => ({ ...l, origin })));

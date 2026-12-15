@@ -392,9 +392,12 @@ const byRupees = <T extends Pick<Action, "expected_inr" | "due_at">>(x: T, y: T)
 /**
  * Today's top cards: the best of each group in turn, most rupees first within a group,
  * so fifteen waiting enquiries don't hide an advance that is due. The rest follow.
+ * A new enquiry still inside its first hour goes first in its group: how fast the first reply
+ * comes is what the leak report's reply-speed numbers measure.
  */
-export function pickToday<T extends Pick<Action, "kind" | "expected_inr" | "due_at">>(cards: T[], size = TODAY_CARDS) {
-  const queues = GROUPS.map((_, i) => cards.filter((c) => groupOf(c.kind) === i).toSorted(byRupees));
+export function pickToday<T extends Pick<Action, "kind" | "expected_inr" | "due_at">>(cards: T[], size = TODAY_CARDS, now = new Date()) {
+  const fresh = (c: T) => Number(c.kind === "new_enquiry" && c.due_at > now.toISOString());
+  const queues = GROUPS.map((_, i) => cards.filter((c) => groupOf(c.kind) === i).toSorted((x, y) => fresh(y) - fresh(x) || byRupees(x, y)));
   const top: T[] = [];
   while (top.length < size && queues.some((q) => q.length)) for (const q of queues) if (q.length && top.length < size) top.push(q.shift()!);
   return { top, rest: queues.flat() };
@@ -410,7 +413,7 @@ export async function todayList(db: Db, business: Business, now = new Date()) {
     const lead = leadById.get(a.lead_id);
     return lead ? [{ ...a, lead: { id: lead.id, name: lead.name, phone: lead.phone, language: lead.language ?? business.language, status: lead.status, is_demo: lead.is_demo }, quote: quotes.find((q) => q.id === a.quote_id) ?? null, order: orders.find((o) => o.id === a.order_id) ?? null }] : [];
   });
-  const { top, rest } = pickToday(cards);
+  const { top, rest } = pickToday(cards, TODAY_CARDS, now);
   const weekAgo = new Date(now.getTime() - 7 * DAY_MS).toISOString();
   return {
     top, rest,
