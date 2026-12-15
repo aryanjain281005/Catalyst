@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseEnv } from "@/lib/env";
+import { freshFetch } from "./fetch";
 
 /**
  * A Supabase client that can see every business. Only for the scheduled job, which checks its
@@ -9,5 +10,5 @@ import { supabaseEnv } from "@/lib/env";
 export function serviceClient() {
   const key = process.env.SUPABASE_SECRET_KEY;
   if (!key) throw new Error("SUPABASE_SECRET_KEY is missing. Scheduled sending and enquiry forms need it.");
-  return createClient(supabaseEnv().url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(supabaseEnv().url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: freshFetch } });
 }
