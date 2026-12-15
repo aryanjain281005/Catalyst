@@ -51,7 +51,7 @@ describe("reading a chat", () => {
     const lead = await add();
     const provider = ai([want(), fact("price_quoted", "m2", "40 prints is ₹4,500", { amount: 4500, detail: "40 prints" }), fact("order_confirmed", "m3", "ok done, confirm"),
       fact("occasion", "m3", "my sister's wedding on 14 January", { detail: "sister's wedding", when: "14 January" }), fact("advance_paid", "m4", "Paid 2250", { amount: 2250 }),
-      fact("open_question", "m5", "do you deliver to Vellore?", { detail: "Do you deliver to Vellore?" }), fact("owner_answer", "m2", "Delivery takes 3 to 4 days", { topic: "delivery", detail: "Delivery takes 3 to 4 days" })]);
+      fact("open_question", "m5", "do you deliver to Vellore?", { detail: "Do you deliver to Vellore?" }), fact("owner_answer", "m2", "Delivery takes 3 to 4 days", { topic: "delivery", question: "How long does delivery take?", detail: "Delivery takes 3 to 4 days" })]);
     expect(await read(lead, provider)).toEqual({ read: 1, found: 7 });
     const rows = await found(lead);
     expect(rows.map((r) => factText(r.fact))).toEqual([
@@ -62,7 +62,7 @@ describe("reading a chat", () => {
     expect(message?.body).toContain(rows[0].quote);
     // Nothing on the lead changes until a person says so.
     expect(await db.get("leads", lead.id)).toMatchObject({ status: "contacted", est_value: 0, interest: "" });
-    const { proposed, questions, unread } = await leadSuggestions(db, lead.id);
+    const { proposed, questions, unread } = await leadSuggestions(db, business, lead.id);
     expect([proposed.length, questions.length, unread]).toEqual([6, 1, 0]);
   });
 
@@ -87,7 +87,7 @@ describe("reading a chat", () => {
     ["the customer's words as the shop's", fact("price_quoted", "m4", "Paid 2250", { amount: 2250 }), /written by the customer/],
     ["a product we don't sell", want({ product: "Canvas print" }), /not on the product list/],
     ["a message that isn't there", want({ message: "m9" }), /no message m9/],
-    ["an invented number in the summary", fact("owner_answer", "m2", "Delivery takes 3 to 4 days", { topic: "delivery", detail: "Delivery takes 2 days" }), /number 2 \(day\) in the detail/],
+    ["an invented number in the summary", fact("owner_answer", "m2", "Delivery takes 3 to 4 days", { topic: "delivery", question: "How long does delivery take?", detail: "Delivery takes 2 days" }), /number 2 \(day\) in the detail/],
   ])("refuses %s, says why, and keeps the rest", async (_, bad, reason) => {
     const lead = await add(bad.quote.includes("20 November") ? ["24/11/26, 9:41 am - Asha Verma: need 40 A3 posters by 20 November 2026", ...CHAT.slice(1)] : CHAT);
     const good = fact("advance_paid", "m4", "Paid 2250", { amount: 2250 });
@@ -201,6 +201,17 @@ describe("deciding", () => {
     expect(await db.get("leads", lead.id)).toMatchObject({ status: "lost", lost_reason: "price" });
     const { moveLead } = await import("@/lib/services/leads");
     expect(await moveLead(db, lead.id, "contacted", now)).toMatchObject({ lost_reason: null });
+  });
+  it("an answer from the chat is saved for everyone, and isn't suggested again", async () => {
+    for (const f of await db.list("business_facts")) await db.remove("business_facts", f.id);
+    const told = fact("owner_answer", "m2", "Delivery takes 3 to 4 days", { topic: "delivery", question: "How long does delivery take?", detail: "Delivery takes 3 to 4 days" });
+    const { lead, rows } = await suggest(told);
+    await act(rows[0], "accept");
+    expect(await db.list("business_facts")).toMatchObject([{ answer: "Delivery takes 3 to 4 days", topic: "delivery", source: "chat", evidence_message_id: rows[0].message_id, status: "active" }]);
+    expect(await db.list("lead_activities", { eq: { lead_id: lead.id, type: "note" } })).toEqual([]);
+    vi.setSystemTime(now.getTime() + 1000);
+    await add([...CHAT, "25/11/26, 9:00 am - Asha Verma: how long for delivery again?", "25/11/26, 9:05 am - IMPOSTER: Delivery takes 3 to 4 days"]);
+    expect(await read(lead, ai([{ ...told, message: "m7" }]))).toEqual({ read: 1, found: 0 });
   });
   it("rejecting changes nothing on the lead", async () => {
     const { lead, rows } = await suggest(want());

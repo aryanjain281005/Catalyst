@@ -148,6 +148,17 @@ export type ChatMessage = Base & {
 
 export const ANSWER_TOPICS = ["delivery", "pricing_policy", "payment", "customisation", "location", "other"] as const;
 export type AnswerTopic = (typeof ANSWER_TOPICS)[number];
+/** An answer the owner gives every customer. AI may repeat it, but not change it. */
+export type BusinessFact = Base & {
+  topic: AnswerTopic; question: string; answer: string;
+  /** The question's meaning in a few words, to find the same question again. */
+  normalized: string;
+  source: "owner" | "chat"; evidence_message_id: string | null;
+  status: "active" | "retired"; updated_at: string;
+};
+/** A question a lead asked that no saved answer covered. */
+export type OpenQuestion = Base & { lead_id: string; question: string; normalized: string; answered_fact_id: string | null; asked_at: string };
+
 /** What a chat can tell us. Dates were worked out by code from the words beside them. */
 export type Fact =
   | { type: "requirement"; wants: string; product: string | null; quantity: number | null; size: string | null; needed_words: string | null; needed_by: string | null }
@@ -159,7 +170,7 @@ export type Fact =
   | { type: "lost_signal"; reason: LostReason }
   | { type: "complaint"; about: string }
   | { type: "open_question"; question: string }
-  | { type: "owner_answer"; topic: AnswerTopic; answer: string };
+  | { type: "owner_answer"; topic: AnswerTopic; question: string; answer: string };
 export type FactType = Fact["type"];
 export type Extraction = Base & {
   conversation_id: string; lead_id: string; message_id: string | null;
@@ -359,6 +370,8 @@ export type Tables = {
   conversations: Conversation;
   messages: ChatMessage;
   extractions: Extraction;
+  business_facts: BusinessFact;
+  open_question_log: OpenQuestion;
   lead_scores: LeadScore;
   fit_models: FitModel;
   scoring_rules: ScoringRule;
@@ -376,7 +389,7 @@ export type TableName = keyof Tables;
 
 /** Parents before children, so rows can be inserted in this order. */
 export const INSERT_ORDER = [
-  "segments", "campaigns", "campaign_runs", "campaign_metrics", "chat_imports", "leads", "conversations", "messages", "extractions", "lead_scores", "fit_models", "scoring_rules", "lead_activities",
+  "segments", "campaigns", "campaign_runs", "campaign_metrics", "chat_imports", "leads", "conversations", "messages", "extractions", "business_facts", "open_question_log", "lead_scores", "fit_models", "scoring_rules", "lead_activities",
   "sequences", "message_tests", "followup_messages", "content_items", "social_posts", "insights", "copilot_messages", "ai_generations",
 ] as const satisfies readonly TableName[];
 

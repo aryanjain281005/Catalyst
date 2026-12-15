@@ -4,9 +4,11 @@ import type { Business, CopilotMessage } from "@/lib/data/types";
 import { Refused } from "@/lib/errors";
 import { when } from "@/lib/format";
 import { AiUnavailable, converse } from "@/lib/llm";
+import { answersRule, withoutProven, type Answer } from "@/lib/llm/answers";
 import { finishBy } from "@/lib/llm/clock";
 import { unsupported } from "@/lib/llm/numbers";
 import type { ChatMessage, ChatProvider, Provider } from "@/lib/llm/providers";
+import { activeAnswers } from "@/lib/services/business-facts";
 import { listSegments } from "@/lib/services/campaigns";
 import { ref, runTool, showCard, TOOL_SPECS, toolLabel, type Card, type StoredCard } from "./tools";
 
@@ -36,21 +38,21 @@ export type CopilotEvent = { type: "step"; step: Step } | { type: "answer"; text
 
 const rowsOf = (db: Db, thread_id: string) => db.list("copilot_messages", { eq: { thread_id }, order: { by: "created_at" } });
 
-export async function getThread(db: Db, thread_id: string): Promise<Turn[]> {
+export async function getThread(db: Db, business: Business, thread_id: string): Promise<Turn[]> {
   if (!z.uuid().safeParse(thread_id).success) return [];
   const turns: Turn[] = [];
   for (const row of await rowsOf(db, thread_id)) {
     const turn = turns.at(-1);
     if (row.role === "user") turns.push({ id: row.id, question: row.content, steps: [], answer: "", recorded: false });
-    else if (turn && row.role === "tool") turn.steps.push(await toStep(db, row));
+    else if (turn && row.role === "tool") turn.steps.push(await toStep(db, business, row));
     else if (turn && row.tool_calls.length === 0) Object.assign(turn, { answer: row.content, recorded: row.recorded });
   }
   return turns;
 }
 
-async function toStep(db: Db, row: CopilotMessage): Promise<Step> {
+async function toStep(db: Db, business: Business, row: CopilotMessage): Promise<Step> {
   const { id, name, args, ok = true, ms = 0, card } = row.tool_calls[0];
-  return { id, name, args, ok, ms, label: toolLabel(name, args), result: row.content, card: card ? await showCard(db, card as StoredCard, row.created_at) : null };
+  return { id, name, args, ok, ms, label: toolLabel(name, args), result: row.content, card: card ? await showCard(db, business, card as StoredCard, row.created_at) : null };
 }
 
 /** Recent chats, named by their first question. */
@@ -115,12 +117,13 @@ const SPELLED = /\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundre
 const FALSE_CLAIM = /\b(i|i've|we|we've|i have|we have)\s+(just\s+|now\s+|already\s+)?(scheduled|sent|launched|approved|messaged|emailed)\b/i;
 
 /** What is wrong with an answer, or null. `sources` is everything the model was shown. */
-export function checkAnswer(text: string, sources: string[]): string | null {
+export function checkAnswer(text: string, sources: string[], answers: Answer[] = []): string | null {
   if (text.length > MAX_ANSWER) return "That is too long, or says the same thing twice. Use at most three short sentences.";
   if (FALSE_CLAIM.test(text)) return "You said you sent, scheduled or approved something. You can only prepare drafts. Say what is waiting for the owner's click.";
   if (/\b(he|she|him|her|his|hers)\b/i.test(text)) return "Use the lead's name or they/them instead of he, she, him, her or his.";
   if (SPELLED.test(text)) return "Write every number as digits, exactly as the tool gave it.";
-  const invented = unsupported(text, sources, { atLeast: 2, also: sources.flatMap(listLengths) });
+  // A saved answer proves only itself: the 3 in "3 to 4 days" says nothing about 3 leads.
+  const invented = unsupported(withoutProven(text, answers), sources, { atLeast: 2, also: sources.flatMap(listLengths) });
   return invented === null ? null : `The number ${invented} is not in any tool result. Use only numbers from the results, written the same way.`;
 }
 
@@ -141,7 +144,8 @@ export async function* askCopilot(
   await save({ id, role: "user", content: message });
   const messages = [...replay(before), { role: "user" as const, text: message }];
   const lead = lead_id ? await db.get("leads", lead_id) : null;
-  const system = await instructions(db, business, lead_id, now);
+  const [base, answers] = await Promise.all([instructions(db, business, lead_id, now), activeAnswers(db)]);
+  const system = [base, answersRule(answers)].filter(Boolean).join("\n");
   const said = messages.flatMap((m) => (m.role === "user" ? [m.text] : [])).join("\n");
   let corrected = false;
   let recorded = false;
@@ -163,7 +167,7 @@ export async function* askCopilot(
       recorded = reply.recorded;
       const text = plain(reply.text);
       if (reply.calls.length === 0) {
-        const problem = checkAnswer(text, [system, said, ...messages.flatMap((m) => (m.role === "tool" ? [m.result] : []))]);
+        const problem = checkAnswer(text, [base, said, ...messages.flatMap((m) => (m.role === "tool" ? [m.result] : []))], answers);
         if (problem) await reply.reject(problem);
         if (problem && !corrected) {
           corrected = true;
@@ -185,7 +189,7 @@ export async function* askCopilot(
         const row = await save({ role: "tool", content: result, tool_calls: [{ id: call.id, name: call.name, args: call.args, ok, ms: Date.now() - started, card }] });
         kept = true;
         messages.push({ role: "tool", id: call.id, name: call.name, result });
-        yield { type: "step", step: await toStep(db, row) };
+        yield { type: "step", step: await toStep(db, business, row) };
       }
     }
   } catch (error) {

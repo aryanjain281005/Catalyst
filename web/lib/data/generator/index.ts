@@ -1,9 +1,11 @@
+import { normalizeQuestion } from "@/lib/llm/answers";
 import { DAY_MS, indiaDay, indiaTime } from "@/lib/time";
-import type {
+import type { AnswerTopic,
   ActivityChannel, ActivityType, BuyerType, DemoData, Lead, LeadOrigin, LeadSource, LeadStatus, MessageTest, Platform, Version,
 } from "../types";
 import { fill } from "@/lib/outreach";
 import { chatFor } from "./chats";
+import { IMPOSTER } from "./imposter";
 import { recordedScore } from "./recorded-scores";
 import { FIRST_NAMES, LAST_NAMES, POSTS } from "./text";
 
@@ -20,6 +22,18 @@ const HELLO = {
   body_a: "Hi {name}, thanks for asking about the {product}. Do you have a picture ready to print?",
   body_b: "Hi {name}, about your {product}: is it for you, a friend or an event?",
 };
+
+const DEMO_ANSWERS: { topic: AnswerTopic; question: string; answer: string }[] = [
+  { topic: "delivery", question: "How long does delivery take?", answer: "3 to 4 days within the city, about a week outside it." },
+  { topic: "payment", question: "Can I pay by UPI?", answer: "UPI works. Half in advance, the rest on delivery." },
+  { topic: "customisation", question: "Can you add a name or text?", answer: "Adding a name or text is free." },
+  { topic: "location", question: "Do you have a shop I can visit?", answer: "Not yet, we only deliver. We can send a photo of the print before it leaves." },
+];
+/** Questions from the chat scripts that the saved answers above don't cover. */
+const UNANSWERED = [
+  { question: "Is there a discount for ordering more?", asked: /discount/i },
+  { question: "Matte or glossy, which is better?", asked: /glossy/i },
+];
 
 /** The same greeting in the test's other wording, or null for any other text. Which lead got which one depends on the hour the demo is opened. */
 export function otherHello(text: string): string | null {
@@ -116,7 +130,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
   const start = new Date(now.getTime() - DAYS * DAY_MS);
 
   const data: DemoData = {
-    segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], chat_imports: [], leads: [], conversations: [], messages: [], extractions: [], lead_scores: [], fit_models: [], ai_generations: [], scoring_rules: [], lead_activities: [],
+    segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], chat_imports: [], leads: [], conversations: [], messages: [], extractions: [], business_facts: [], open_question_log: [], lead_scores: [], fit_models: [], ai_generations: [], scoring_rules: [], lead_activities: [],
     sequences: [], message_tests: [], followup_messages: [], content_items: [], social_posts: [], insights: [], copilot_messages: [],
   };
 
@@ -382,6 +396,18 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
     data.conversations.push(talk);
     data.messages.push(...rows.map((m, n) => ({ ...base(new Date(m.sent_at)), conversation_id: talk.id, import_id: null, ...m, original: null, time_known: true, dedupe_key: `demo-${n}` })));
   });
+
+  // Last, so no id above changes. The answers are the ones the shop gives in the chats, and every
+  // question that has none yet comes from a message a lead really sent there.
+  data.business_facts = DEMO_ANSWERS.map((a) => ({
+    ...base(start), ...a, normalized: normalizeQuestion(a.question, [IMPOSTER.name, ...IMPOSTER.products.map((p) => p.name)]), source: "owner" as const, evidence_message_id: null, status: "active" as const, updated_at: start.toISOString(),
+  }));
+  for (const talk of data.conversations) {
+    for (const m of data.messages) {
+      const open = m.conversation_id === talk.id && m.direction === "in" ? UNANSWERED.find((u) => u.asked.test(m.body)) : undefined;
+      if (open) data.open_question_log.push({ ...base(new Date(m.sent_at)), lead_id: talk.lead_id, question: open.question, normalized: normalizeQuestion(open.question), answered_fact_id: null, asked_at: m.sent_at });
+    }
+  }
 
   return data;
 }

@@ -20,8 +20,8 @@ const TABS = {
 type Tab = keyof typeof TABS;
 
 export default async function FollowupsPage({ searchParams }: PageProps<"/followups">) {
-  const { db } = await requireContext();
-  const board = await followupBoard(db);
+  const { db, business } = await requireContext();
+  const board = await followupBoard(db, business);
   const { tab: asked } = await searchParams;
   const tab: Tab = typeof asked === "string" && Object.hasOwn(TABS, asked) ? (asked as Tab) : "drafts";
   const shown = board[tab];

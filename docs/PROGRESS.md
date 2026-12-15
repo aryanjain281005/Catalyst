@@ -118,15 +118,17 @@ Last updated: 2026-12-14
 - M2, chat reader. One AI call per chat lists typed facts with a quote and a message. Code checks each quote, side, amount, quantity, product and date, and drops what fails after one correction. Dates are worked out by code in English, Hinglish and Hindi (`lib/chat-import/dates.ts`). Waiting chats are read by the once-a-minute job, at most 60 a day per business, so the owner's own requests keep room in the free limit
 - M2, lead page has "From the chat": accept, edit or reject, with a link to the message. Accepting fills in the lead, moves its stage or keeps the reason it was lost. Everything else is added as a note until M3 and M5
 - M2, accuracy set: 40 labelled chats in `web/tests/fixtures/extraction-gold.json` (3 sample files, 22 demo chats, 15 written with a trap). Labels were written before any AI run. `npm run eval-extraction` writes `ml/reports/extraction.json`
+- M2b, answer once. New tables `business_facts` and `open_question_log`. An open question on a draft or from a chat has a box for the answer, and the answer then goes into every writing prompt and the Copilot. The check (`lib/llm/answers.ts`) takes out only what a saved answer fully covers, with its condition, and judges the rest by the old strict rules. New refusals: payment terms, refunds and guarantees nobody saved. All 135 recorded texts still pass. Business profile lists the answers, and the open questions with how many leads asked. The demo has four saved answers
 
 ## In progress
+- M2b: two demo drafts (Ananya Chandran, Kavya Ghosh) ask about delivery time, which now has a saved answer, so they need recording again. They are the recorded drafts that will use one. Also waiting for the free AI limit
 - M2: the accuracy report and the recorded answers for the demo are waiting for the free AI limit. Until then the demo says it has no recording for a chat, 5 more tests in `recorded.test.ts` fail, and so does the second smoke test. The screen was only checked with stand-in answers in a throwaway copy
 - Growth plan, step S0 (make the project public and live). Done on 14 Dec 2026: production build and scoring tests pass, no secrets in the unpushed commits, and `main` passes its 271 tests and the smoke test. Blocked: the smoke test on `stricter-ai-checks` stops at the weekly summary, because its recordings wait for the free AI limit. `main` (Catalyst, up to enquiry forms) was pushed to GitHub on 14 Dec 2026. Not done: merge and push this branch, deploy
 - Every feature in the improvement plan is built. Left: AI recordings for the new features (waiting on free daily limits), then the documentation, screenshots and PDF
 - Branch `stricter-ai-checks`: 16 tests of the recorded demo fail until the old AI recordings are made again. The stricter checks refuse some of them, for good reason: wrong counts, stalling and invented hours. The free AI limits were used up on 14 Dec 2026. `npm run record-ai -- --stale` in `web` redoes only those. `main` keeps the last version where the demo plays everything
 
 ## Next
-- Growth plan M2b: answer a question once and reuse the answer
+- Growth plan M3: quotes, orders and UPI advances
 - Deploy, then add the live link to the README and the submission form
 
 ## Not verified yet

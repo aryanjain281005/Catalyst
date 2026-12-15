@@ -13,6 +13,7 @@ import { quantities, unsupported } from "@/lib/llm/numbers";
 import type { Provider } from "@/lib/llm/providers";
 import { recordingKey, findRecordings, isKeyless } from "@/lib/llm/recorded";
 import { DAY_MS, indiaDay } from "@/lib/time";
+import { activeAnswers, answerTo, logQuestions, saveAnswer } from "./business-facts";
 import { listValue } from "./enquiry";
 import { moveLead } from "./leads";
 
@@ -37,7 +38,8 @@ const factSchema = z.object({
   size: z.string().max(40).default("").describe("requirement only: the size, copied from the quote, such as A3. Otherwise empty"),
   when: z.string().max(60).default("").describe("requirement and occasion: the words for the day, copied from the quote, such as 'by Friday' or '14 January'. Never work out a date. Otherwise empty"),
   amount: z.number().min(0).default(0).describe("price_quoted and advance_paid: the rupees in the quote. Otherwise 0"),
-  detail: z.string().max(160).default("").describe("In a few plain English words. requirement: what they want. price_quoted: what the price is for. occasion: what it is and whose. complaint: what is wrong. open_question: the question. owner_answer: the answer. Otherwise empty"),
+  detail: z.string().max(160).default("").describe("In a few plain English words. requirement: what they want. price_quoted: what the price is for. occasion: what it is and whose. complaint: what is wrong. open_question: the question. owner_answer: the answer, with its numbers and its conditions. Otherwise empty"),
+  question: z.string().max(160).default("").describe("owner_answer only: the customer question it answers, in plain English, such as 'How long does delivery take?'. Otherwise empty"),
   reason: z.enum([...LOST_REASONS, ""]).default("").describe("lost_signal only"),
   topic: z.enum([...ANSWER_TOPICS, ""]).default("").describe("owner_answer only"),
 });
@@ -77,6 +79,7 @@ export function factProblem(f: RawFact, lines: Line[], products: string[]): stri
   if (invented) return `${at}: the number ${invented} in the detail is not in that message's quote.`;
   if (f.type === "lost_signal" && !f.reason) return `${at}: choose a reason.`;
   if (f.type === "owner_answer" && !f.topic) return `${at}: choose a topic.`;
+  if (f.type === "owner_answer" && f.question.trim().length < 3) return `${at}: write the question it answers.`;
   return null;
 }
 
@@ -94,7 +97,7 @@ function toFact(f: RawFact, line: Line): Fact {
     case "lost_signal": return { type: f.type, reason: f.reason || "other" };
     case "complaint": return { type: f.type, about: detail };
     case "open_question": return { type: f.type, question: detail };
-    case "owner_answer": return { type: f.type, topic: f.topic || "other", answer: detail };
+    case "owner_answer": return { type: f.type, topic: f.topic || "other", question: f.question.trim(), answer: detail };
     default: return { type: f.type };
   }
 }
@@ -185,7 +188,14 @@ export async function readConversation(db: Db, business: Business, talk: Convers
   // Someone else may have read it meanwhile, or new messages came. Then this answer is dropped.
   if (!(await done())) return null;
   const before = await db.list("extractions", { eq: { lead_id: talk.lead_id } });
-  const rows = answer.facts.map(({ fact, quote, line }) => ({
+  const lead = await db.get("leads", talk.lead_id);
+  if (!lead) return null;
+  const known = await activeAnswers(db);
+  // The shop says the same things to everyone, so an answer that is already saved isn't suggested again.
+  const saved = (f: Fact) => f.type === "owner_answer" && answerTo(business, known, f.question, [lead.name])?.answer.toLowerCase() === f.answer.toLowerCase();
+  const asked = answer.facts.flatMap(({ fact, line }) => (fact.type === "open_question" ? [{ question: fact.question, asked_at: line.sent_at }] : []));
+  await logQuestions(db, business, lead, asked);
+  const rows = answer.facts.filter(({ fact }) => !saved(fact)).map(({ fact, quote, line }) => ({
     conversation_id: talk.id, lead_id: talk.lead_id, message_id: line.id, type: fact.type, fact, quote, said_at: line.sent_at, recorded: answer.recorded,
     status: fact.type === "open_question" ? "auto" as const : "proposed" as const,
   })).filter((r, i, all) => !before.some((b) => sameFact(b, r)) && all.findIndex((x) => sameFact(x, r)) === i);
@@ -237,7 +247,7 @@ const editSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("occasion"), what: z.string().trim().min(1, "Say what it is").max(160), date }),
   z.object({ type: z.literal("lost_signal"), reason: z.enum(LOST_REASONS, "Choose a reason") }),
   z.object({ type: z.literal("complaint"), about: z.string().trim().min(1, "Say what is wrong").max(160) }),
-  z.object({ type: z.literal("owner_answer"), topic: z.enum(ANSWER_TOPICS, "Choose a topic"), answer: z.string().trim().min(1, "Write the answer").max(300) }),
+  z.object({ type: z.literal("owner_answer"), topic: z.enum(ANSWER_TOPICS, "Choose a topic"), question: z.string().trim().min(3, "Write the question it answers").max(200), answer: z.string().trim().min(1, "Write the answer").max(300) }),
 ]);
 export const decisionSchema = z.object({ action: z.enum(["accept", "reject"], "Choose accept or reject"), fact: editSchema.optional() });
 
@@ -267,6 +277,10 @@ export function factText(f: Fact): string {
 async function apply(db: Db, business: Business, lead: Lead, e: Extraction) {
   const fact = e.fact;
   const open = lead.status !== "won" && lead.status !== "lost";
+  if (fact.type === "owner_answer") {
+    await saveAnswer(db, business, { question: fact.question, answer: fact.answer, topic: fact.topic }, { source: "chat", evidence_message_id: e.message_id, names: [lead.name] });
+    return;
+  }
   const at = new Date(e.said_at);
   await db.insert("lead_activities", [{ lead_id: lead.id, type: "note", channel: "whatsapp", body: `${factText(fact)}. From the chat: "${e.quote}"`, detail: { extraction_id: e.id } }]);
   if (!open) return;
@@ -304,15 +318,18 @@ export async function decide(db: Db, business: Business, id: string, { action, f
   return claimed;
 }
 
-export type Suggestion = Pick<Extraction, "id" | "type" | "fact" | "message_id" | "quote" | "said_at" | "status" | "recorded"> & { text: string };
+export type Suggestion = Pick<Extraction, "id" | "type" | "fact" | "message_id" | "quote" | "said_at" | "status" | "recorded"> & { text: string; /** For an open question: what the owner has told others. */ answer: string | null };
 
 /** What a lead's page shows: suggestions to decide, questions still open, and whether a chat waits to be read. */
-export async function leadSuggestions(db: Db, leadId: string) {
-  const [rows, talks] = await Promise.all([
+export async function leadSuggestions(db: Db, business: Business, leadId: string) {
+  const [rows, talks, known] = await Promise.all([
     db.list("extractions", { eq: { lead_id: leadId }, order: { by: "said_at" } }),
     db.list("conversations", { eq: { lead_id: leadId } }),
+    activeAnswers(db),
   ]);
-  const view = (e: Extraction): Suggestion => ({ id: e.id, type: e.type, fact: e.fact, message_id: e.message_id, quote: e.quote, said_at: e.said_at, status: e.status, recorded: e.recorded, text: factText(e.fact) });
+  const view = (e: Extraction): Suggestion => ({ id: e.id, type: e.type, fact: e.fact, message_id: e.message_id, quote: e.quote, said_at: e.said_at, status: e.status, recorded: e.recorded, text: factText(e.fact),
+    answer: e.fact.type === "open_question" ? answerTo(business, known, e.fact.question)?.answer ?? null : null,
+  });
   const unread = talks.filter((t) => t.unread_since);
   const ready = (await Promise.all(unread.map(async (t) => canRead(linesOf(await db.list("messages", { eq: { conversation_id: t.id } }), t.read_until))))).some(Boolean);
   const lastOut = talks.length ? (await db.list("messages", { in: { conversation_id: talks.map((t) => t.id) }, eq: { direction: "out" }, order: { by: "sent_at", ascending: false }, limit: 1 }))[0]?.sent_at ?? "" : "";

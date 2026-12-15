@@ -4,6 +4,8 @@ import { Check, MessageCircleQuestion, Pencil, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { AnswerOnce } from "@/components/app/answer-once";
+import { copyText } from "@/components/app/copy-buttons";
 import { RecordedTag } from "@/components/app/recorded";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +22,7 @@ const EFFECT: Record<Fact["type"], string> = {
   price_quoted: "Sets the order value and moves the lead to Proposal",
   order_confirmed: "Moves the lead to Won",
   lost_signal: "Moves the lead to Lost and keeps the reason",
-  advance_paid: "Adds a note", delivered: "Adds a note", occasion: "Adds a note", complaint: "Adds a note", owner_answer: "Adds a note", open_question: "",
+  advance_paid: "Adds a note", delivered: "Adds a note", occasion: "Adds a note", complaint: "Adds a note", owner_answer: "Saves it as your answer, so AI can tell other customers the same", open_question: "",
 };
 
 function Field({ text, children }: { text: string; children: (id: string) => React.ReactNode }) {
@@ -58,6 +60,7 @@ function Fields({ fact, products }: { fact: Fact; products: string[] }) {
     case "owner_answer": return (
       <>
         <Field text="Topic">{(id) => <NativeSelect id={id} name="topic" defaultValue={fact.topic} className="w-full">{ANSWER_TOPICS.map((t) => <option key={t} value={t}>{label(t)}</option>)}</NativeSelect>}</Field>
+        <Field text="Question">{(id) => <Input id={id} name="question" defaultValue={fact.question} maxLength={200} required />}</Field>
         <Field text="Your answer">{(id) => <Input id={id} name="answer" defaultValue={fact.answer} maxLength={300} required />}</Field>
       </>
     );
@@ -110,7 +113,7 @@ function Row({ item, products, open }: { item: Suggestion; products: string[]; o
             {EDITABLE.has(item.type) && <Button variant="outline" disabled={pending} onClick={() => setEditing(true)} aria-label={`Edit: ${item.text}`}><Pencil /> Edit</Button>}
             <Button variant="ghost" disabled={pending} onClick={() => send({ action: "reject" }, "Rejected. Nothing changed")} aria-label={`Reject: ${item.text}`}><X /> Reject</Button>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">{open ? EFFECT[item.type] : "Adds a note. This lead is closed, so its stage stays the same"}.</p>
+          <p className="mt-2 text-xs text-muted-foreground">{open || item.type === "owner_answer" ? EFFECT[item.type] : "Adds a note. This lead is closed, so its stage stays the same"}.</p>
         </>
       )}
     </li>
@@ -152,7 +155,11 @@ export function FromChat({ leadId, products, open, proposed, questions, unread, 
           {questions.map((q) => (
             <li key={q.id} className="flex gap-3 rounded-md bg-yellow p-3 text-key">
               <MessageCircleQuestion className="mt-0.5 size-5 shrink-0" aria-hidden />
-              <div className="min-w-0"><p className="font-semibold wrap-anywhere">{q.text}</p><p className="mt-1 text-sm"><span lang={langOf(q.quote)} className="wrap-anywhere">&ldquo;{q.quote}&rdquo;</span> on {fullDate(q.said_at)}</p></div>
+              <div className="min-w-0 flex-1"><p className="font-semibold wrap-anywhere">{q.text}</p><p className="mt-1 text-sm"><span lang={langOf(q.quote)} className="wrap-anywhere">&ldquo;{q.quote}&rdquo;</span> on {fullDate(q.said_at)}</p>
+                {q.answer ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-3 text-sm"><p className="min-w-0 flex-1 basis-48"><span className="font-semibold">You tell customers:</span> {q.answer}</p><Button variant="outline" className="bg-white text-key" onClick={async () => { if (await copyText(q.answer!)) toast.success("Copied. Paste it into your reply"); }}>Copy answer</Button></div>
+                ) : q.fact.type === "open_question" && <div className="mt-3"><AnswerOnce question={q.fact.question} after="Saved. You can copy it into your reply" /></div>}
+              </div>
             </li>
           ))}
         </ul>

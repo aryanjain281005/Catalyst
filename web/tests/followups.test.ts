@@ -20,7 +20,7 @@ beforeEach(async () => {
   const store = demoBusinessStore(createDemoStore(now));
   business = (await store.find())!;
   db = store.db(business.id);
-  lead = (await followupBoard(db, now)).quiet.find((l) => l.phone)!;
+  lead = (await followupBoard(db, business, now)).quiet.find((l) => l.phone)!;
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 const draft = (messages: object[] = [message, { ...message, days_from_now: 4 }]) =>
@@ -81,7 +81,7 @@ describe("follow-up sequences", () => {
     await approveSequence(db, id, now);
     await runDue(db, business, later(2));
     expect((await messagesOf(id)).map((m) => m.status)).toEqual(["due", "scheduled"]);
-    expect((await followupBoard(db, later(2))).ready.map((s) => s.id)).toContain(id);
+    expect((await followupBoard(db, business, later(2))).ready.map((s) => s.id)).toContain(id);
     const [first, second] = await messagesOf(id);
     await changeMessage(db, business, first.id, { action: "send", via: "whatsapp_link" }, later(2));
     const detail = (await getLead(db, lead.id, later(2)))!;
@@ -122,7 +122,7 @@ describe("follow-up sequences", () => {
     expect((await messagesOf(id))[1].status).toBe("cancelled");
     expect((await getLead(db, lead.id, now))!.lead.engagement).toBe(0);
     await expect(draft()).rejects.toThrow(/asked not to be contacted/);
-    expect((await followupBoard(db, later(30))).quiet.map((l) => l.id)).not.toContain(lead.id);
+    expect((await followupBoard(db, business, later(30))).quiet.map((l) => l.id)).not.toContain(lead.id);
   });
 
   it("cancel a scheduled message if the lead opted out some other way", async () => {
@@ -237,7 +237,7 @@ describe("sending for real", () => {
 
 describe("demo follow-ups", () => {
   it("include every state, with sent messages on the timeline in order", async () => {
-    const board = await followupBoard(db, now);
+    const board = await followupBoard(db, business, now);
     expect([board.drafts.length, board.running.length]).toEqual([3, 5]);
     expect([board.overdue, board.ready.length]).toEqual([0, 2]);
     for (const s of board.running) for (const m of s.messages.filter((m) => m.status === "sent_mock")) {
@@ -267,9 +267,9 @@ describe("questions only the owner can answer", () => {
   it.each(["Let us know which size you want.", "Come back any time you're ready.", "Still working out which size suits the wall?"])("allows: %s", (text) => expect(check(text)).toBeNull());
 
   it("are kept with the drafts for the owner", async () => {
-    const provider: Provider = { name: "fake", model: () => "fake", available: () => true, complete: async () => JSON.stringify({ messages: [message], open_questions: ["They asked about delivery time"] }) };
+    const provider: Provider = { name: "fake", model: () => "fake", available: () => true, complete: async () => JSON.stringify({ messages: [message], open_questions: ["They asked if you print on cloth"] }) };
     const sequence = await draftFollowups(db, business, { lead_id: lead.id, goal: "Get a reply", channels: ["whatsapp"], count: 1 }, now, [provider]);
-    expect(sequence!.open_questions).toEqual(["They asked about delivery time"]);
+    expect(sequence!.open_questions).toEqual(["They asked if you print on cloth"]);
   });
 });
 

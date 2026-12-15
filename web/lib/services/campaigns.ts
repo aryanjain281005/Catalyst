@@ -8,13 +8,14 @@ import { Refused } from "@/lib/errors";
 import { label, money } from "@/lib/format";
 import { AiUnavailable, generate } from "@/lib/llm";
 import { quantities, unsupported } from "@/lib/llm/numbers";
-import { brandVoice, proseProblem, proseRules } from "@/lib/llm/prose";
+import { brandVoice, proseProblem, proseRules, type Shop } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
 import { campaignCode } from "@/lib/slug";
 import { addDays, catchUp, DAY_MS, indiaDay } from "@/lib/time";
 import { listLeads, type ScoredLead } from "./leads";
 import { briefsSchema, briefTask, toPosterBriefs } from "./posters";
 import { bestTime, PLATFORM_GUIDE, planPosts, variantProblem, variantSchema } from "./posts";
+import { withAnswers } from "./business-facts";
 
 // --- Segments and results -------------------------------------------------
 
@@ -143,7 +144,7 @@ export function restatesFilter(insight: string, { name, filter }: Pick<Segment, 
 
 export const postCount = (platforms: number) => Math.min(6, Math.max(3, platforms * 2));
 
-export function checkCampaign({ posts, email, ad }: AgentOutput["writer"], run: CampaignRun["input"], business: Business): string | null {
+export function checkCampaign({ posts, email, ad }: AgentOutput["writer"], run: CampaignRun["input"], business: Shop): string | null {
   const count = postCount(run.platforms.length);
   if (posts.length !== count) return `Write exactly ${count} posts, not ${posts.length}.`;
   const missing = run.platforms.find((p) => !posts.some((x) => x.platform === p));
@@ -250,12 +251,13 @@ const latest = <A extends Agent>(steps: AiGeneration[], agent: A) => {
 };
 
 /** Runs the next agent and saves its answer. Each call is one step, so a failed step can be retried alone. */
-export async function nextStep(db: Db, business: Business, id: string, now = new Date(), providers?: Provider[]): Promise<CampaignRun | null> {
+export async function nextStep(db: Db, profile: Business, id: string, now = new Date(), providers?: Provider[]): Promise<CampaignRun | null> {
   const view = await getRun(db, id);
   if (!view) return null;
   const { run, segment, steps } = view;
   if (run.current_step === "done") return run;
   if (!segment) throw new Refused("This run's segment was deleted. Start a new campaign.");
+  const business = await withAnswers(db, profile);
   const step = run.current_step;
   const { goal, budget, days, platforms } = run.input;
   const ask = async <A extends Agent>(agent: A, role: string, prompt: unknown, check?: (v: AgentOutput[A]) => string | null) =>

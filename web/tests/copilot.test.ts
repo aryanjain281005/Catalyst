@@ -64,7 +64,7 @@ describe("copilot", () => {
       if (lead.phone) expect(told).not.toContain(lead.phone);
       expect(told).not.toContain(lead.name);
     }
-    const [turn] = await getThread(db, thread_id);
+    const [turn] = await getThread(db, business, thread_id);
     expect(turn).toMatchObject({ question: "Who first?", answer: "Start with the first one.", steps: [{ ok: true, card: { type: "leads" } }] });
     expect(await listThreads(db)).toEqual([{ id: thread_id, title: "Who first?" }]);
   });
@@ -137,7 +137,7 @@ describe("copilot", () => {
     expect(loop.chat).toHaveBeenCalledTimes(6);
     expect((await ask("Hello?", model(new Error("down")))).at(-1)).toMatchObject({ type: "failed", kept: false, text: expect.stringMatching(/busy/) });
     // The lookups stay. The question that led to nothing is gone, so the next one isn't answered together with it.
-    expect((await getThread(db, thread_id)).map((t) => [t.question, t.steps.length, t.answer])).toEqual([["Loop", 6, ""]]);
+    expect((await getThread(db, business, thread_id)).map((t) => [t.question, t.steps.length, t.answer])).toEqual([["Loop", 6, ""]]);
     const next = model(say("Hi."));
     await ask("Hi", next);
     expect(next.seen[0].messages.filter((x) => x.role === "user").map((x) => x.text)).toEqual(["Loop", "Hi"]);

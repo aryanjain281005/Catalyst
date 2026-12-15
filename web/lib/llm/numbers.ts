@@ -6,7 +6,7 @@ export type Quantity = { value: number; unit: string; text: string };
 const WORDS = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 const SPELLED = new RegExp(String.raw`\b(${WORDS.join("|")})\b`, "gi");
 /** "Rs. 299" and "INR 299" read as "₹299", and "two leads" as "2 leads". */
-const even = (text: string) => fold(text).replace(/(?<![\p{L}\p{M}])(?:rs\.?|inr|रु\.?|रुपये|रुपए)\s*(?=\d)/giu, "₹").replace(SPELLED, (w) => String(WORDS.indexOf(w.toLowerCase()) + 2));
+export const even = (text: string) => fold(text).replace(/(?<![\p{L}\p{M}])(?:rs\.?|inr|रु\.?|रुपये|रुपए)\s*(?=\d)/giu, "₹").replace(SPELLED, (w) => String(WORDS.indexOf(w.toLowerCase()) + 2));
 
 // Digits inside a code, such as A3 or F2, are not quantities.
 const NUMBER = /(?<![\p{L}\d]|[\d][.,])(\d[\d,]*(?:\.\d+)?)/gu;

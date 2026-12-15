@@ -3,6 +3,7 @@
 import { BriefcaseBusiness, Camera, Mail, MessageCircle, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { AnswerOnce } from "@/components/app/answer-once";
 import { copyText } from "@/components/app/copy-buttons";
 import { RecordedTag, usePlayback } from "@/components/app/recorded";
 import { useAction } from "@/components/app/use-action";
@@ -60,9 +61,9 @@ export function SequenceCard({ sequence, showLead = true }: { sequence: Sequence
       </header>
       {sequence.status === "draft" && sequence.open_questions.length > 0 && (
         <div className="mx-5 mt-4 rounded-lg bg-yellow px-4 py-3 text-key sm:mx-6">
-          <p className="font-semibold">Answer before you send</p>
-          <ul className="mt-1 list-disc pl-5 text-sm">{sequence.open_questions.map((q) => <li key={q}>{q}</li>)}</ul>
-          <p className="mt-1 text-sm">The AI left this out because it didn&rsquo;t know. Edit a message to add your answer.</p>
+          <p className="font-semibold">Answer once</p>
+          <p className="mt-1 text-sm">The AI left this out because it didn&rsquo;t know. Save your answer, and every later draft can use it.</p>
+          <ul className="mt-3 grid gap-4">{sequence.open_questions.map((q) => <li key={q}><AnswerOnce question={q} after={`Saved. Draft again to use it for ${sequence.lead.name}.`} /></li>)}</ul>
         </div>
       )}
       <ol className="px-5 py-5 sm:px-6">

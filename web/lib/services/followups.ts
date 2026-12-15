@@ -1,15 +1,18 @@
 import { z } from "zod";
 import type { Db } from "@/lib/data/provider";
-import type { Business, FollowupMessage, Lead, Sequence } from "@/lib/data/types";
+import type { Business, BusinessFact, FollowupMessage, Lead, Sequence } from "@/lib/data/types";
 import { mailer, type Mailer } from "@/lib/email";
 import { Refused } from "@/lib/errors";
 import { generate } from "@/lib/llm";
+import { answersRule } from "@/lib/llm/answers";
 import { quantities } from "@/lib/llm/numbers";
 import { languageRule, stallsInHindi } from "@/lib/llm/language";
 import { proseProblem, proseRules, type ProseRules } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
 import { isSent, isWaiting } from "@/lib/status";
 import { catchUp, DAY_MS, indiaTime } from "@/lib/time";
+import { activeAnswers, answerTo, logQuestions, withAnswers } from "./business-facts";
+import { leadSuggestions } from "./extraction";
 import { CHANNELS, LENGTH, testedMessage, type Channel } from "./message-tests";
 import { getLead, leadFacts, listLeads, type LeadDetail, type ScoredLead } from "./leads";
 
@@ -82,10 +85,12 @@ const openSequences = async (db: Db, leadId: string) =>
   db.list("sequences", { eq: { lead_id: leadId }, in: { status: ["draft", "active"] } });
 
 /** Writes a sequence for one lead as drafts. Nothing is scheduled until a person approves it. */
-export async function draftFollowups(db: Db, business: Business, input: z.infer<typeof draftSchema>, now = new Date(), providers?: Provider[]) {
+export async function draftFollowups(db: Db, profile: Business, input: z.infer<typeof draftSchema>, now = new Date(), providers?: Provider[]) {
   const detail = await getLead(db, input.lead_id, now);
   if (!detail) return null;
+  const business = await withAnswers(db, profile);
   const { lead, engaged } = detail;
+  const asked = (await leadSuggestions(db, business, lead.id)).questions.map((q) => (q.fact.type === "open_question" ? q.fact.question : ""));
   if (engaged.optedOut) throw new Refused(`${lead.name} asked not to be contacted.`);
   const reachable = input.channels.filter((c) => c === "email" ? lead.email && !lead.do_not_email : c === "whatsapp" ? lead.phone : c === "instagram" ? lead.instagram : true);
   if (reachable.length === 0) throw new Refused(`${lead.name} can't be reached on ${input.channels.join(" or ")}. Choose another channel.`);
@@ -95,6 +100,8 @@ export async function draftFollowups(db: Db, business: Business, input: z.infer<
   const language = lead.language ?? business.language;
   /** A message that is being tested keeps its own words. The AI writes the others around it. */
   const fixed = await testedMessage(db, lead, { goal: input.goal, count: input.count, channels: reachable, language });
+  /** A question the owner has answered before belongs in a message, not back on the owner's list. */
+  const known = (q: string) => answerTo(business, business.answers as BusinessFact[], q, [lead.name]);
   const withFixed = (messages: Draft) => messages.map((m, i) => (fixed && i + 1 === fixed.step ? { ...m, channel: fixed.channel, subject: fixed.subject, body: fixed.body } : m));
   const { value: { messages: written, open_questions }, recorded } = await generate(db, {
     sample: business.is_demo, kind: "followup_sequence",
@@ -111,7 +118,9 @@ export async function draftFollowups(db: Db, business: Business, input: z.infer<
       "Each message needs its own reason to exist. Build on what the lead actually did, and end with one easy question or next step.",
       "The last message should make it easy to say no. Never guilt-trip, invent urgency or fake scarcity.",
       "Use only the facts and prices given. Never invent discounts, offers, deadlines, delivery times, links or names. Never promise an answer, details or an update later.",
-      "If the lead asked something the facts don't answer, leave it out of the messages and add it to open_questions for the owner. Only list what the lead really asked.",
+      answersRule(business.answers),
+      business.answers!.length > 0 && "If the lead asked something a verified fact answers, answer it in the first message.",
+      "If the lead asked something neither the facts nor the verified facts answer, leave it out of the messages and add it to open_questions for the owner. Only list what the lead really asked.",
       "You may give a total only if the lead told us a quantity: list price times that quantity.",
       "WhatsApp, Instagram and LinkedIn: 1 to 3 short sentences. Email: under 120 words, with a specific subject, signed with the business name.",
       languageRule(language),
@@ -123,17 +132,20 @@ export async function draftFollowups(db: Db, business: Business, input: z.infer<
       `Write ${input.count} messages using only these channels: ${reachable.join(", ")}.`,
       fixed && `Message ${fixed.step} is already written and goes out on ${fixed.channel} as it is. Copy it, and make the others fit around it:\n${fixed.body}`,
       `Products and prices in rupees:\n${JSON.stringify(business.products)}`,
+      asked.length > 0 && `Questions the lead asked in chat that nobody has answered yet:\n${JSON.stringify(asked)}`,
       `Facts about the lead:\n${JSON.stringify(leadFacts(detail, now), null, 2)}`,
     ].filter(Boolean).join("\n\n"),
-    check: ({ messages }) => checkDraft(messages, {
+    salvage: (v) => ({ value: { ...v, open_questions: v.open_questions.filter((q) => !known(q)) }, reasons: v.open_questions.filter(known).map((q) => `The question "${q}" is already in the owner's saved answers.`) }),
+    check: ({ messages, open_questions }) => checkDraft(messages, {
       ...proseRules(business, language), channels: reachable, count: input.count, prices: allowedPrices(business, detail), fixed: fixed?.step,
-    }),
+    }) ?? open_questions.flatMap((q) => (known(q) ? [`The owner has already answered "${q}": ${known(q)!.answer} Say that in a message, and take the question off the list.`] : []))[0] ?? null,
   }, providers);
 
   const messages = withFixed(written);
   // Only now replace an older draft, so a failed attempt never loses it.
   for (const old of open) await removeSequence(db, old.id);
   const times = planTimes(messages, now);
+  await logQuestions(db, business, lead, open_questions.map((question) => ({ question, asked_at: now.toISOString() })));
   const [sequence] = await db.insert("sequences", [{ lead_id: lead.id, campaign_id: lead.campaign_id, goal: input.goal, open_questions }]);
   await db.insert("followup_messages", messages.map((m, i) => ({
     sequence_id: sequence.id, lead_id: lead.id, step: i + 1, channel: m.channel, subject: m.channel === "email" ? m.subject : null,
@@ -152,12 +164,16 @@ async function removeSequence(db: Db, id: string) {
 
 const byStep = (messages: FollowupMessage[]) => messages.sort((a, b) => a.step - b.step);
 
-export async function leadFollowups(db: Db, lead: Lead): Promise<SequenceView[]> {
-  const [sequences, messages] = await Promise.all([
+/** Questions on a draft that still need the owner. One answered since, for anyone, is gone. */
+const stillOpen = (business: Business, answers: BusinessFact[], s: Sequence, lead: Pick<Lead, "name">) => s.open_questions.filter((q) => !answerTo(business, answers, q, [lead.name]));
+
+export async function leadFollowups(db: Db, business: Business, lead: Lead): Promise<SequenceView[]> {
+  const [answers, sequences, messages] = await Promise.all([
+    activeAnswers(db),
     db.list("sequences", { eq: { lead_id: lead.id }, order: { by: "created_at", ascending: false } }),
     db.list("followup_messages", { eq: { lead_id: lead.id } }),
   ]);
-  return sequences.map((s) => ({ ...s, lead, messages: byStep(messages.filter((m) => m.sequence_id === s.id)) }));
+  return sequences.map((s) => ({ ...s, lead, open_questions: stillOpen(business, answers, s, lead), messages: byStep(messages.filter((m) => m.sequence_id === s.id)) }));
 }
 
 const QUIET_DAYS = 3;
@@ -172,8 +188,9 @@ export function quietLeads(leads: ScoredLead[], sequences: Sequence[], now: Date
 }
 
 /** Everything the follow-ups page shows, including who has gone quiet. */
-export async function followupBoard(db: Db, now = new Date()) {
-  const [leads, sequences, messages] = await Promise.all([
+export async function followupBoard(db: Db, business: Business, now = new Date()) {
+  const [answers, leads, sequences, messages] = await Promise.all([
+    activeAnswers(db),
     listLeads(db, now),
     db.list("sequences", { order: { by: "created_at", ascending: false } }),
     db.list("followup_messages"),
@@ -182,7 +199,7 @@ export async function followupBoard(db: Db, now = new Date()) {
   const bySequence = Map.groupBy(messages, (m) => m.sequence_id);
   const views = sequences.flatMap((s): SequenceView[] => {
     const lead = leadById.get(s.lead_id);
-    return lead ? [{ ...s, lead, messages: byStep(bySequence.get(s.id) ?? []) }] : [];
+    return lead ? [{ ...s, lead, open_questions: stillOpen(business, answers, s, lead), messages: byStep(bySequence.get(s.id) ?? []) }] : [];
   });
   const quiet = quietLeads(leads, sequences, now);
   return {

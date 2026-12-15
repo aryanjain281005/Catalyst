@@ -26,12 +26,12 @@ export type Card =
   | { type: "followups"; sequences: SequenceView[] }
   | (Extract<StoredCard, { type: "campaign" }> & { run_id: string | null });
 
-export async function showCard(db: Db, card: StoredCard, since: string): Promise<Card> {
+export async function showCard(db: Db, business: Business, card: StoredCard, since: string): Promise<Card> {
   if (card.type === "followups") {
     const found = await Promise.all(card.ids.map(async (id) => {
       const sequence = await db.get("sequences", id);
       const lead = sequence && (await db.get("leads", sequence.lead_id));
-      return lead ? (await leadFollowups(db, lead)).filter((s) => s.id === id) : [];
+      return lead ? (await leadFollowups(db, business, lead)).filter((s) => s.id === id) : [];
     }));
     return { type: "followups", sequences: found.flat() };
   }
@@ -119,11 +119,11 @@ export const TOOLS: Record<string, Tool> = {
     description: "Everything known about one lead: scores and why, recent activity, how to reach them, and their follow-ups.",
     schema: z.object({ lead_id: refSchema }),
     label: () => "Reading the lead's history",
-    async run({ db, now }, { lead_id }) {
+    async run({ db, business, now }, { lead_id }) {
       const lead = byRef(await db.list("leads"), lead_id);
       const detail = lead && (await getLead(db, lead.id, now));
       if (!detail) throw new Refused("There is no lead with that id. Search for the lead first.");
-      const followups = (await leadFollowups(db, detail.lead)).map((s) => ({
+      const followups = (await leadFollowups(db, business, detail.lead)).map((s) => ({
         id: ref(s.id), goal: s.goal, status: s.status,
         messages: s.messages.map((m) => `${m.channel}, ${m.status}${m.scheduled_at ? `, ${when(m.scheduled_at)}` : ""}`),
       }));

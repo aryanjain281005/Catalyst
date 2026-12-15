@@ -321,6 +321,24 @@ describe("saving a chat", () => {
     await as("authenticated", A, "delete from chat_imports");
   });
 
+  it("keeps saved answers and open questions private, and frees the question when its answer goes", async () => {
+    const { lead_id } = await save(A, plan(first, 7));
+    const business = await shop(A);
+    const [{ id }] = await as<{ id: string }>("authenticated", A, `insert into business_facts (business_id, topic, question, answer, normalized) values ('${business}', 'other', 'Test?', 'Yes', 'test') returning id`);
+    await as("authenticated", A, `insert into open_question_log (business_id, lead_id, question, normalized, answered_fact_id, asked_at) values ('${business}', '${lead_id}', 'Test?', 'test', '${id}', now())`);
+    for (const table of ["business_facts", "open_question_log"]) {
+      expect(JSON.stringify(await as("authenticated", B, `select * from ${table}`))).not.toContain(business);
+      await expect(as("anon", null, `select * from ${table}`)).rejects.toThrow(/permission denied/);
+    }
+    await expect(as("authenticated", B, `insert into business_facts (business_id, topic, question, answer, normalized) values ('${business}', 'other', 'x', 'x', 'x')`)).rejects.toThrow(/row-level security/);
+    await expect(as("authenticated", B, `insert into open_question_log (business_id, lead_id, question, normalized, asked_at) values ('${await shop(B)}', '${lead_id}', 'x', 'x', now())`)).rejects.toThrow(/foreign key/);
+    await as("authenticated", A, `delete from business_facts where id = '${id}'`);
+    expect(await as("authenticated", A, "select answered_fact_id from open_question_log where normalized = 'test'")).toEqual([{ answered_fact_id: null }]);
+    await as("authenticated", A, "delete from leads where name = 'Asha'");
+    expect(await as("authenticated", A, "select * from open_question_log where normalized = 'test'")).toEqual([]);
+    await as("authenticated", A, "delete from chat_imports");
+  });
+
   it("saves everything or nothing", async () => {
     const good = plan(first, 4);
     const broken = { ...good, messages: good.messages.map((m, i) => (i === 3 ? { ...m, direction: "sideways" as never } : m)) };

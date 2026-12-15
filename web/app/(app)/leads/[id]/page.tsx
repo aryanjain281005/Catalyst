@@ -37,7 +37,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const detail = await getLead(db, (await params).id);
   if (!detail) notFound();
   const { lead, score, own, engaged, activities } = detail;
-  const [sequences, campaigns, chats, read] = await Promise.all([leadFollowups(db, lead), campaignChoices(db), leadChats(db, lead.id), leadSuggestions(db, lead.id)]);
+  const [sequences, campaigns, chats, read] = await Promise.all([leadFollowups(db, business, lead), campaignChoices(db), leadChats(db, lead.id), leadSuggestions(db, business, lead.id)]);
   const current = sequences.find((s) => s.status === "active") ?? sequences.find((s) => s.status === "draft");
   const explainable = canAnswer("lead_explanation", null, lead.name);
   const strongest = Math.max(1, ...[...(score?.contributions ?? []), ...(own?.contributions ?? [])].map((c) => Math.abs(c.impact)));

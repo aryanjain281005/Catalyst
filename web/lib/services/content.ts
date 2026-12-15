@@ -6,6 +6,7 @@ import { brandVoice, proseProblem, proseRules } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
 import { isPosted } from "@/lib/status";
 import { PLATFORM_GUIDE, planPosts, variantProblem, variantSchema } from "./posts";
+import { withAnswers } from "./business-facts";
 
 export const CONTENT_TYPES = ["social", "email", "blog", "ad"] as const;
 
@@ -25,7 +26,8 @@ const LONG = {
 };
 
 /** Writes one piece of content, or one idea adapted to each chosen platform. Everything is saved as a draft. */
-export async function createContent(db: Db, business: Business, request: z.output<typeof contentRequestSchema>, now = new Date(), providers?: Provider[]) {
+export async function createContent(db: Db, profile: Business, request: z.output<typeof contentRequestSchema>, now = new Date(), providers?: Provider[]) {
+  const business = await withAnswers(db, profile);
   const campaign = request.campaign_id ? await db.get("campaigns", request.campaign_id) : null;
   const campaign_id = campaign?.id ?? null;
   const platforms = [...new Set(request.platforms)].sort();

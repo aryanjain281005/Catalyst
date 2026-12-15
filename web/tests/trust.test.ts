@@ -39,7 +39,7 @@ describe("AI checks", () => {
   });
 
   it.each([
-    ["Only ₹1", "Prices nobody set"], ["Free shipping", "Discounts or free offers"], ["Yours in 2 days", "Promised times"], ["Data shows it works", "Claims without proof"],
+    ["Only ₹1", "Prices nobody set"], ["Free shipping", "Discounts or free offers"], ["Yours in 2 days", "Promises not in your saved answers"], ["Data shows it works", "Claims without proof"],
     ["We noticed you", "Claims without proof"], ["See www.x.com", "Placeholders and links"], ["Hi [name]", "Placeholders and links"],
   ])("sort \"%s\" under %s", (text, type) => expect(typeOf(proseProblem(text, { prices: [] })!)).toBe(type));
   it("put the rest under one name", () => expect(typeOf("Write exactly 3 posts, not 2.")).toBe(OTHER));

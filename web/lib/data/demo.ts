@@ -22,6 +22,8 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
   conversations: () => ({ channel: "whatsapp", first_at: null, last_at: null, last_in_at: null, unread_since: null, read_until: null }),
   messages: () => ({ import_id: null, sender_label: "", original: null, kind: "text", time_known: true }),
   extractions: () => ({ message_id: null, status: "proposed", recorded: false, decided_at: null }),
+  business_facts: () => ({ source: "owner", evidence_message_id: null, status: "active", updated_at: new Date().toISOString() }),
+  open_question_log: () => ({ answered_fact_id: null }),
   lead_scores: () => ({ basis: "website_and_source", contributions: [], reason: null, next_best_action: null, recorded: false }),
   fit_models: () => ({}),
   insights: () => ({ recorded: false }),
@@ -80,7 +82,7 @@ export function demoBusinessStore(store: Store): BusinessStore {
 
 /** What the database does to rows that point at a removed one, see the foreign keys in supabase/schemas/01_tables.sql. */
 const ON_REMOVE: { [T in TableName]?: { gone?: TableName[]; emptied?: TableName[]; key: string } } = {
-  leads: { key: "lead_id", gone: ["lead_scores", "lead_activities", "sequences", "followup_messages", "conversations", "extractions"] },
+  leads: { key: "lead_id", gone: ["lead_scores", "lead_activities", "sequences", "followup_messages", "conversations", "extractions", "open_question_log"] },
   conversations: { key: "conversation_id", gone: ["messages", "extractions"] },
   sequences: { key: "sequence_id", gone: ["followup_messages"] },
   message_tests: { key: "test_id", emptied: ["followup_messages"] },
@@ -88,6 +90,7 @@ const ON_REMOVE: { [T in TableName]?: { gone?: TableName[]; emptied?: TableName[
   content_items: { key: "content_item_id", emptied: ["social_posts"] },
   segments: { key: "segment_id", emptied: ["campaigns", "campaign_runs"] },
   campaign_runs: { key: "run_id", emptied: ["ai_generations"] },
+  business_facts: { key: "answered_fact_id", emptied: ["open_question_log"] },
 };
 
 function demoDb({ business, data }: Store): Db {
@@ -97,6 +100,7 @@ function demoDb({ business, data }: Store): Db {
     const ids = new Set(data.messages.filter(gone).map((m) => m.id));
     data.messages = data.messages.filter((m) => !ids.has(m.id));
     for (const e of data.extractions) if (e.message_id && ids.has(e.message_id)) e.message_id = null;
+    for (const f of data.business_facts) if (f.evidence_message_id && ids.has(f.evidence_message_id)) f.evidence_message_id = null;
   };
   /** When a chat began, ended, and when the customer last wrote. */
   const measure = (talk: Conversation) => {

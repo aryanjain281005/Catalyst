@@ -9,6 +9,7 @@ import type { Provider } from "@/lib/llm/providers";
 import { ENOUGH, fill, GOALS } from "@/lib/outreach";
 import { chanceBetter } from "@/lib/scoring/chance";
 import { isSent } from "@/lib/status";
+import { withAnswers } from "./business-facts";
 
 /** Two versions of one follow-up message. Leads are split evenly, and replies decide. */
 
@@ -113,7 +114,8 @@ export async function deleteTest(db: Db, id: string) {
 
 export const versionsSchema = z.object(about);
 /** Two versions that try different ideas, so the result teaches something. */
-export async function writeVersions(db: Db, business: Business, { goal, step, channel }: z.output<typeof versionsSchema>, providers?: Provider[]) {
+export async function writeVersions(db: Db, profile: Business, { goal, step, channel }: z.output<typeof versionsSchema>, providers?: Provider[]) {
+  const business = await withAnswers(db, profile);
   const language = business.language;
   const piece = z.object({ idea: z.string().min(1).max(80).describe("What this version tries, in plain English"), subject: z.string().max(90).describe("Email subject. Empty for the others."), body: z.string().min(1).max(900) });
   const { value, recorded } = await generate(db, {

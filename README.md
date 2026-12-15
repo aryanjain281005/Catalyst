@@ -37,7 +37,7 @@ Without a key, start with the summary. It is recorded for the untouched sample d
 
 | Feature | In the app |
 |---|---|
-| Lead management | Table and drag-and-drop board, enquiry form with QR code, WhatsApp chat import with the whole conversation on the lead, requests, prices and promises read from chats with the customer's own words as proof, leads from pasted WhatsApp and Instagram chats, CSV import and export, duplicate detection, record page with timeline |
+| Lead management | Table and drag-and-drop board, enquiry form with QR code, WhatsApp chat import with the whole conversation on the lead, requests, prices and promises read from chats with the customer's own words as proof, answers saved once and reused by every AI writer, leads from pasted WhatsApp and Instagram chats, CSV import and export, duplicate detection, record page with timeline |
 | AI lead scoring | Fit from a trained model that also learns from your own wins and losses, Engagement from recent actions, Priority from both, with reasons |
 | Follow-up assistant | AI plans across WhatsApp, email, Instagram and LinkedIn. Approve, edit, send, log replies, and test two versions of a message |
 | Content assistant | Posts, emails, blog posts and ads in the brand's voice, in English, Hindi or Hinglish |

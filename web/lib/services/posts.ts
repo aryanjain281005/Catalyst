@@ -5,10 +5,11 @@ import { Refused } from "@/lib/errors";
 import { label } from "@/lib/format";
 import { generate } from "@/lib/llm";
 import { languageOf } from "@/lib/llm/language";
-import { brandVoice, proseProblem, proseRules } from "@/lib/llm/prose";
+import { brandVoice, proseProblem, proseRules, type Shop } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
 import { isPosted } from "@/lib/status";
 import { fromIndiaInput, indiaTime, toIndiaInput } from "@/lib/time";
+import { withAnswers } from "./business-facts";
 
 /** Caption limits we hold the AI to. X counts hashtags too; the rest are well inside each platform's own limit. */
 export const CAPTION_LIMIT: Record<Platform, number> = { instagram: 600, facebook: 600, linkedin: 900, x: 280 };
@@ -22,7 +23,7 @@ export const variantSchema = z.object({
 });
 type Variant = z.infer<typeof variantSchema>;
 
-export function variantProblem(v: Variant, business: Business, language: Language = business.language): string | null {
+export function variantProblem(v: Variant, business: Shop, language: Language = business.language): string | null {
   if (captionLength(v) > CAPTION_LIMIT[v.platform]) return `is ${captionLength(v)} characters. Keep ${v.platform} under ${CAPTION_LIMIT[v.platform]}${v.platform === "x" ? ", hashtags included" : ""}.`;
   if (v.hashtags.some((h) => !/^#[\p{L}\p{M}\p{N}_]+$/u.test(h))) return "has a badly formed hashtag. Use one word starting with #.";
   if (/#[\p{L}\p{N}_]/u.test(v.caption)) return "has hashtags inside the caption. Put them in the hashtags list only.";
@@ -154,9 +155,10 @@ export async function changePost(db: Db, id: string, change: z.infer<typeof post
 export const TWEAKS = { shorter: "Make it shorter.", punchier: "Give it a stronger first line.", question: "End with a question people will want to answer.", clearer: "Make it plainer and easier to understand." } as const;
 export const suggestSchema = z.object({ caption: z.string().trim().min(1, "Write a caption first").max(3000), tweak: z.enum(Object.keys(TWEAKS) as (keyof typeof TWEAKS)[]) });
 
-export async function suggestCaptions(db: Db, business: Business, id: string, { caption, tweak }: z.infer<typeof suggestSchema>, providers?: Provider[]) {
+export async function suggestCaptions(db: Db, profile: Business, id: string, { caption, tweak }: z.infer<typeof suggestSchema>, providers?: Provider[]) {
   const post = await db.get("social_posts", id);
   if (!post) return null;
+  const business = await withAnswers(db, profile);
   // A rewrite stays in the language the caption is in.
   const language = languageOf(caption);
   const { value: { captions }, recorded } = await generate(db, {

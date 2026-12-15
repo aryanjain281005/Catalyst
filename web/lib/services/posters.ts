@@ -4,7 +4,7 @@ import type { Business, PosterBrief, SocialPost } from "@/lib/data/types";
 import { Refused } from "@/lib/errors";
 import { generate } from "@/lib/llm";
 import { languageOf, languageRule } from "@/lib/llm/language";
-import { proseProblem, proseRules } from "@/lib/llm/prose";
+import { proseProblem, proseRules, type Shop } from "@/lib/llm/prose";
 import type { Provider } from "@/lib/llm/providers";
 
 /** Notes for whoever makes the picture: the owner, a designer or a design app. We don't make images. */
@@ -28,7 +28,7 @@ type Briefs = z.infer<typeof briefsSchema>["briefs"];
 
 const FAMOUS = /\b(disney|marvel|pokemon|pokémon|naruto|batman|spider-?man|barbie|harry potter|bollywood stars?|celebrit(y|ies)|nike|adidas|netflix)\b/i;
 
-export function checkBriefs(briefs: Briefs, posts: Ask[], business: Business): string | null {
+export function checkBriefs(briefs: Briefs, posts: Ask[], business: Shop): string | null {
   if (briefs.map((b) => b.post).toSorted((a, b) => a - b).join() !== posts.map((_, i) => i + 1).join()) return `Write exactly one brief for each post, numbered 1 to ${posts.length}.`;
   for (const b of briefs) {
     const wrong = (problem: string) => `The brief for post ${b.post} ${problem}`;
@@ -45,7 +45,7 @@ export function checkBriefs(briefs: Briefs, posts: Ask[], business: Business): s
 }
 
 /** The question for a set of posts. The campaign's designer and the post editor ask the same one. */
-export const briefTask = (business: Business, posts: Ask[]) => {
+export const briefTask = (business: Shop, posts: Ask[]) => {
   const languages = [...new Set(posts.map((p) => languageOf(p.caption)))].filter((l) => l !== "english");
   return {
     schema: briefsSchema,

@@ -74,3 +74,18 @@ test("a WhatsApp export becomes a lead with its conversation, once", async ({ pa
   await found.getByRole("button", { name: /^Accept: Wants/ }).click();
   await expect(page.locator("dl").first()).toContainText("Framed poster");
 });
+
+test("an answer saved once is listed, and its question stops waiting", async ({ page }) => {
+  await page.goto("/profile");
+  if (page.url().includes("/login")) {
+    await page.getByRole("button", { name: "Open the demo" }).click();
+    await page.waitForURL(/\/dashboard/, { timeout: 30_000 });
+    await page.goto("/profile");
+  }
+  const answers = page.getByRole("region", { name: "What you tell customers" });
+  const question = "Is there a discount for ordering more?";
+  await answers.getByRole("textbox", { name: question }).fill("50 prints are ₹4,999");
+  await answers.getByRole("button", { name: "Save answer" }).click();
+  await expect(answers.getByRole("button", { name: `Stop using: ${question}` })).toBeVisible();
+  await expect(answers.getByRole("textbox", { name: question })).toHaveCount(0);
+});

@@ -13,11 +13,11 @@ export const metadata: Metadata = { title: "Copilot" };
 const uuid = (value: unknown) => (z.uuid().safeParse(value).success ? (value as string) : null);
 
 export default async function CopilotPage({ searchParams }: PageProps<"/copilot">) {
-  const { db } = await requireContext();
+  const { db, business } = await requireContext();
   const params = await searchParams;
   const thread = uuid(params.thread);
   const lead_id = uuid(params.lead);
-  const [turns, threads, lead] = await Promise.all([thread ? getThread(db, thread) : [], listThreads(db), lead_id ? db.get("leads", lead_id) : null]);
+  const [turns, threads, lead] = await Promise.all([thread ? getThread(db, business, thread) : [], listThreads(db), lead_id ? db.get("leads", lead_id) : null]);
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_15rem] xl:gap-10">
       <div className="min-w-0">
