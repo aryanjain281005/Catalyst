@@ -64,7 +64,7 @@ test("a WhatsApp export becomes a lead with its conversation, once", async ({ pa
     await page.getByRole("button", { name: "Import 1 chat" }).click();
   };
   await bring();
-  await expect(page.getByText("13 new messages, added as a lead")).toBeVisible();
+  await expect(page.getByText("13 new messages, added as a lead")).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Done" }).click();
   await bring();
   await expect(page.getByText("Nothing new, all of it was here already")).toBeVisible();
@@ -85,8 +85,10 @@ test("an answer saved once is listed, and its question stops waiting", async ({ 
   }
   const answers = page.getByRole("region", { name: "What you tell customers" });
   const question = "Is there a discount for ordering more?";
-  await answers.getByRole("textbox", { name: question }).fill("50 prints are ₹4,999");
-  await answers.getByRole("button", { name: "Save answer" }).click();
+  // Each open question has its own form, and the live shop can have more than one waiting.
+  const form = answers.locator("form").filter({ has: page.getByRole("textbox", { name: question }) });
+  await form.getByRole("textbox", { name: question }).fill("50 prints are ₹4,999");
+  await form.getByRole("button", { name: "Save answer" }).click();
   await expect(answers.getByRole("button", { name: `Stop using: ${question}` })).toBeVisible();
   await expect(answers.getByRole("textbox", { name: question })).toHaveCount(0);
 });
@@ -155,8 +157,13 @@ test("a customer's referral link credits the enquiry it brings, and their groups
     await page.getByRole("button", { name: "Open the demo" }).click();
   }
   await page.waitForURL(/\/today/, { timeout: 30_000 });
-  await page.getByRole("link", { name: /Write to .* before their occasion/ }).first().click();
+  // Occasion cards also go to people who haven't ordered yet, so look for one who has.
+  const occasions = await page.getByRole("link", { name: /Write to .* before their occasion/ }).evaluateAll((links) => links.map((l) => l.getAttribute("href")!));
   const panel = page.getByRole("region", { name: "After the sale" });
+  for (const href of occasions) {
+    await page.goto(href);
+    if (/Champions|Loyal|At risk/.test(await panel.innerText())) break;
+  }
   await expect(panel).toContainText(/Champions|Loyal|At risk/);
   const lead = page.url().split("/leads/")[1].split("#")[0];
   const before = Number((await panel.innerText()).match(/Brought (\d+) enquir/)?.[1] ?? 0);

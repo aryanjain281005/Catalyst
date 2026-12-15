@@ -221,11 +221,15 @@ export async function readDue(db: Db, business: Business, now = new Date(), prov
   if (!due.some((talk) => talk.unread_since)) return 0;
   const today = await db.list("ai_generations", { eq: { kind: "chat_facts" }, gte: { created_at: new Date(now.getTime() - DAY_MS).toISOString() } });
   const left = READS_PER_DAY - today.filter((g) => g.provider !== "recorded").length;
+  // Every guest gets the same invented chats. Reading each copy live, unasked, would spend the free AI
+  // limits that real owners share, so the sample's chats are read in the background from the
+  // recordings only. A visitor who presses Read the chat still gets a live reading.
+  const using = business.is_demo ? [] : providers;
   let read = 0;
   for (const talk of due.slice(0, Math.max(0, left))) {
     if (!talk.unread_since) continue;
     try {
-      await readConversation(db, business, talk, now, providers);
+      await readConversation(db, business, talk, now, using);
       read++;
     } catch (error) {
       if (!(error instanceof AiUnavailable)) throw error;

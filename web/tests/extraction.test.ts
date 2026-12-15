@@ -150,6 +150,17 @@ describe("reading a chat", () => {
     expect(await read(lead, ai([want()]), at)).toEqual({ read: 1, found: 1 });
   });
 
+  it("never spends live AI in the background on the sample business, but its owner can still ask", async () => {
+    business = { ...business, is_demo: true };
+    const lead = await add();
+    const at = new Date(now.getTime() + 5 * 60_000);
+    const background = ai([want()]);
+    expect(await readDue(db, business, at, [background])).toBe(0);
+    expect(background.complete).not.toHaveBeenCalled();
+    expect((await db.list("conversations", { eq: { lead_id: lead.id } }))[0].unread_since).not.toBeNull();
+    expect(await read(lead, ai([want()]), at)).toEqual({ read: 1, found: 1 });
+  });
+
   it("drops its answer when new messages came while it was reading", async () => {
     const lead = await add();
     const [talk] = await db.list("conversations", { eq: { lead_id: lead.id } });
