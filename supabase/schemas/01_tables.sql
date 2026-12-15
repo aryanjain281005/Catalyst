@@ -15,7 +15,6 @@ create table public.businesses (
   name text not null check (char_length(name) between 1 and 120),
   website text,
   city text not null default '',
-  products jsonb not null default '[]',
   audience text not null default '',
   tone text not null default '',
   voice_examples text not null default '',
@@ -24,6 +23,8 @@ create table public.businesses (
   brand_colours text[] not null default '{}' check (cardinality(brand_colours) <= 6),
   -- Keep the full text of imported chats, with phone numbers and emails. Off unless the owner asks for it.
   keep_chat_text boolean not null default false,
+  -- Where customers pay an advance. A UPI app opens with it; nothing here can confirm a payment.
+  upi_id text check (upi_id ~ '^[A-Za-z0-9._-]{2,255}@[A-Za-z][A-Za-z0-9.]{1,63}$'),
   is_demo boolean not null default false,
   -- The address of the public enquiry form. The app writes a readable one.
   public_slug text not null unique default 'shop-' || substr(md5(random()::text), 1, 10) check (public_slug ~ '^[a-z0-9][a-z0-9-]{1,59}$'),
@@ -201,6 +202,7 @@ create table public.extractions (
   recorded boolean not null default false,
   decided_at timestamptz,
   created_at timestamptz not null default now(),
+  unique (business_id, id),
   foreign key (business_id, conversation_id) references public.conversations (business_id, id) on delete cascade,
   foreign key (business_id, lead_id) references public.leads (business_id, id) on delete cascade,
   foreign key (business_id, message_id) references public.messages (business_id, id) on delete set null (message_id)
@@ -237,6 +239,98 @@ create table public.open_question_log (
   created_at timestamptz not null default now(),
   foreign key (business_id, lead_id) references public.leads (business_id, id) on delete cascade,
   foreign key (business_id, answered_fact_id) references public.business_facts (business_id, id) on delete set null (answered_fact_id)
+);
+
+-- What the business sells. Rows are switched off rather than deleted, so old quotes keep their link.
+create table public.products (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 120),
+  unit text not null default '' check (char_length(unit) <= 40),
+  -- Whole rupees, like every amount in the app.
+  unit_price integer not null check (unit_price between 0 and 10000000),
+  options jsonb not null default '{}',
+  active boolean not null default true,
+  position integer not null default 0,
+  created_at timestamptz not null default now(),
+  unique (business_id, id)
+);
+
+-- A price offer a customer can open with a link. The token is the only key to the public page.
+create table public.quotes (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  lead_id uuid not null,
+  token text not null unique check (token ~ '^[A-Za-z0-9_-]{22}$'),
+  status text not null default 'draft' check (status in ('draft', 'sent', 'viewed', 'accepted', 'declined', 'expired')),
+  subtotal integer not null check (subtotal between 0 and 100000000),
+  discount integer not null default 0 check (discount between 0 and subtotal),
+  total integer not null check (total = subtotal - discount),
+  advance_pct integer not null default 50 check (advance_pct between 0 and 100),
+  valid_until date not null,
+  needed_by date,
+  notes text not null default '' check (char_length(notes) <= 1000),
+  created_from_extraction uuid,
+  -- Set only when the optional Razorpay keys are.
+  payment_link_id text unique,
+  payment_link_url text,
+  sent_at timestamptz,
+  viewed_at timestamptz,
+  decided_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (business_id, id),
+  foreign key (business_id, lead_id) references public.leads (business_id, id) on delete cascade,
+  foreign key (business_id, created_from_extraction) references public.extractions (business_id, id) on delete set null (created_from_extraction)
+);
+
+create table public.quote_items (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  quote_id uuid not null,
+  -- Empty for a line the owner typed, or once the product is gone. The description stays.
+  product_id uuid,
+  description text not null check (char_length(description) between 1 and 200),
+  qty integer not null check (qty between 1 and 100000),
+  unit_price integer not null check (unit_price between 0 and 10000000),
+  line_total integer not null,
+  position integer not null default 0,
+  created_at timestamptz not null default now(),
+  check (line_total = qty * unit_price),
+  foreign key (business_id, quote_id) references public.quotes (business_id, id) on delete cascade,
+  foreign key (business_id, product_id) references public.products (business_id, id) on delete set null (product_id)
+);
+
+-- One per accepted quote, or added by the owner.
+create table public.orders (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  lead_id uuid not null,
+  quote_id uuid unique,
+  status text not null default 'confirmed' check (status in ('confirmed', 'advance_paid', 'in_production', 'ready', 'delivered', 'cancelled')),
+  total integer not null check (total between 0 and 100000000),
+  paid integer not null default 0 check (paid between 0 and total),
+  due_on date,
+  delivered_on date,
+  updated_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  unique (business_id, id),
+  foreign key (business_id, lead_id) references public.leads (business_id, id) on delete cascade,
+  foreign key (business_id, quote_id) references public.quotes (business_id, id) on delete set null (quote_id)
+);
+
+create table public.order_events (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  order_id uuid not null,
+  kind text not null check (kind in ('created', 'payment', 'status', 'note')),
+  amount integer check (amount between 1 and 100000000),
+  note text not null default '' check (char_length(note) <= 500),
+  -- A payment's id at Razorpay, so a repeated webhook can't count it twice.
+  external_id text,
+  at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  unique (business_id, external_id),
+  foreign key (business_id, order_id) references public.orders (business_id, id) on delete cascade
 );
 
 create table public.lead_scores (
@@ -460,6 +554,13 @@ create index on public.business_facts (business_id, evidence_message_id);
 create index on public.open_question_log (business_id, normalized);
 create index on public.open_question_log (business_id, lead_id);
 create index on public.open_question_log (business_id, answered_fact_id);
+create unique index on public.products (business_id, lower(name)) where active;
+create index on public.quotes (business_id, lead_id);
+create index on public.quotes (business_id, created_from_extraction);
+create index on public.quote_items (business_id, quote_id);
+create index on public.quote_items (business_id, product_id);
+create index on public.orders (business_id, lead_id);
+create index on public.order_events (business_id, order_id);
 create index on public.lead_scores (business_id, lead_id, created_at desc);
 create index on public.lead_activities (business_id, lead_id, occurred_at desc);
 create index on public.lead_activities (business_id, occurred_at desc);

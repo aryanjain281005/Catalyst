@@ -15,8 +15,8 @@ import { LANGUAGES, type Business, type Language } from "@/lib/data/types";
 import { label } from "@/lib/format";
 
 type Values = {
-  name: string; website: string; city: string; audience: string; tone: string; voice_examples: string; language: Language; brand_colours: string[]; keep_chat_text: boolean;
-  products: { name: string; price: string; unit: string }[];
+  name: string; website: string; city: string; audience: string; tone: string; voice_examples: string; language: Language; brand_colours: string[]; keep_chat_text: boolean; upi_id: string;
+  products: { id?: string; name: string; price: string; unit: string }[];
 };
 type TextField = Exclude<keyof Values, "products" | "language" | "brand_colours" | "keep_chat_text">;
 const EMPTY_PRODUCT = { name: "", price: "", unit: "" };
@@ -27,7 +27,7 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [values, setValues] = useState<Values>({
     name: business?.name ?? "", website: business?.website ?? "", city: business?.city ?? "",
-    audience: business?.audience ?? "", tone: business?.tone ?? "", voice_examples: business?.voice_examples ?? "", language: business?.language ?? "english", brand_colours: business?.brand_colours ?? [], keep_chat_text: business?.keep_chat_text ?? false,
+    audience: business?.audience ?? "", tone: business?.tone ?? "", voice_examples: business?.voice_examples ?? "", language: business?.language ?? "english", brand_colours: business?.brand_colours ?? [], keep_chat_text: business?.keep_chat_text ?? false, upi_id: business?.upi_id ?? "",
     products: business?.products.map((p) => ({ ...p, price: String(p.price) })) ?? [EMPTY_PRODUCT],
   });
   const set = (patch: Partial<Values>) => setValues((v) => ({ ...v, ...patch }));
@@ -82,6 +82,12 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
         <Label htmlFor="website">Website <span className="font-normal text-muted-foreground">(optional)</span></Label>
         <Input {...field("website")} type="url" placeholder="https://" />
         {error("website")}
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="upi_id">UPI ID <span className="font-normal text-muted-foreground">(optional)</span></Label>
+        <Input {...field("upi_id")} placeholder="yourshop@okbank" autoComplete="off" spellCheck={false} className="sm:w-80" aria-describedby={"upi_id" in errors ? "upi_id-error" : "upi-help"} />
+        <p id="upi-help" className="text-sm text-muted-foreground">Quote pages show a button and a QR code to pay the advance to it. You confirm each payment yourself.</p>
+        {error("upi_id")}
       </div>
 
       <fieldset className="grid gap-3">

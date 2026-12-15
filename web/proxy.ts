@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isDemoMode, supabaseEnv } from "@/lib/env";
 
-const PUBLIC = ["/login", "/auth", "/f/"];
+const PUBLIC = ["/login", "/auth", "/f/", "/q/"];
 
 /**
  * Refreshes the session cookie and sends signed-out visitors to the login page.

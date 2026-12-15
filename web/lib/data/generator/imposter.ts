@@ -21,5 +21,7 @@ export const IMPOSTER: BusinessInput = {
   language: "english",
   brand_colours: ["#e0146c", "#00a0dc", "#ffd400", "#3520a8", "#15103d", "#ffffff"],
   keep_chat_text: false,
+  // Not a real UPI handle, so no payment app will send money to it.
+  upi_id: "imposter.demo@example",
   is_demo: true,
 };

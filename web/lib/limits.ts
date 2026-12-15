@@ -6,6 +6,9 @@ export const AI_PER_MINUTE = 30;
 export const GUESTS_PER_HOUR = 10;
 /** Several people in one hostel or office can share an address. */
 export const ENQUIRIES_PER_TEN_MINUTES = 8;
+/** Opening or answering quote links. Plenty for a customer, too few to guess tokens. */
+export const QUOTE_VIEWS_PER_TEN_MINUTES = 60;
+export const QUOTE_ANSWERS_PER_TEN_MINUTES = 10;
 
 /** Counts real AI calls this business made in the last minute. They are already saved, so every server sees the same count. */
 export async function limitAi(db: Db, now = new Date()) {
@@ -31,3 +34,5 @@ function perNetwork(most: number, windowMs: number) {
 
 export const allowGuest = perNetwork(GUESTS_PER_HOUR, 3_600_000);
 export const allowEnquiry = perNetwork(ENQUIRIES_PER_TEN_MINUTES, 600_000);
+export const allowQuoteView = perNetwork(QUOTE_VIEWS_PER_TEN_MINUTES, 600_000);
+export const allowQuoteAnswer = perNetwork(QUOTE_ANSWERS_PER_TEN_MINUTES, 600_000);

@@ -146,7 +146,7 @@ const SCRIPTS: Record<Language, Script> = { english: ENGLISH, hinglish: HINGLISH
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /** What they want in words, with a number that fits the order value. */
-function wanted(lead: Pick<Lead, "interest" | "est_value">, language: Language) {
+export function wanted(lead: Pick<Lead, "interest" | "est_value">, language: Language) {
   const price = IMPOSTER.products.find((p) => p.name === lead.interest)!.price;
   const packs = Math.max(1, Math.round(lead.est_value / price));
   const q = lead.interest === "Bulk event posters" ? packs * 50 : packs;

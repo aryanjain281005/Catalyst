@@ -198,3 +198,86 @@ begin
   return jsonb_build_object('messages', gone_messages, 'leads', gone_leads);
 end;
 $$;
+
+-- The public quote page. Anyone with the token sees this quote's public fields and nothing else.
+-- Opening it the first time marks it viewed, and an old offer turns expired.
+create or replace function public.quote_by_token(token text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  q public.quotes;
+  today date := (now() at time zone 'Asia/Kolkata')::date;
+begin
+  select * into q from public.quotes where quotes.token = quote_by_token.token and status <> 'draft';
+  if not found then
+    return null;
+  end if;
+  if q.status in ('sent', 'viewed') and q.valid_until < today then
+    update public.quotes set status = 'expired' where id = q.id returning * into q;
+  elsif q.status = 'sent' then
+    update public.quotes set status = 'viewed', viewed_at = now() where id = q.id returning * into q;
+  end if;
+  return (
+    select jsonb_build_object(
+      'status', q.status, 'shop', b.name, 'upi_id', b.upi_id,
+      'customer', split_part(l.name, ' ', 1), 'language', coalesce(l.language, b.language),
+      'items', coalesce((select jsonb_agg(jsonb_build_object('description', i.description, 'qty', i.qty, 'unit_price', i.unit_price, 'line_total', i.line_total) order by i.position)
+        from public.quote_items i where i.business_id = q.business_id and i.quote_id = q.id), '[]'),
+      'subtotal', q.subtotal, 'discount', q.discount, 'total', q.total, 'advance_pct', q.advance_pct,
+      'advance', round(q.total * q.advance_pct / 100.0)::integer,
+      'valid_until', q.valid_until, 'needed_by', q.needed_by, 'notes', q.notes, 'short_id', upper(left(q.id::text, 8)),
+      'paid', coalesce((select o.paid from public.orders o where o.quote_id = q.id), 0), 'payment_link_url', q.payment_link_url
+    )
+    from public.businesses b, public.leads l
+    where b.id = q.business_id and l.business_id = q.business_id and l.id = q.lead_id
+  );
+end;
+$$;
+
+-- The customer says yes or no on the quote page. Yes makes the order and marks the lead won,
+-- all at once. Returns the quote's status afterwards.
+create or replace function public.decide_quote(token text, accept boolean)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  q public.quotes;
+  person public.leads;
+  made uuid;
+  today date := (now() at time zone 'Asia/Kolkata')::date;
+begin
+  select * into q from public.quotes where quotes.token = decide_quote.token and status <> 'draft' for update;
+  if not found then
+    return null;
+  end if;
+  if q.status not in ('sent', 'viewed') then
+    return q.status;
+  end if;
+  if q.valid_until < today then
+    update public.quotes set status = 'expired' where id = q.id;
+    return 'expired';
+  end if;
+  update public.quotes set status = case when accept then 'accepted' else 'declined' end, decided_at = now() where id = q.id;
+  select * into person from public.leads where business_id = q.business_id and id = q.lead_id for update;
+  insert into public.lead_activities (business_id, lead_id, type, channel, body)
+  values (q.business_id, q.lead_id, 'note', 'website', case when accept then 'Accepted the quote' else 'Declined the quote' end);
+  if accept then
+    update public.leads set est_value = q.total where business_id = q.business_id and id = q.lead_id;
+    insert into public.orders (business_id, lead_id, quote_id, total, due_on)
+    values (q.business_id, q.lead_id, q.id, q.total, q.needed_by) returning id into made;
+    insert into public.order_events (business_id, order_id, kind, note) values (q.business_id, made, 'created', 'Accepted on the quote page');
+    if person.status <> 'won' then
+      update public.leads set status = 'won', converted_at = now(), lost_reason = null where business_id = q.business_id and id = q.lead_id;
+      insert into public.lead_activities (business_id, lead_id, type, body, detail)
+      values (q.business_id, q.lead_id, 'status_changed', 'Moved from ' || person.status || ' to won', jsonb_build_object('from', person.status, 'to', 'won'));
+    end if;
+    return 'accepted';
+  end if;
+  return 'declined';
+end;
+$$;

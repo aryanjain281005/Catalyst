@@ -18,14 +18,17 @@ export const businessSchema = z.object({
   language: z.enum(LANGUAGES, "Choose a language").default("english"),
   brand_colours: z.array(z.string().regex(/^#[0-9a-f]{6}$/i, "Use six-digit colour codes, like #e0146c").toLowerCase()).max(MAX_COLOURS, `Add up to ${MAX_COLOURS} colours`).transform((c) => [...new Set(c)]).default([]),
   keep_chat_text: z.boolean().default(false),
+  upi_id: z.union([z.literal(""), z.string().trim().regex(/^[A-Za-z0-9._-]{2,255}@[A-Za-z][A-Za-z0-9.]{1,63}$/, "Enter a UPI ID like yourshop@okbank")]).default("").transform((v) => v || null),
   products: z
     .array(z.object({
+      id: z.uuid().optional(),
       name: text(80).min(1, "Name every product or remove the row"),
       price: z.coerce.number<string | number>("Enter a price").min(0, "A price cannot be negative"),
       unit: text(40),
     }))
     .min(1, "Add at least one product")
-    .max(30, "Add up to 30 products"),
+    .max(30, "Add up to 30 products")
+    .refine((list) => new Set(list.map((p) => p.name.toLowerCase())).size === list.length, "Give every product its own name"),
 });
 export type BusinessForm = z.input<typeof businessSchema>;
 
@@ -42,7 +45,7 @@ export async function createSampleBusiness(store: BusinessStore, now = new Date(
   if (await store.find()) throw new Error("This account already has a business profile.");
   const business = await store.save(IMPOSTER);
   const db = store.db(business.id);
-  const data = generateDemoData({ businessId: business.id, now, uniqueIds: true });
+  const data = generateDemoData({ businessId: business.id, now, uniqueIds: true, products: business.products });
   try {
     for (const table of INSERT_ORDER) await db.insert(table, data[table]);
   } catch (error) {

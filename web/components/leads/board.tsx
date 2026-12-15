@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { LeadStatus } from "@/lib/data/types";
 import { label, money } from "@/lib/format";
+import { QUOTE_LABEL } from "@/lib/quote-view";
 import type { Column as ColumnData } from "@/lib/services/lead-list";
 import type { ScoredLead } from "@/lib/services/leads";
 import { BandTag, ScoreBars } from "./score";
@@ -78,7 +79,7 @@ function Card({ lead, lifted = false }: { lead: ScoredLead; lifted?: boolean }) 
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{lead.name}</p>
-          <p className="truncate text-xs text-muted-foreground">{lead.interest}, {money(lead.est_value)}</p>
+          <p className="truncate text-xs text-muted-foreground">{lead.interest}, {money(lead.est_value)}{lead.quote && `, quote ${QUOTE_LABEL[lead.quote].toLowerCase()}`}</p>
         </div>
         <span className="figure text-4xl text-overprint">{lead.priority ?? "–"}</span>
       </div>

@@ -89,3 +89,42 @@ test("an answer saved once is listed, and its question stops waiting", async ({ 
   await expect(answers.getByRole("button", { name: `Stop using: ${question}` })).toBeVisible();
   await expect(answers.getByRole("textbox", { name: question })).toHaveCount(0);
 });
+
+test("a quote is made, sent, accepted by the customer and its advance recorded", async ({ page, context, browser }) => {
+  await page.goto("/leads?status=qualified");
+  if (page.url().includes("/login")) {
+    await page.getByRole("button", { name: "Open the demo" }).click();
+    await page.waitForURL(/\/dashboard/, { timeout: 30_000 });
+    await page.goto("/leads?status=qualified");
+  }
+  await page.locator('main a[href^="/leads/"]:visible').first().click();
+  await page.waitForURL(/\/leads\/[0-9a-f-]{36}/);
+  const lead = page.url();
+
+  await page.getByRole("button", { name: "Make a quote" }).click();
+  const builder = page.getByRole("dialog");
+  await builder.getByLabel("Quantity").first().fill("4");
+  await builder.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Quote saved as a draft")).toBeVisible();
+
+  // WhatsApp only opens with the text filled in. Nothing is sent from here.
+  context.on("page", (opened) => void opened.close());
+  const draft = page.getByRole("article", { name: /Draft$/ }).first();
+  await draft.getByRole("button", { name: /Send on WhatsApp|Mark sent and copy/ }).click();
+  const sent = page.getByRole("article", { name: /Sent$/ }).first();
+  const link = (await sent.locator("p.wrap-anywhere").innerText()).match(/\/q\/[A-Za-z0-9_-]{22}/)![0];
+
+  // The customer opens it without signing in.
+  const customer = await (await browser.newContext({ viewport: { width: 375, height: 800 } })).newPage();
+  await customer.goto(link);
+  await customer.getByRole("button", { name: /Accept the quote|मंज़ूर करें/ }).click();
+  await expect(customer.getByText(/You accepted this quote|आपने यह कोटेशन मंज़ूर किया/)).toBeVisible();
+
+  await page.goto(lead);
+  const accepted = page.getByRole("article", { name: /Accepted$/ }).first();
+  await accepted.getByRole("button", { name: "Record" }).click();
+  await expect(page.getByText("Payment recorded")).toBeVisible();
+  await expect(accepted.getByLabel("Stage")).toHaveValue("advance_paid");
+  await page.goto("/orders");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("in progress");
+});

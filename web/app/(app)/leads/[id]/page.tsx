@@ -24,6 +24,10 @@ import { leadChats } from "@/lib/services/conversations";
 import { leadSuggestions, lostReason } from "@/lib/services/extraction";
 import { leadFollowups } from "@/lib/services/followups";
 import { getLead } from "@/lib/services/leads";
+import { leadQuotes, quoteStart } from "@/lib/services/quotes";
+import { razorpayReady } from "@/lib/payments/razorpay";
+import { QuoteBuilder } from "@/components/quotes/quote-builder";
+import { QuoteCard } from "@/components/quotes/quote-card";
 
 export const metadata: Metadata = { title: "Lead" };
 
@@ -37,7 +41,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const detail = await getLead(db, (await params).id);
   if (!detail) notFound();
   const { lead, score, own, engaged, activities } = detail;
-  const [sequences, campaigns, chats, read] = await Promise.all([leadFollowups(db, business, lead), campaignChoices(db), leadChats(db, lead.id), leadSuggestions(db, business, lead.id)]);
+  const [sequences, campaigns, chats, read, quotes, start] = await Promise.all([leadFollowups(db, business, lead), campaignChoices(db), leadChats(db, lead.id), leadSuggestions(db, business, lead.id), leadQuotes(db, lead.id), quoteStart(db, business, lead)]);
   const current = sequences.find((s) => s.status === "active") ?? sequences.find((s) => s.status === "draft");
   const explainable = canAnswer("lead_explanation", null, lead.name);
   const strongest = Math.max(1, ...[...(score?.contributions ?? []), ...(own?.contributions ?? [])].map((c) => Math.abs(c.impact)));
@@ -95,6 +99,16 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
       <div className="grid grid-cols-1 gap-12 xl:grid-cols-[1.35fr_1fr]">
         <div className="grid grid-cols-1 content-start gap-12">
           <FromChat leadId={lead.id} open={lead.status !== "won" && lead.status !== "lost"} products={business.products.map((p) => p.name)} {...read} />
+          <section aria-labelledby="quotes" className="grid grid-cols-1 gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="quotes">Quotes</h2>
+              <QuoteBuilder leadId={lead.id} name={lead.name} start={start} products={business.products} variant={quotes.length ? "outline" : "default"} />
+            </div>
+            {quotes.length === 0 ? (
+              <p className="text-muted-foreground">No quote yet. Make one from what they asked for, then send it on WhatsApp with a link they can pay from.</p>
+            ) : quotes.map((q) => <QuoteCard key={q.id} quote={q} phone={Boolean(lead.phone)} cards={razorpayReady()} />)}
+            {!business.upi_id && quotes.length > 0 && <p className="text-sm">Add your UPI ID in <Link href="/profile" className="font-semibold text-primary underline-offset-4 hover:underline">Business profile</Link> so customers can pay the advance from the quote page.</p>}
+          </section>
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
             <section aria-labelledby="fit">
               <h2 id="fit">Fit: {lead.fit ?? "not scored"}</h2>

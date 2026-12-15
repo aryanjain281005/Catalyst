@@ -25,7 +25,8 @@ export type ActivityType =
   | "site_visit" | "quote_requested" | "opted_out" | "status_changed" | "scored";
 export type ActivityChannel = "email" | "whatsapp" | "linkedin" | "instagram" | "website" | "phone";
 
-export type Product = { name: string; price: number; unit: string };
+/** A product as the rest of the app sees it. Kept in the products table, and `id` is missing only before it is saved. */
+export type Product = { id?: string; name: string; price: number; unit: string };
 
 /** Text written by AI can be a recording: a real answer from an earlier run on the sample business. */
 type Writing = { recorded: boolean };
@@ -45,6 +46,8 @@ export type Business = {
   brand_colours: string[];
   /** Keep the full text of imported chats, with phone numbers and emails. */
   keep_chat_text: boolean;
+  /** Where customers pay an advance, like shop@okbank. */
+  upi_id: string | null;
   is_demo: boolean;
   /** The address of its public enquiry form: /f/<public_slug>. */
   public_slug: string;
@@ -158,6 +161,28 @@ export type BusinessFact = Base & {
 };
 /** A question a lead asked that no saved answer covered. */
 export type OpenQuestion = Base & { lead_id: string; question: string; normalized: string; answered_fact_id: string | null; asked_at: string };
+
+export type ProductRow = Base & { name: string; unit: string; unit_price: number; options: Record<string, unknown>; active: boolean; position: number };
+
+export const QUOTE_STATUSES = ["draft", "sent", "viewed", "accepted", "declined", "expired"] as const;
+export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
+/** Amounts are whole rupees. Totals are worked out by code and checked by the database. */
+export type Quote = Base & {
+  lead_id: string;
+  /** The only key to the public page, /q/<token>. 22 random characters. */
+  token: string;
+  status: QuoteStatus;
+  subtotal: number; discount: number; total: number; advance_pct: number;
+  valid_until: string; needed_by: string | null; notes: string;
+  created_from_extraction: string | null;
+  payment_link_id: string | null; payment_link_url: string | null;
+  sent_at: string | null; viewed_at: string | null; decided_at: string | null;
+};
+export type QuoteItem = Base & { quote_id: string; product_id: string | null; description: string; qty: number; unit_price: number; line_total: number; position: number };
+export const ORDER_STATUSES = ["confirmed", "advance_paid", "in_production", "ready", "delivered", "cancelled"] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export type Order = Base & { lead_id: string; quote_id: string | null; status: OrderStatus; total: number; paid: number; due_on: string | null; delivered_on: string | null; updated_at: string };
+export type OrderEvent = Base & { order_id: string; kind: "created" | "payment" | "status" | "note"; amount: number | null; note: string; external_id: string | null; at: string };
 
 /** What a chat can tell us. Dates were worked out by code from the words beside them. */
 export type Fact =
@@ -371,6 +396,11 @@ export type Tables = {
   messages: ChatMessage;
   extractions: Extraction;
   business_facts: BusinessFact;
+  products: ProductRow;
+  quotes: Quote;
+  quote_items: QuoteItem;
+  orders: Order;
+  order_events: OrderEvent;
   open_question_log: OpenQuestion;
   lead_scores: LeadScore;
   fit_models: FitModel;
@@ -389,7 +419,7 @@ export type TableName = keyof Tables;
 
 /** Parents before children, so rows can be inserted in this order. */
 export const INSERT_ORDER = [
-  "segments", "campaigns", "campaign_runs", "campaign_metrics", "chat_imports", "leads", "conversations", "messages", "extractions", "business_facts", "open_question_log", "lead_scores", "fit_models", "scoring_rules", "lead_activities",
+  "segments", "products", "campaigns", "campaign_runs", "campaign_metrics", "chat_imports", "leads", "conversations", "messages", "extractions", "business_facts", "open_question_log", "quotes", "quote_items", "orders", "order_events", "lead_scores", "fit_models", "scoring_rules", "lead_activities",
   "sequences", "message_tests", "followup_messages", "content_items", "social_posts", "insights", "copilot_messages", "ai_generations",
 ] as const satisfies readonly TableName[];
 

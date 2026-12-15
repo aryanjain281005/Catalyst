@@ -1,10 +1,10 @@
 import { normalizeQuestion } from "@/lib/llm/answers";
 import { DAY_MS, indiaDay, indiaTime } from "@/lib/time";
-import type { AnswerTopic,
-  ActivityChannel, ActivityType, BuyerType, DemoData, Lead, LeadOrigin, LeadSource, LeadStatus, MessageTest, Platform, Version,
+import type {
+  AnswerTopic, ActivityChannel, OrderStatus, Product, QuoteStatus, ActivityType, BuyerType, DemoData, Lead, LeadOrigin, LeadSource, LeadStatus, MessageTest, Platform, Version,
 } from "../types";
 import { fill } from "@/lib/outreach";
-import { chatFor } from "./chats";
+import { chatFor, wanted } from "./chats";
 import { IMPOSTER } from "./imposter";
 import { recordedScore } from "./recorded-scores";
 import { FIRST_NAMES, LAST_NAMES, POSTS } from "./text";
@@ -111,8 +111,8 @@ function buyerOf(interest: string, status: LeadStatus, r: number): BuyerType | n
  * (npm run record-scores). Insights and AI text are deliberately absent: those
  * only ever come from real LLM calls.
  */
-export function generateDemoData(options: { businessId: string; now: Date; uniqueIds?: boolean }): DemoData {
-  const { businessId, now, uniqueIds = false } = options;
+export function generateDemoData(options: { businessId: string; now: Date; uniqueIds?: boolean; products?: Product[] }): DemoData {
+  const { businessId, now, uniqueIds = false, products = IMPOSTER.products } = options;
   let random = seeded(SEED);
   const between = (min: number, max: number) => min + random() * (max - min);
   const int = (min: number, max: number) => Math.floor(between(min, max + 1));
@@ -130,7 +130,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
   const start = new Date(now.getTime() - DAYS * DAY_MS);
 
   const data: DemoData = {
-    segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], chat_imports: [], leads: [], conversations: [], messages: [], extractions: [], business_facts: [], open_question_log: [], lead_scores: [], fit_models: [], ai_generations: [], scoring_rules: [], lead_activities: [],
+    segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], chat_imports: [], leads: [], conversations: [], messages: [], extractions: [], business_facts: [], products: [], quotes: [], quote_items: [], orders: [], order_events: [], open_question_log: [], lead_scores: [], fit_models: [], ai_generations: [], scoring_rules: [], lead_activities: [],
     sequences: [], message_tests: [], followup_messages: [], content_items: [], social_posts: [], insights: [], copilot_messages: [],
   };
 
@@ -407,6 +407,73 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
       const open = m.conversation_id === talk.id && m.direction === "in" ? UNANSWERED.find((u) => u.asked.test(m.body)) : undefined;
       if (open) data.open_question_log.push({ ...base(new Date(m.sent_at)), lead_id: talk.lead_id, question: open.question, normalized: normalizeQuestion(open.question), answered_fact_id: null, asked_at: m.sent_at });
     }
+  }
+
+  // Quotes and orders, after everything else so no id above changes. Every lead that was sent a
+  // quote has one, with the total the chat names. Orders follow the chat: the advance when the
+  // customer says they paid, the rest when they say the parcel came.
+  random = seeded(SEED + 7);
+  const token = () => (uniqueIds ? Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url") : Array.from({ length: 22 }, () => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"[Math.floor(random() * 64)]).join(""));
+  const talks = new Map(data.conversations.map((c) => [c.lead_id, c.id]));
+  const said = Map.groupBy(data.messages.filter((m) => m.direction === "in"), (m) => m.conversation_id);
+  for (const lead of data.leads) {
+    const log = logs.get(lead.id) ?? [];
+    const sent = log.find((a) => a.type === "message_sent" && a.body === "Sent a quote");
+    const product = products.find((p) => p.name === lead.interest);
+    if (!sent || !product) continue;
+    const { q } = wanted(lead, "english");
+    const qty = lead.interest === "Bulk event posters" ? q / 50 : q;
+    const items = [{ product_id: product.id ?? null, description: product.name, qty, unit_price: product.price, line_total: qty * product.price }];
+    // The chat names one total. A higher list price becomes a discount, a lower one the cost of design and delivery.
+    const gap = lead.est_value - items[0].line_total;
+    if (gap > 0) items.push({ product_id: null, description: "Design and delivery", qty: 1, unit_price: gap, line_total: gap });
+    const subtotal = items.reduce((t, i) => t + i.line_total, 0);
+    const closed = log.findLast((a) => a.type === "status_changed" && (a.detail.to === "won" || a.detail.to === "lost"));
+    const valid_until = indiaDay(new Date(Date.parse(sent.occurred_at) + 7 * DAY_MS));
+    const opened = log.some((a) => a.type === "message_opened" && a.occurred_at > sent.occurred_at) || random() < 0.5;
+    const status: QuoteStatus = closed ? (closed.detail.to === "won" ? "accepted" : "declined") : valid_until < indiaDay(now) ? "expired" : opened ? "viewed" : "sent";
+    const quote = {
+      ...base(new Date(sent.occurred_at)), lead_id: lead.id, token: token(), status, subtotal, discount: Math.max(0, -gap), total: lead.est_value, advance_pct: 50,
+      valid_until, needed_by: null, notes: "", created_from_extraction: null, payment_link_id: null, payment_link_url: null, sent_at: sent.occurred_at,
+      viewed_at: status === "sent" ? null : new Date(Date.parse(sent.occurred_at) + (1 + random() * 20) * 3_600_000).toISOString(),
+      decided_at: closed?.occurred_at ?? null,
+    };
+    data.quotes.push(quote);
+    data.quote_items.push(...items.map((item, position) => ({ ...base(new Date(sent.occurred_at)), quote_id: quote.id, position, ...item })));
+    if (closed?.detail.to !== "won") continue;
+
+    // Chats say when. Leads who wrote by email get the same rhythm.
+    const after = (said.get(talks.get(lead.id) ?? "") ?? []).filter((m) => m.sent_at >= closed.occurred_at).map((m) => m.sent_at);
+    const by = (minutes: number) => new Date(Date.parse(closed.occurred_at) + minutes * 60_000).toISOString();
+    // The chat has the yes only when the quote went out on WhatsApp.
+    const inChat = after[0] === closed.occurred_at;
+    const paidAt = inChat ? after[1] : by(5 + random() * 40);
+    const gotAt = inChat ? after[2] : by(4_300 + random() * 2_200);
+    const advance = Math.round(lead.est_value / 2);
+    const order = {
+      ...base(new Date(closed.occurred_at)), lead_id: lead.id, quote_id: quote.id, total: lead.est_value, status: "confirmed" as OrderStatus, paid: 0,
+      due_on: indiaDay(new Date(by(4 * 24 * 60))), delivered_on: null as string | null, updated_at: closed.occurred_at,
+    };
+    const event = (kind: "created" | "payment" | "status", at: string, note: string, amount: number | null = null) =>
+      data.order_events.push({ ...base(new Date(at)), order_id: order.id, kind, amount, note, external_id: null, at });
+    event("created", closed.occurred_at, inChat ? "Confirmed in the chat" : "Confirmed by phone");
+    const happened = (at: string | undefined): at is string => Boolean(at && at <= now.toISOString());
+    if (happened(paidAt)) {
+      Object.assign(order, { paid: advance, status: "advance_paid", updated_at: paidAt });
+      event("payment", paidAt, inChat ? "Advance by UPI, screenshot in the chat" : "Advance by UPI", advance);
+      event("status", paidAt, "advance_paid");
+      const started = new Date(Date.parse(paidAt) + 20 * 3_600_000).toISOString();
+      if (happened(started)) {
+        Object.assign(order, { status: "in_production", updated_at: started });
+        event("status", started, "in_production");
+      }
+      if (happened(gotAt)) {
+        Object.assign(order, { paid: order.total, status: "delivered", delivered_on: indiaDay(new Date(gotAt)), updated_at: gotAt });
+        if (order.total > advance) event("payment", gotAt, "Paid on delivery", order.total - advance);
+        event("status", gotAt, "delivered");
+      }
+    }
+    data.orders.push(order);
   }
 
   return data;

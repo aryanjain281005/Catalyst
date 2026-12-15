@@ -54,6 +54,7 @@ export default async function DashboardPage() {
   const figures: [string, number, number, (n: number) => string][] = [
     ["New leads", week.leads.now, week.leads.before, String], ["Replies", week.replies.now, week.replies.before, String],
     ["Orders", week.orders.now, week.orders.before, String], ["Revenue", week.revenue.now, week.revenue.before, money],
+    ["Collected", data.money.collectedThisWeek.now, data.money.collectedThisWeek.before, money],
   ];
   const waiting = [
     [followups.toApprove, "follow-up drafts to approve", "/followups"], [data.postsToApprove, "post drafts to approve", "/content"],
@@ -115,13 +116,14 @@ export default async function DashboardPage() {
         <div>
           <h2 id="week" className="text-4xl">{money(data.openValue)} is still in play</h2>
           <p className="mt-3 text-muted-foreground">{data.openCount} open leads. {data.won} of {data.closed} closed leads became orders, worth {money(data.revenue)}.</p>
+          {data.money.orders > 0 && <p className="mt-2 text-muted-foreground">{money(data.money.collected)} of it is collected, from payments you recorded. <Link href="/orders" className="font-semibold text-primary underline-offset-4 hover:underline">{money(data.money.toCollect)} still to collect</Link>.</p>}
           {waiting.length > 0 && (
             <ul className="mt-5 grid gap-1.5 text-sm">
               {waiting.map(([n, text, href]) => <li key={text}><Link href={href} className="font-semibold text-primary underline-offset-4 hover:underline">{n} {text}</Link></li>)}
             </ul>
           )}
         </div>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4" aria-label="The last 7 days">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-5" aria-label="The last 7 days">
           {figures.map(([name, now, before, format]) => {
             const most = Math.max(now, before, 1);
             return (

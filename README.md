@@ -43,7 +43,8 @@ Without a key, start with the summary. It is recorded for the untouched sample d
 | Content assistant | Posts, emails, blog posts and ads in the brand's voice, in English, Hindi or Hinglish |
 | Social planner | Month and week calendar, previews per platform, suggested times with the reason, a poster brief for each post |
 | Campaign generator | Supervisor, researcher, writer, reviewer and designer agents, each step shown live |
-| Analytics dashboard | Week on week results, funnel, sources, campaign profit, weekly AI summary |
+| Quotes and orders | Quotes from the product list, sent on WhatsApp with a private page to accept and pay the advance by UPI, then an Orders board and recorded payments |
+| Analytics dashboard | Week on week results, funnel, sources, campaign profit, money booked and collected, weekly AI summary |
 | Growth Copilot | A chat with six tools over your own records, a visible tool log and approval cards |
 | AI checks | What code refused in AI answers, and why |
 

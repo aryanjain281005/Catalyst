@@ -1,13 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { newSlug } from "@/lib/slug";
 import type { BusinessStore, Db, LeadStats, NewRow, Query } from "./provider";
-import type { Business, ChatSaved, TableName, Tables } from "./types";
+import { planProducts, productList } from "./products";
+import type { Business, ChatSaved, ProductRow, TableName, Tables } from "./types";
 
 const PAGE = 1000; // Supabase returns at most this many rows per request.
 type Listed<S> = S extends `${infer First}, ${infer Rest}` ? First | Listed<Rest> : S;
 /** A column of Business that is missing from the list doesn't compile. */
 const every = <S extends string>(columns: S & ([Exclude<keyof Business, Listed<S>>] extends [never] ? S : never)): S => columns;
-const BUSINESS_COLUMNS = every("id, name, website, city, products, audience, tone, voice_examples, language, brand_colours, keep_chat_text, is_demo, public_slug, created_at");
+const BUSINESS_COLUMNS = every("id, name, website, city, products, audience, tone, voice_examples, language, brand_colours, keep_chat_text, upi_id, is_demo, public_slug, created_at");
+/** Products live in their own table. They come along in the same request. */
+const BUSINESS_SELECT = BUSINESS_COLUMNS.replace("products", "products(id, name, unit, unit_price, active, position)");
+type Row = Omit<Business, "products"> & { products: ProductRow[] };
+const shape = (row: Row | null): Business | null => row && { ...row, products: productList(row.products ?? []) };
 
 function check<T>({ data, error }: { data: T; error: { message: string } | null }, action: string): NonNullable<T> {
   if (error) throw new Error(`Could not ${action}: ${error.message}`);
@@ -16,18 +21,24 @@ function check<T>({ data, error }: { data: T; error: { message: string } | null 
 
 export function supabaseBusinessStore(client: SupabaseClient): BusinessStore {
   const find = async () => {
-    const { data, error } = await client.from("businesses").select(BUSINESS_COLUMNS).maybeSingle();
+    const { data, error } = await client.from("businesses").select(BUSINESS_SELECT).maybeSingle();
     if (error) throw new Error(`Could not load the business profile: ${error.message}`);
-    return data as Business | null;
+    return shape(data as Row | null);
   };
   return {
     find,
     async save(input) {
       const current = await find();
+      const { products, ...rest } = input;
       const query = current
-        ? client.from("businesses").update(input).eq("id", current.id)
-        : client.from("businesses").insert({ ...input, public_slug: newSlug(input.name) });
-      return check(await query.select(BUSINESS_COLUMNS).single(), "save the business profile") as Business;
+        ? client.from("businesses").update(rest).eq("id", current.id)
+        : client.from("businesses").insert({ ...rest, public_slug: newSlug(input.name) });
+      const { id } = check(await query.select("id").single(), "save the business profile") as { id: string };
+      const rows = check(await client.from("products").select("*").eq("business_id", id), "load the products") as ProductRow[];
+      const plan = planProducts(rows, products);
+      for (const { id: row, patch } of plan.update) check(await client.from("products").update(patch).eq("id", row).select("id"), "save the products");
+      if (plan.insert.length) check(await client.from("products").insert(plan.insert.map((p) => ({ ...p, business_id: id }))).select("id"), "save the products");
+      return (await find())!;
     },
     async remove() {
       const current = await find();
@@ -39,9 +50,17 @@ export function supabaseBusinessStore(client: SupabaseClient): BusinessStore {
 
 /** The business behind a public form address. Needs the service client, because the visitor has no account. */
 export async function businessBySlug(client: SupabaseClient, slug: string) {
-  const { data, error } = await client.from("businesses").select(BUSINESS_COLUMNS).eq("public_slug", slug).maybeSingle();
+  const { data, error } = await client.from("businesses").select(BUSINESS_SELECT).eq("public_slug", slug).maybeSingle();
   if (error) throw new Error(`Could not load the form: ${error.message}`);
-  return data && { business: data as Business, db: supabaseDb(client, data.id) };
+  const business = shape(data as Row | null);
+  return business && { business, db: supabaseDb(client, business.id) };
+}
+
+/** The quote behind a Razorpay payment link. Needs the service client, because a webhook has no signed-in user. */
+export async function quoteByPaymentLink(client: SupabaseClient, linkId: string) {
+  const { data, error } = await client.from("quotes").select("*").eq("payment_link_id", linkId).maybeSingle();
+  if (error) throw new Error(`Could not find the quote: ${error.message}`);
+  return data && { quote: data as Tables["quotes"], db: supabaseDb(client, data.business_id) };
 }
 
 /** Every business with a message or post to handle now. Needs the service client, because it looks across accounts. */
@@ -55,7 +74,7 @@ export async function dueBusinesses(client: SupabaseClient, now: Date) {
   ]);
   const ids = [...new Set(rows.flatMap((r) => check(r, "find due work").map((x) => x.business_id as string)))];
   if (ids.length === 0) return [];
-  const businesses = check(await client.from("businesses").select(BUSINESS_COLUMNS).in("id", ids.slice(0, 100)), "load businesses") as Business[];
+  const businesses = (check(await client.from("businesses").select(BUSINESS_SELECT).in("id", ids.slice(0, 100)), "load businesses") as unknown as Row[]).map((r) => shape(r)!);
   return businesses.map((business) => ({ business, db: supabaseDb(client, business.id) }));
 }
 

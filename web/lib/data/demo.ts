@@ -3,7 +3,8 @@ import { phoneKey } from "@/lib/phone";
 import { DAY_MS, indiaDay } from "@/lib/time";
 import { generateDemoData, IMPOSTER } from "./generator";
 import type { BusinessStore, Db, Query } from "./provider";
-import { INSERT_ORDER, type Business, type ChatMessage, type Conversation, type DemoData, type TableName, type Tables } from "./types";
+import { planProducts, productList } from "./products";
+import { INSERT_ORDER, type Business, type ProductRow, type ChatMessage, type Conversation, type DemoData, type TableName, type Tables } from "./types";
 
 type Store = { business: Business; data: DemoData };
 
@@ -22,6 +23,11 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
   conversations: () => ({ channel: "whatsapp", first_at: null, last_at: null, last_in_at: null, unread_since: null, read_until: null }),
   messages: () => ({ import_id: null, sender_label: "", original: null, kind: "text", time_known: true }),
   extractions: () => ({ message_id: null, status: "proposed", recorded: false, decided_at: null }),
+  products: () => ({ unit: "", options: {}, active: true, position: 0 }),
+  quotes: () => ({ status: "draft", discount: 0, advance_pct: 50, needed_by: null, notes: "", created_from_extraction: null, payment_link_id: null, payment_link_url: null, sent_at: null, viewed_at: null, decided_at: null }),
+  quote_items: () => ({ product_id: null, position: 0 }),
+  orders: () => ({ quote_id: null, status: "confirmed", paid: 0, due_on: null, delivered_on: null, updated_at: new Date().toISOString() }),
+  order_events: () => ({ amount: null, note: "", external_id: null, at: new Date().toISOString() }),
   business_facts: () => ({ source: "owner", evidence_message_id: null, status: "active", updated_at: new Date().toISOString() }),
   open_question_log: () => ({ answered_fact_id: null }),
   lead_scores: () => ({ basis: "website_and_source", contributions: [], reason: null, next_best_action: null, recorded: false }),
@@ -47,9 +53,14 @@ function complete<T extends TableName>(table: T, row: Tables[T]) {
   return row;
 }
 
+/** Fixed ids, so links to a product survive a restart of the demo. */
+const productId = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
+
 export function createDemoStore(now = new Date()): Store {
   const id = "00000000-0000-4000-8000-000000000001";
-  const data = generateDemoData({ businessId: id, now });
+  const products: ProductRow[] = IMPOSTER.products.map((p, n) => ({ id: productId(n), business_id: id, created_at: now.toISOString(), name: p.name, unit: p.unit, unit_price: p.price, options: {}, active: true, position: n }));
+  const data = generateDemoData({ businessId: id, now, products: productList(products) });
+  data.products = products;
   for (const lead of data.leads) complete("leads", lead);
   return {
     business: { ...structuredClone(IMPOSTER), public_slug: "imposter", id, created_at: now.toISOString() },
@@ -68,10 +79,15 @@ export function demoStore() {
 
 export function demoBusinessStore(store: Store): BusinessStore {
   return {
-    find: async () => structuredClone(store.business),
+    find: async () => ({ ...structuredClone(store.business), products: productList(store.data.products) }),
     async save(input) {
-      Object.assign(store.business, structuredClone(input));
-      return structuredClone(store.business);
+      const { products, ...rest } = structuredClone(input);
+      Object.assign(store.business, rest);
+      const plan = planProducts(store.data.products, products);
+      const db = demoDb(store);
+      for (const { id, patch } of plan.update) await db.update("products", id, patch);
+      await db.insert("products", plan.insert);
+      return { ...structuredClone(store.business), products: productList(store.data.products) };
     },
     async remove() {
       throw new Error("The demo business cannot be deleted. Restart the app to reset it.");
@@ -82,7 +98,9 @@ export function demoBusinessStore(store: Store): BusinessStore {
 
 /** What the database does to rows that point at a removed one, see the foreign keys in supabase/schemas/01_tables.sql. */
 const ON_REMOVE: { [T in TableName]?: { gone?: TableName[]; emptied?: TableName[]; key: string } } = {
-  leads: { key: "lead_id", gone: ["lead_scores", "lead_activities", "sequences", "followup_messages", "conversations", "extractions", "open_question_log"] },
+  leads: { key: "lead_id", gone: ["lead_scores", "lead_activities", "sequences", "followup_messages", "conversations", "extractions", "open_question_log", "quotes", "orders"] },
+  quotes: { key: "quote_id", gone: ["quote_items"], emptied: ["orders"] },
+  orders: { key: "order_id", gone: ["order_events"] },
   conversations: { key: "conversation_id", gone: ["messages", "extractions"] },
   sequences: { key: "sequence_id", gone: ["followup_messages"] },
   message_tests: { key: "test_id", emptied: ["followup_messages"] },

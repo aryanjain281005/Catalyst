@@ -26,11 +26,12 @@ function furthest(lead: Lead, moves: LeadActivity[]) {
 /** Everything on the dashboard, counted from stored rows. No figure is typed in or estimated. */
 export async function getAnalytics(db: Db, now = new Date()) {
   const ago = (days: number) => new Date(now.getTime() - days * DAY_MS).toISOString();
-  const [leads, moves, replies, latest, posts, messages, sequences, campaigns, metrics, content] = await Promise.all([
+  const [leads, moves, replies, latest, posts, messages, sequences, campaigns, metrics, content, orders, payments] = await Promise.all([
     listLeads(db, now), db.list("lead_activities", { eq: { type: "status_changed" } }),
     db.list("lead_activities", { eq: { type: "reply_received" }, gte: { occurred_at: ago(14) } }),
     db.list("lead_activities", { order: { by: "occurred_at", ascending: false }, limit: 6 }), db.list("social_posts"),
     db.list("followup_messages"), db.list("sequences"), db.list("campaigns"), db.list("campaign_metrics"), db.list("content_items"),
+    db.list("orders"), db.list("order_events", { eq: { kind: "payment" } }),
   ]);
   const won = leads.filter((l) => l.status === "won");
   const lost = leads.filter((l) => l.status === "lost");
@@ -71,6 +72,13 @@ export async function getAnalytics(db: Db, now = new Date()) {
     },
     openCount: open.length, openValue: sum(open),
     won: won.length, closed: won.length + lost.length, revenue: sum(won),
+    /** Money in hand, from recorded payments, beside what won leads are worth. */
+    money: {
+      booked: sum(won), collected: orders.reduce((t, o) => t + o.paid, 0),
+      toCollect: orders.filter((o) => o.status !== "cancelled").reduce((t, o) => t + o.total - o.paid, 0),
+      orders: orders.filter((o) => o.status !== "cancelled").length,
+      collectedThisWeek: compare(payments, (e) => e.at, (rows) => rows.reduce((t, e) => t + (e.amount ?? 0), 0)),
+    },
     week: {
       leads: compare(leads, (l) => l.created_at, count),
       replies: compare(replies, (a) => a.occurred_at, count),

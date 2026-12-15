@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Db } from "@/lib/data/provider";
-import { BUYER_TYPES, LANGUAGES, LEAD_SOURCES, LEAD_STATUSES, type Business, type FitModel, type Lead, type LeadActivity, type LeadScore, type LeadStatus } from "@/lib/data/types";
+import { BUYER_TYPES, LANGUAGES, LEAD_SOURCES, LEAD_STATUSES, type Business, type FitModel, type Lead, type LeadActivity, type LeadScore, type LeadStatus, type QuoteStatus } from "@/lib/data/types";
+import { indiaDay } from "@/lib/time";
 import { Duplicate, Refused } from "@/lib/errors";
 import { fetchFitScores, ScoringUnavailable } from "@/lib/ml/client";
 import { generate } from "@/lib/llm";
@@ -13,6 +14,8 @@ import { describeFact, describeOwn, mentionsSiteBehaviour } from "@/lib/scoring/
 import { blend, firstFacts, ownWeight, predict } from "@/lib/scoring/own-model";
 
 export type ScoredLead = Lead & {
+  /** Where their newest quote stands, for lists. */
+  quote?: QuoteStatus | null;
   /** The public model's score, before the shop's own results are mixed in. */
   public_fit: number | null;
   fit: number | null; engagement: number; priority: number | null; band: Band | null;
@@ -41,12 +44,14 @@ function withScores(lead: Lead, public_fit: number | null, engaged: number, opte
 
 /** Every lead with both scores, highest priority first. */
 export async function listLeads(db: Db, now = new Date()): Promise<ScoredLead[]> {
-  const [leads, stats, model] = await Promise.all([db.list("leads", { order: { by: "created_at", ascending: false } }), db.leadStats(now), currentModel(db)]);
+  const [leads, stats, model, quotes] = await Promise.all([db.list("leads", { order: { by: "created_at", ascending: false } }), db.leadStats(now), currentModel(db), db.list("quotes", { order: { by: "created_at" } })]);
   const statsOf = new Map(stats.map((s) => [s.lead_id, s]));
+  const today = indiaDay(now);
+  const quoted = new Map(quotes.map((q) => [q.lead_id, ["sent", "viewed"].includes(q.status) && q.valid_until < today ? "expired" as const : q.status]));
   return leads
     .map((l) => {
       const s = statsOf.get(l.id);
-      return withScores(l, s?.fit ?? null, s?.engagement ?? 0, s?.opted_out ?? false, ownFit(l, model, s?.first_quote_request));
+      return { ...withScores(l, s?.fit ?? null, s?.engagement ?? 0, s?.opted_out ?? false, ownFit(l, model, s?.first_quote_request)), quote: quoted.get(l.id) ?? null };
     })
     .sort((a, b) => (b.priority ?? -1) - (a.priority ?? -1));
 }
