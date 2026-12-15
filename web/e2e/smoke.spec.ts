@@ -157,12 +157,13 @@ test("a customer's referral link credits the enquiry it brings, and their groups
     await page.getByRole("button", { name: "Open the demo" }).click();
   }
   await page.waitForURL(/\/today/, { timeout: 30_000 });
-  // Occasion cards also go to people who haven't ordered yet, so look for one who has.
-  const cards = page.getByRole("link", { name: /Write to .* before their occasion/ });
-  await expect(cards.first()).toBeAttached();
-  const occasions = await cards.evaluateAll((links) => links.map((l) => l.getAttribute("href")!));
+  // A past customer: occasion cards also go to people who haven't ordered yet, so look among the won leads.
+  await page.goto("/leads?status=won");
+  const rows = page.locator('main a[href^="/leads/"]');
+  await expect(rows.first()).toBeAttached();
+  const won = [...new Set(await rows.evaluateAll((links) => links.map((l) => l.getAttribute("href")!.split("#")[0])))];
   const panel = page.getByRole("region", { name: "After the sale" });
-  for (const href of occasions) {
+  for (const href of won.slice(0, 15)) {
     await page.goto(href);
     if (/Champions|Loyal|At risk/.test(await panel.innerText())) break;
   }
