@@ -1,0 +1,10 @@
+# Vercel builds from source. Never upload local builds, test output or settings with keys.
+.next
+.next-demo
+node_modules
+test-results
+playwright-report
+coverage
+tsconfig.tsbuildinfo
+.env*
+!.env.example
