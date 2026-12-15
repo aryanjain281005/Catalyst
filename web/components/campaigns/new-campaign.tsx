@@ -14,14 +14,14 @@ import { LEAD_SOURCES, LEAD_STATUSES, PLATFORMS, type CampaignRun } from "@/lib/
 import { label } from "@/lib/format";
 import { CAMPAIGN_EXAMPLE } from "@/lib/llm/examples";
 
-type Props = { segments: { id: string; name: string; count: number }[]; products: string[] };
+type Props = { segments: { id: string; name: string; count: number }[]; products: string[]; start?: { segment: string | null; goal: string } };
 
-export function NewCampaign({ segments, products }: Props) {
+export function NewCampaign({ segments, products, start: from }: Props) {
   const router = useRouter();
-  const [segment, setSegment] = useState(segments.find((s) => s.count > 0)?.id ?? "new");
+  const [segment, setSegment] = useState(from?.segment ?? segments.find((s) => s.count > 0)?.id ?? "new");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
-  const [goal, setGoal] = useState("");
+  const [goal, setGoal] = useState(from?.goal ?? "");
   const { sample, keyless } = usePlayback();
   const example = segments.find((s) => s.name === CAMPAIGN_EXAMPLE.segment);
   return (

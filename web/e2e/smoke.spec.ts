@@ -180,3 +180,19 @@ test("a customer's referral link credits the enquiry it brings, and their groups
   await page.goto("/settings");
   await expect(page.getByRole("table", { name: "Customer groups with counts" })).toContainText("At risk");
 });
+
+test("a festival on the radar opens the campaign builder with last year's buyers chosen", async ({ page }) => {
+  await page.goto("/login");
+  if (page.url().includes("/login")) {
+    await page.getByRole("button", { name: "Open the demo" }).click();
+  }
+  await page.waitForURL(/\/today/, { timeout: 30_000 });
+  const plan = page.getByRole("button", { name: /^Plan a campaign for / });
+  // The radar shows festivals three to six weeks away, and some weeks of the year have none.
+  test.skip((await plan.count()) === 0, "No festival is three to six weeks away today");
+  const festival = (await plan.first().getAttribute("aria-label"))!.replace("Plan a campaign for ", "");
+  await plan.first().click();
+  await page.waitForURL(/\/campaigns\/new\?segment=/);
+  await expect(page.getByRole("radio", { name: new RegExp(`Bought around ${festival}`) })).toBeChecked();
+  await expect(page.getByLabel("What should it achieve?")).toHaveValue(new RegExp(festival));
+});

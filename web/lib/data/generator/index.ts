@@ -5,6 +5,7 @@ import type {
 } from "../types";
 import { fill } from "@/lib/outreach";
 import { chatFor, wanted } from "./chats";
+import { radarCards } from "@/lib/services/radar";
 import { IMPOSTER } from "./imposter";
 import { recordedScore } from "./recorded-scores";
 import { FIRST_NAMES, LAST_NAMES, POSTS } from "./text";
@@ -476,8 +477,75 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
     data.orders.push(order);
   }
 
+  lastYearsCustomers(data, now, base, seeded(SEED + 9), products, token);
   afterTheSale(data, now, base, seeded(SEED + 8));
   return data;
+}
+
+/** What people bought for a festival, when it isn't obvious. Anything else is a framed poster, a common gift. */
+const FESTIVAL_BUYS: Record<string, string> = { "republic-day": "Custom A2 poster", "independence-day": "Custom A2 poster", sankranti: "Photo wall set", diwali: "Photo wall set", christmas: "Photo wall set" };
+
+/**
+ * Customers from a year ago, who ordered around the festivals now three to six weeks away, so the
+ * festival radar has last year's orders to count. They are added last, so no id above changes.
+ */
+function lastYearsCustomers(
+  data: DemoData, now: Date, base: (at: Date) => { id: string; business_id: string; created_at: string }, random: () => number, products: Product[], token: () => string,
+) {
+  const { cards } = radarCards({ now, orders: [], reachable: () => false, since: null });
+  const taken = new Set(data.leads.map((l) => l.name));
+  const SOURCES: LeadSource[] = ["whatsapp", "instagram", "referral", "website"];
+  let n = 0;
+  for (const [i, card] of cards.filter((c) => c.last).slice(0, 2).entries()) {
+    const product = products.find((p) => p.name === (FESTIVAL_BUYS[card.key] ?? "Framed poster")) ?? products[0];
+    // As many asked around the festival and didn't buy, as in any busy week.
+    const wins = i === 0 ? 4 : 3;
+    for (let k = 0; k < wins * 2; k++, n++) {
+      const buys = k < wins;
+      let name = "";
+      do name = `${FIRST_NAMES[Math.floor(random() * FIRST_NAMES.length)]} ${LAST_NAMES[Math.floor(random() * LAST_NAMES.length)]}`; while (taken.has(name));
+      taken.add(name);
+      // Somewhere in the ten days before the festival, or just after it.
+      const day = new Date(Date.parse(`${card.last!.date}T00:00:00.000Z`) + Math.round(-8 + random() * 11) * DAY_MS);
+      const asked = new Date(day.getTime() + 4.5 * 3_600_000 - 2 * DAY_MS), quoted = new Date(asked.getTime() + 3 * 3_600_000), won = new Date(day.getTime() + 6 * 3_600_000);
+      const qty = product.name === "Bulk event posters" ? 1 + Math.floor(random() * 2) : 1 + Math.floor(random() * 3);
+      const total = qty * product.price;
+      const source = SOURCES[n % SOURCES.length];
+      const lead: Lead = {
+        id: base(asked).id, business_id: data.leads[0]?.business_id ?? base(asked).business_id, created_at: asked.toISOString(), campaign_id: null, name,
+        email: null, phone: `+91 00000 ${String(70000 + n * 41).slice(-5)}`, instagram: null, source, origin: "form", status: buys ? "won" : "lost",
+        interest: product.name, est_value: total, buyer_type: null, language: null, visits: null, time_on_site: null, pages_per_visit: null,
+        do_not_email: false, last_contacted_at: quoted.toISOString(), converted_at: buys ? won.toISOString() : null, is_demo: true,
+        referred_by: null, marketing_ok: buys && k !== 1, ...(!buys && { lost_reason: k % 2 ? "price" as const : "timing" as const }),
+      };
+      data.leads.push(lead);
+      // No website data, so the model's score for their source applies, as recorded.
+      const recorded = recordedScore(lead);
+      if (recorded) data.lead_scores.push({ ...base(asked), lead_id: lead.id, ...recorded, reason: null, next_best_action: null, recorded: false });
+      const log = (type: ActivityType, at: Date, body: string, detail = {}, channel: ActivityChannel | null = "whatsapp") =>
+        data.lead_activities.push({ ...base(at), lead_id: lead.id, type, channel, body, detail, is_demo: true, occurred_at: at.toISOString() });
+      log("created", asked, `Asked about: ${product.name} for ${card.name}`);
+      log("message_sent", quoted, "Sent a quote");
+      log("status_changed", won, `Moved from new to ${lead.status}`, { from: "new", to: lead.status }, null);
+      const quote = {
+        ...base(quoted), lead_id: lead.id, token: token(), status: (buys ? "accepted" : "declined") as QuoteStatus, subtotal: total, discount: 0, total, advance_pct: 50,
+        valid_until: indiaDay(new Date(quoted.getTime() + 7 * DAY_MS)), needed_by: card.last!.date, notes: "", created_from_extraction: null, payment_link_id: null, payment_link_url: null,
+        sent_at: quoted.toISOString(), viewed_at: new Date(quoted.getTime() + 3_600_000).toISOString(), decided_at: won.toISOString(),
+      };
+      data.quotes.push(quote);
+      data.quote_items.push({ ...base(quoted), quote_id: quote.id, position: 0, product_id: product.id ?? null, description: product.name, qty, unit_price: product.price, line_total: total });
+      if (!buys) continue;
+      const got = new Date(won.getTime() + 3 * DAY_MS);
+      const order = {
+        ...base(won), lead_id: lead.id, quote_id: quote.id, total, status: "delivered" as OrderStatus, paid: total,
+        due_on: indiaDay(got), delivered_on: indiaDay(got), updated_at: got.toISOString(),
+      };
+      data.orders.push(order);
+      for (const [kind, at, note, amount] of [["created", won, "Confirmed in the chat", null], ["payment", won, "Advance by UPI", Math.round(total / 2)], ["status", won, "advance_paid", null], ["payment", got, "Paid on delivery", total - Math.round(total / 2)], ["status", got, "delivered", null]] as const) {
+        data.order_events.push({ ...base(at), order_id: order.id, kind, amount, note, external_id: null, at: at.toISOString() });
+      }
+    }
+  }
 }
 
 /**
@@ -517,7 +585,8 @@ function afterTheSale(data: DemoData, now: Date, base: (at: Date) => { id: strin
 
   // Who agreed to offers and reminders: the repeat buyers, and about a third of the rest who filled in the form.
   const agreed = new Set(["Shreya Nair", "Naveen Nair", "Sanjana Ghosh", "Farhan Patel"]);
-  for (const lead of data.leads) lead.marketing_ok = agreed.has(lead.name) || (lead.origin === "landing_page" && random() < 0.35);
+  // Last year's customers already said.
+  for (const lead of data.leads) lead.marketing_ok = Boolean(lead.marketing_ok) || agreed.has(lead.name) || (lead.origin === "landing_page" && random() < 0.35);
 
   // A referral chain: Shreya sent three people, and one of them sent another.
   const codes = new Map<string, string>();

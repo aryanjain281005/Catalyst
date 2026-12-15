@@ -69,13 +69,13 @@ describe("learning from the sample business", () => {
 
   it("ranks Instagram leads lower than before, and says why", async () => {
     const before = await fitOverview(db, now);
-    expect(before).toMatchObject({ model: null, weight: 0, closed: 43, won: 23 });
+    expect(before).toMatchObject({ model: null, weight: 0, closed: 51, won: 27 });
     expect(before.sources.every((s) => s.before === s.after)).toBe(true);
     const model = await retrain(db, business);
-    expect(model).toMatchObject({ version: 1, n: 43, won: 23 });
+    expect(model).toMatchObject({ version: 1, n: 51, won: 27 });
     const after = await fitOverview(db, now);
     const change = (source: string) => { const s = after.sources.find((x) => x.source === source)!; return s.after - s.before; };
-    expect(after.weight).toBeCloseTo(43 / 93);
+    expect(after.weight).toBeCloseTo(51 / 101);
     expect(model.coefficients.weights["source:instagram"]).toBeLessThan(0);
     expect(model.coefficients.weights["source:referral"]).toBeGreaterThan(0);
     // Instagram gains nothing while the shop's other leads do, and single Instagram leads move a lot.

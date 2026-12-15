@@ -3,10 +3,12 @@ import Link from "next/link";
 import { Insights } from "@/components/dashboard/insights";
 import { CardActions } from "@/components/today/action-card";
 import { PushButton } from "@/components/today/push-button";
+import { RadarPlan } from "@/components/today/radar-plan";
+import { festivalRadar, MIN_ORDERS, WINDOW_DAYS } from "@/lib/services/radar";
 import { pushReady, vapidPublicKey } from "@/lib/push";
 import type { ActionKind } from "@/lib/data/types";
 import { requireContext } from "@/lib/context";
-import { ago, day, money } from "@/lib/format";
+import { ago, day, dayYear, money } from "@/lib/format";
 import { cardMessage } from "@/lib/services/action-messages";
 import { GROUPS, groupOf, RECOVERY_DAYS, todayList, type TodayCard } from "@/lib/services/actions";
 import { currentInsight } from "@/lib/services/analytics";
@@ -65,7 +67,7 @@ function Evidence({ c }: { c: TodayCard }) {
 
 async function Cards() {
   const { db, business } = await requireContext();
-  const [list, origin] = await Promise.all([todayList(db, business), siteUrl()]);
+  const [list, origin, radar] = await Promise.all([todayList(db, business), siteUrl(), festivalRadar(db)]);
   const { top, rest, recovered } = list;
   const expected = top.reduce((s, c) => s + (c.expected_inr ?? 0), 0);
   const next = (c: TodayCard) => ({ send: cardMessage(c, business, origin) !== null, link: ELSEWHERE[c.kind]?.(c) ?? null });
@@ -113,11 +115,39 @@ async function Cards() {
           </ul>
         </details>
       )}
+      <Radar {...radar} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">{list.doneToday} done today{list.snoozed > 0 && `, ${list.snoozed} snoozed`}.</p>
         {pushReady() && <PushButton publicKey={vapidPublicKey()!} />}
       </div>
     </>
+  );
+}
+
+/** Festivals three to six weeks away, beside last year's orders around the same days. */
+function Radar({ firstYear, cards }: Awaited<ReturnType<typeof festivalRadar>>) {
+  if (cards.length === 0) return null;
+  return (
+    <section aria-labelledby="radar" className="grid gap-4">
+      <div>
+        <h2 id="radar" className="text-3xl">Festivals coming up</h2>
+        <p className="mt-1 max-w-prose text-muted-foreground">
+          {firstYear ? "Three to six weeks away. Your orders from around these days start counting next year." : `Three to six weeks away, with what you sold ${WINDOW_DAYS} days either side of the same festival last year. Festivals with fewer than ${MIN_ORDERS} orders then are left out.`}
+        </p>
+      </div>
+      <ul className="grid gap-4 md:grid-cols-2">
+        {cards.map((c) => (
+          <li key={c.key} className="sheet grid content-start gap-3 p-5">
+            <h3 className="text-2xl">{c.name}, {day(c.date)}</h3>
+            <p className="text-sm text-muted-foreground">In {c.days} days.{c.approximate && " The date depends on the moon and may move by a day."} <a href={c.source} className="underline underline-offset-4 hover:text-foreground">Date from the government holiday list</a>.</p>
+            {c.last && c.last.orders > 0 ? (
+              <p>Around {c.name} last year ({day(c.last.from)} to {dayYear(c.last.to)}): <strong>{c.last.orders} {c.last.orders === 1 ? "order" : "orders"}, {money(c.last.rupees)}</strong>, from {c.last.customers} {c.last.customers === 1 ? "customer" : "customers"}. {c.last.reachable} of them agreed to offers and can be messaged.</p>
+            ) : <p className="text-muted-foreground">No history yet: no orders from around this festival last year.</p>}
+            {c.last && c.last.reachable > 0 && <div><RadarPlan festival={c.key} name={c.name} /></div>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

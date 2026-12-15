@@ -65,9 +65,18 @@ export function customerGroups(orders: Order[], now: Date) {
   return new Map([...stats].map(([lead, s]) => [lead, { ...s, group: groupFor(s, now, middle) }]));
 }
 
-/** Each customer's group, for segments. */
-export async function leadGroups(db: Db, now = new Date()): Promise<Map<string, CustomerGroup>> {
-  return new Map([...customerGroups(await db.list("orders"), now)].map(([lead, g]) => [lead, g.group]));
+/** What segments need beyond the lead row: each customer's group, order days and opt-outs. */
+export type SegmentContext = { groups: Map<string, CustomerGroup>; orderDays: Map<string, string[]>; optedOut: Set<string> };
+export const NO_CONTEXT: SegmentContext = { groups: new Map(), orderDays: new Map(), optedOut: new Set() };
+
+export async function segmentContext(db: Db, now = new Date()): Promise<SegmentContext> {
+  const [orders, stats] = await Promise.all([db.list("orders"), db.leadStats(now)]);
+  const live = orders.filter((o) => o.status !== "cancelled");
+  return {
+    groups: new Map([...customerGroups(orders, now)].map(([lead, g]) => [lead, g.group])),
+    orderDays: new Map([...Map.groupBy(live, (o) => o.lead_id)].map(([lead, list]) => [lead, list.map((o) => indiaDay(new Date(o.created_at)))])),
+    optedOut: new Set(stats.filter((s) => s.opted_out).map((s) => s.lead_id)),
+  };
 }
 
 /** Who can get reorder and occasion reminders, and why not. */

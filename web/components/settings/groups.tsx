@@ -18,8 +18,12 @@ type Shared = { mix: Mix; products: string[] };
 const list = new Intl.ListFormat("en-IN", { type: "disjunction" });
 
 /** The rule in words. */
-function describe({ status, source, interest, group }: Segment["filter"]) {
+const shortDay = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+function describe({ status, source, interest, group, bought, reachable }: Segment["filter"]) {
   const parts = [
+    bought ? `who ordered between ${shortDay(bought.from)} and ${shortDay(bought.to)}` : null,
+    reachable ? "who agreed to offers and reminders" : null,
     group?.length ? `customers who are ${list.format(group.map((g) => GROUP_NAME[g]))}` : null,
     status?.length ? `in the ${list.format(status.map(label))} stage` : null,
     source?.length ? `from ${list.format(source.map(label))}` : null,

@@ -18,6 +18,9 @@ export const fullDate = (iso: string) => fullDay.format(new Date(iso));
 const dayOnly = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short" });
 /** A YYYY-MM-DD day as "5 Jan". */
 export const day = (d: string) => dayOnly.format(new Date(d));
+const withYear = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+/** A YYYY-MM-DD day as "5 Jan 2026". */
+export const dayYear = (d: string) => withYear.format(new Date(d));
 
 export function ago(iso: string, now = new Date()) {
   const minutes = Math.round((now.getTime() - Date.parse(iso)) / 60_000);

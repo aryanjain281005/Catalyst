@@ -45,6 +45,7 @@ Without a key, start with the summary. It is recorded for the untouched sample d
 | Campaign generator | Supervisor, researcher, writer, reviewer and designer agents, each step shown live |
 | Today | The day's money moves from rules in code: who is waiting, which quote is going cold, which advance is due. Each card shows its evidence and expected rupees from the shop's own history, with the range and sample size |
 | Quotes and orders | Quotes from the product list, sent on WhatsApp with a private page to accept and pay the advance by UPI, then an Orders board and recorded payments |
+| Festival radar | Festivals three to six weeks away, from the government holiday list, beside last year's orders around the same days, with one click to plan a campaign for those buyers who agreed to offers |
 | After the sale | Customer groups from orders (Champions, At risk and four more), referral links that credit the customer who sent a lead, review requests, and reorder and birthday reminders for customers who agreed to them |
 | Analytics dashboard | Week on week results, funnel, sources, campaign profit, money booked and collected, weekly AI summary |
 | Growth Copilot | A chat with six tools over your own records, a visible tool log and approval cards |
@@ -76,7 +77,7 @@ The full write-up is in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md), also as 
 
 The language model never sets a score. It only explains one.
 
-The training data comes from an online education company, not a print shop, so Fit is a starting point. Once a business has 30 won or lost leads, it can train its own model with one click. With *n* closed leads, that model counts for *n* / (*n* + 50) of Fit. On the 44 invented closed leads in the demo it reaches an AUC of 0.56 ± 0.17, close to a coin toss, and the screen says so.
+The training data comes from an online education company, not a print shop, so Fit is a starting point. Once a business has 30 won or lost leads, it can train its own model with one click. With *n* closed leads, that model counts for *n* / (*n* + 50) of Fit. On the 57 invented closed leads in the demo (15 Dec 2026) it reaches an AUC of 0.46 ± 0.13, no better than a coin toss, and the screen says so ([ml/reports/own-model-demo.json](ml/reports/own-model-demo.json)).
 
 ### Keeping the AI honest
 

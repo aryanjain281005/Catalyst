@@ -1,0 +1,327 @@
+{
+  "about": "Festival days from the central government holiday lists for offices in Delhi (DoPT O.M. F.No.12/2/2023-JCA of 3 July 2025 for 2026 and of 16 July 2026 for 2027), as reproduced on the linked pages. Dates of festivals that depend on the moon are tentative in those lists and marked approximate. Regional dates can differ.",
+  "rows": [
+    {
+      "key": "new-year",
+      "name": "New Year's Day",
+      "date": "2026-01-01",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-restricted-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "sankranti",
+      "name": "Makar Sankranti and Pongal",
+      "date": "2026-01-14",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-restricted-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "basant-panchami",
+      "name": "Basant Panchami",
+      "date": "2026-01-23",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-restricted-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "republic-day",
+      "name": "Republic Day",
+      "date": "2026-01-26",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-closed-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "maha-shivratri",
+      "name": "Maha Shivratri",
+      "date": "2026-02-15",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-restricted-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "holi",
+      "name": "Holi",
+      "date": "2026-03-04",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-closed-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "ugadi",
+      "name": "Gudi Padwa and Ugadi",
+      "date": "2026-03-19",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-restricted-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "eid-ul-fitr",
+      "name": "Id-ul-Fitr",
+      "date": "2026-03-21",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-closed-holidays.html",
+      "approximate": true
+    },
+    {
+      "key": "easter",
+      "name": "Easter Sunday",
+      "date": "2026-04-05",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-restricted-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "vaisakhi",
+      "name": "Vaisakhi and Tamil New Year",
+      "date": "2026-04-14",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-restricted-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "bakrid",
+      "name": "Id-ul-Zuha (Bakrid)",
+      "date": "2026-05-27",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-closed-holidays.html",
+      "approximate": true
+    },
+    {
+      "key": "independence-day",
+      "name": "Independence Day",
+      "date": "2026-08-15",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-closed-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "onam",
+      "name": "Onam",
+      "date": "2026-08-26",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-restricted-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "raksha-bandhan",
+      "name": "Raksha Bandhan",
+      "date": "2026-08-28",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-restricted-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "janmashtami",
+      "name": "Janmashtami",
+      "date": "2026-09-04",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-closed-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "ganesh-chaturthi",
+      "name": "Ganesh Chaturthi",
+      "date": "2026-09-14",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-restricted-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "dussehra",
+      "name": "Dussehra",
+      "date": "2026-10-20",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-closed-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "karwa-chauth",
+      "name": "Karwa Chauth",
+      "date": "2026-10-29",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-restricted-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "diwali",
+      "name": "Diwali",
+      "date": "2026-11-08",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-closed-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "bhai-dooj",
+      "name": "Bhai Dooj",
+      "date": "2026-11-11",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-restricted-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "chhath",
+      "name": "Chhath Puja",
+      "date": "2026-11-15",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-restricted-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "guru-nanak",
+      "name": "Guru Nanak's Birthday",
+      "date": "2026-11-24",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-closed-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "christmas",
+      "name": "Christmas",
+      "date": "2026-12-25",
+      "source": "https://www.staffnews.in/2025/07/list-of-holidays-2026-closed-holidays.html",
+      "approximate": false
+    },
+    {
+      "key": "new-year",
+      "name": "New Year's Day",
+      "date": "2027-01-01",
+      "source": "https://www.staffnews.in/2026/07/list-of-restricted-holidays-for-the-year-2027.html",
+      "approximate": false
+    },
+    {
+      "key": "sankranti",
+      "name": "Makar Sankranti and Pongal",
+      "date": "2027-01-14",
+      "source": "https://www.staffnews.in/2026/07/list-of-restricted-holidays-for-the-year-2027.html",
+      "approximate": false
+    },
+    {
+      "key": "republic-day",
+      "name": "Republic Day",
+      "date": "2027-01-26",
+      "source": "https://www.staffnews.in/2026/07/list-of-holidays-for-the-year-2027-gazetted.html",
+      "approximate": false
+    },
+    {
+      "key": "basant-panchami",
+      "name": "Basant Panchami",
+      "date": "2027-02-11",
+      "source": "https://www.staffnews.in/2026/07/list-of-restricted-holidays-for-the-year-2027.html",
+      "approximate": false
+    },
+    {
+      "key": "maha-shivratri",
+      "name": "Maha Shivratri",
+      "date": "2027-03-06",
+      "source": "https://www.staffnews.in/2026/07/list-of-restricted-holidays-for-the-year-2027.html",
+      "approximate": false
+    },
+    {
+      "key": "eid-ul-fitr",
+      "name": "Id-ul-Fitr",
+      "date": "2027-03-10",
+      "source": "https://www.staffnews.in/2026/07/list-of-holidays-for-the-year-2027-gazetted.html",
+      "approximate": true
+    },
+    {
+      "key": "holi",
+      "name": "Holi",
+      "date": "2027-03-23",
+      "source": "https://www.staffnews.in/2026/07/list-of-holidays-for-the-year-2027-gazetted.html",
+      "approximate": false
+    },
+    {
+      "key": "easter",
+      "name": "Easter Sunday",
+      "date": "2027-03-28",
+      "source": "https://www.staffnews.in/2026/07/list-of-restricted-holidays-for-the-year-2027.html",
+      "approximate": false
+    },
+    {
+      "key": "ugadi",
+      "name": "Gudi Padwa and Ugadi",
+      "date": "2027-04-07",
+      "source": "https://www.staffnews.in/2026/07/list-of-restricted-holidays-for-the-year-2027.html",
+      "approximate": false
+    },
+    {
+      "key": "vaisakhi",
+      "name": "Vaisakhi and Tamil New Year",
+      "date": "2027-04-14",
+      "source": "https://www.staffnews.in/2026/07/list-of-restricted-holidays-for-the-year-2027.html",
+      "approximate": false
+    },
+    {
+      "key": "bakrid",
+      "name": "Id-ul-Zuha (Bakrid)",
+      "date": "2027-05-17",
+      "source": "https://www.staffnews.in/2026/07/list-of-holidays-for-the-year-2027-gazetted.html",
+      "approximate": true
+    },
+    {
+      "key": "independence-day",
+      "name": "Independence Day",
+      "date": "2027-08-15",
+      "source": "https://www.staffnews.in/2026/07/list-of-holidays-for-the-year-2027-gazetted.html",
+      "approximate": false
+    },
+    {
+      "key": "raksha-bandhan",
+      "name": "Raksha Bandhan",
+      "date": "2027-08-17",
+      "source": "https://www.staffnews.in/2026/07/list-of-restricted-holidays-for-the-year-2027.html",
+      "approximate": false
+    },
+    {
+      "key": "janmashtami",
+      "name": "Janmashtami",
+      "date": "2027-08-25",
+      "source": "https://www.staffnews.in/2026/07/list-of-holidays-for-the-year-2027-gazetted.html",
+      "approximate": false
+    },
+    {
+      "key": "ganesh-chaturthi",
+      "name": "Ganesh Chaturthi",
+      "date": "2027-09-04",
+      "source": "https://www.staffnews.in/2026/07/list-of-restricted-holidays-for-the-year-2027.html",
+      "approximate": false
+    },
+    {
+      "key": "onam",
+      "name": "Onam",
+      "date": "2027-09-12",
+      "source": "https://www.staffnews.in/2026/07/list-of-restricted-holidays-for-the-year-2027.html",
+      "approximate": false
+    },
+    {
+      "key": "dussehra",
+      "name": "Dussehra",
+      "date": "2027-10-09",
+      "source": "https://www.staffnews.in/2026/07/list-of-holidays-for-the-year-2027-gazetted.html",
+      "approximate": false
+    },
+    {
+      "key": "karwa-chauth",
+      "name": "Karwa Chauth",
+      "date": "2027-10-18",
+      "source": "https://www.staffnews.in/2026/07/list-of-restricted-holidays-for-the-year-2027.html",
+      "approximate": false
+    },
+    {
+      "key": "diwali",
+      "name": "Diwali",
+      "date": "2027-10-29",
+      "source": "https://www.staffnews.in/2026/07/list-of-holidays-for-the-year-2027-gazetted.html",
+      "approximate": false
+    },
+    {
+      "key": "bhai-dooj",
+      "name": "Bhai Dooj",
+      "date": "2027-10-31",
+      "source": "https://www.staffnews.in/2026/07/list-of-restricted-holidays-for-the-year-2027.html",
+      "approximate": false
+    },
+    {
+      "key": "chhath",
+      "name": "Chhath Puja",
+      "date": "2027-11-04",
+      "source": "https://www.staffnews.in/2026/07/list-of-restricted-holidays-for-the-year-2027.html",
+      "approximate": false
+    },
+    {
+      "key": "guru-nanak",
+      "name": "Guru Nanak's Birthday",
+      "date": "2027-11-14",
+      "source": "https://www.staffnews.in/2026/07/list-of-holidays-for-the-year-2027-gazetted.html",
+      "approximate": false
+    },
+    {
+      "key": "christmas",
+      "name": "Christmas",
+      "date": "2027-12-25",
+      "source": "https://www.staffnews.in/2026/07/list-of-holidays-for-the-year-2027-gazetted.html",
+      "approximate": false
+    }
+  ]
+}

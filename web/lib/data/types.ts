@@ -58,7 +58,16 @@ export type Business = {
 
 export const CUSTOMER_GROUPS = ["champions", "loyal", "promising", "at_risk", "one_time", "lost"] as const;
 export type CustomerGroup = (typeof CUSTOMER_GROUPS)[number];
-export type Segment = Base & { name: string; filter: { status?: LeadStatus[]; source?: LeadSource[]; interest?: string; group?: CustomerGroup[] } };
+export type Segment = Base & {
+  name: string;
+  filter: {
+    status?: LeadStatus[]; source?: LeadSource[]; interest?: string; group?: CustomerGroup[];
+    /** Ordered between these days, in India. Set by the festival radar. */
+    bought?: { from: string; to: string };
+    /** Only customers who agreed to offers and haven't opted out. */
+    reachable?: true;
+  };
+};
 
 export type Campaign = Base & {
   segment_id: string | null;

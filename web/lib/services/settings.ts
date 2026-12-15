@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { leadGroups } from "./after-sale";
+import { segmentContext } from "./after-sale";
 import { DEFAULT_SCORING_RULES } from "@/lib/data/generator";
 import type { Db } from "@/lib/data/provider";
 import { CUSTOMER_GROUPS, LEAD_SOURCES, LEAD_STATUSES, type Business, type Segment } from "@/lib/data/types";
@@ -75,9 +75,13 @@ export async function createSegment(db: Db, input: z.output<typeof segmentSchema
 }
 
 export async function editSegment(db: Db, id: string, input: z.output<typeof segmentSchema>) {
-  if (!(await db.get("segments", id))) return null;
+  const before = await db.get("segments", id);
+  if (!before) return null;
   await unused(db, input.name, id);
-  return db.update("segments", id, toRow(input));
+  // The form doesn't show the radar's order window and consent rule, so editing keeps them.
+  const row = toRow(input);
+  const { bought, reachable } = before.filter;
+  return db.update("segments", id, { ...row, filter: { ...row.filter, ...(bought && { bought }), ...(reachable && { reachable }) } });
 }
 
 /** Campaigns made for this group stay. They only lose the link to it. */
@@ -90,7 +94,7 @@ export async function deleteSegment(db: Db, id: string) {
 
 /** How many leads share each mix of stage, source and product, so the page can count a group while it is being edited. */
 export async function leadMix(db: Db, business: Business, now = new Date()) {
-  const [leads, groups] = await Promise.all([db.list("leads"), leadGroups(db, now)]);
+  const [leads, { groups }] = await Promise.all([db.list("leads"), segmentContext(db, now)]);
   const mix = [...Map.groupBy(leads, (l) => [l.status, l.source, l.interest, groups.get(l.id) ?? ""].join("\n")).values()].map((same) => ({
     status: same[0].status, source: same[0].source, interest: same[0].interest, group: groups.get(same[0].id) ?? null, count: same.length,
   }));

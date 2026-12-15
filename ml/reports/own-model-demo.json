@@ -1,0 +1,10 @@
+{
+  "what": "The shop's own model, trained by the app (lib/services/fit-model.ts) on the sample business's closed leads, with 5-fold cross-validation",
+  "demo_date": "2026-12-15T06:30:00.000Z",
+  "leads": 182,
+  "closed": 57,
+  "won": 30,
+  "cv_auc": 0.46,
+  "cv_std": 0.13,
+  "note": "Invented sample data: this number describes the demo generator, not a real print shop."
+}

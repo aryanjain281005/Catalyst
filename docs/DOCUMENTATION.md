@@ -65,6 +65,8 @@ Catalyst starts with a **business profile**: products, prices, audience, tone an
 
 **After the sale.** Orders sort customers into six groups by fixed rules: how recently they ordered (two weeks, six weeks), how often (once, twice, three times or more) and how much against the shop's middle customer. Champions ordered again lately and spend at least as much as most; At risk ordered more than once but is past one and a half times their usual gap. Settings shows each group with its count and spend, and a campaign can be aimed at one. Each customer gets a short referral link to the shop's enquiry form; an enquiry through it is credited to them, and their page shows what their link brought, such as 3 enquiries, 2 orders and the rupees from those orders. After delivery, Today suggests asking for a review with the shop's review link and the customer's referral link in the same message. It also suggests a message when a repeat buyer is overdue and three weeks before a customer's birthday or anniversary, but only for customers who agreed to offers on the form or told the owner so, and never after they asked to stop. Birthdays found in chats become the customer's dates when the owner accepts them.
 
+**Festival radar.** Today lists festivals three to six weeks away, with dates from the central government's holiday lists for 2026 and 2027 and a link to the source on every row. Beside each festival it counts what the shop sold ten days either side of the same festival last year: "Around Makar Sankranti last year: 6 orders, ₹7,491, from 6 customers. 4 of them agreed to offers and can be messaged." Festivals that brought fewer than 3 orders are left out; a shop without a year of orders sees every festival marked as having no history yet. "Plan a campaign" makes a group of last year's buyers who agreed to offers and opens the campaign builder with it chosen and the goal filled in.
+
 **Score.** Each lead gets three numbers. Fit comes from a trained model and says how much this lead resembles ones that bought. Engagement adds points for recent actions and fades over time. Priority combines them and sorts the list. The lead's page shows which facts raised or lowered the score, and AI puts that into plain English with one next step.
 
 **Follow up.** The owner picks a goal. AI writes one to four messages using the lead's history and the brand voice. The owner edits, approves or discards them. A logged reply stops the remaining messages. An opt-out stops all contact. The owner can also test two versions of a message: leads are split evenly, replies are counted for each, and after 20 sends the app suggests the better one, with both reply rates and how likely it is that the gap isn't luck.
@@ -145,7 +147,7 @@ We built the core loop first, then added depth. Each phase ended with a working 
 5. If anything fails, the reply goes back with the reason. After three attempts the next model takes over.
 6. The result is saved as a draft for a person to approve.
 
-**How we tested.** There are 813 automated tests: 789 for the web app and 24 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check in all three languages, the campaign steps, scheduled sending, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the main steps of the tour against the demo or a live address, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
+**How we tested.** There are 821 automated tests: 797 for the web app and 24 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check in all three languages, the campaign steps, scheduled sending, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the main steps of the tour against the demo or a live address, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
 
 ## 7. AI/ML Model Details
 
@@ -194,7 +196,7 @@ For the full model, at the threshold of 0.35, chosen on training data only, prec
 
 **Fit then learns from the shop's own results.** A public dataset is a starting point, not the truth about one shop. Once a business has 30 won or lost leads, its owner can train a second model with one click. It is an L2-regularised logistic regression written in TypeScript, and it uses only facts known on the first day: source, product, order size, who is buying and whether they asked for a quote. With *n* closed leads its weight in Fit is *n* / (*n* + 50), so 50 closed leads make it count for half. The lead page shows both opinions, both weights and the reasons of each. Because each reason is a coefficient measured from the average lead, the bars add up exactly to the score.
 
-The app tests this model with 5-fold cross-validation and shows the result in plain words. On the sample shop's 44 closed leads it reaches an AUC of 0.56 ± 0.17, which is close to a coin toss, and the screen says so. Two things matter here. First, 44 leads is very little data. Second, the sample customers are invented: our generator makes clubs, businesses and event organisers close more often than individuals, so this number describes our generator and not a real print shop. If a shop's own model can't beat 0.50, its weight is zero.
+The app tests this model with 5-fold cross-validation and shows the result in plain words. On the sample shop's 57 closed leads (on 15 Dec 2026) it reaches an AUC of 0.46 ± 0.13, no better than a coin toss, and the screen says so (`ml/reports/own-model-demo.json`). Two things matter here. First, 57 leads is very little data. Second, the sample customers are invented: our generator makes clubs, businesses and event organisers close more often than individuals, so this number describes our generator and not a real print shop. If a shop's own model can't beat 0.50, its weight is zero.
 
 **We refused an easier, better-looking number.** The dataset has columns that sales staff filled in after talking to the lead, such as tags and lead quality. Adding them lifts cross-validated ROC-AUC from 0.827 to 0.958, but that information doesn't exist when a lead arrives. A model using it would look excellent and fail in real use, so we left those columns out.
 
@@ -243,7 +245,7 @@ The licence is listed as unknown on Kaggle. We link to the dataset and don't inc
 
 ### Demo data
 
-The sample business is generated by our own code: 168 leads, 30 days of activity, 3 campaigns and 23 social posts. Names are invented, emails use example.com and phone numbers are not real. The Fit scores shown for these leads are real output of the trained model.
+The sample business is generated by our own code: 168 leads from 30 days of activity, plus people who asked around last year's festivals now three to six weeks away (14 on 15 Dec 2026, half of whom bought), 3 campaigns and 23 social posts. Names are invented, emails use example.com and phone numbers are not real. The Fit scores shown for these leads are real output of the trained model.
 
 81 of the demo leads have an invented WhatsApp chat in English, Hinglish or Hindi. Each chat follows the lead's own timeline and quotes the lead's own order value. Three sample export files, for Android, iPhone and Hinglish, are in `web/public/samples`.
 
@@ -276,6 +278,7 @@ Every demo lead who was sent a quote has one (47), and each of the 23 won leads 
 | `POST /api/business-facts`, `PATCH /{id}` | Save, change or stop using an answer to customers |
 | `PATCH /api/actions/{id}`, `POST /{id}/send` | Mark a Today card done or snoozed, or open its message and log it on the timeline |
 | `POST, DELETE /api/push-subscriptions` | Turn the morning reminder on or off for this browser |
+| `POST /api/radar/{festival}` | Make the group of last year's buyers for a radar card, and a goal for the campaign builder |
 | `POST /api/leads/{id}/referral` | Make or fetch the customer's referral link |
 | `POST /api/leads/{id}/occasions`, `DELETE /api/occasions/{id}` | Add or remove a date to remember |
 | `POST /api/orders/{id}/review`, `PATCH /api/reviews/{id}` | Note that a review was asked for, or that the customer left it |

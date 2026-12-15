@@ -245,7 +245,8 @@ describe("demo follow-ups", () => {
       expect(acts.some((a) => a.occurred_at === m.scheduled_at)).toBe(true);
       expect(acts.find((a) => a.type === "created")!.occurred_at < m.scheduled_at!).toBe(true);
     }
-    expect((await listLeads(db, now)).length).toBe(168);
+    // 168 from the last 30 days, and 8 who asked around Makar Sankranti last year, half of whom bought.
+    expect((await listLeads(db, now)).length).toBe(176);
   });
 });
 
