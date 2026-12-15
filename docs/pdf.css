@@ -22,3 +22,11 @@ img[src$="1-dashboard.png"] { max-height: 208mm; }
 figcaption { margin-top: 1.5mm; font-size: 9.5pt; color: #5b5f7e; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-items: end; }
 .pair img { max-height: 70mm; }
+.glance { margin: 0 0 5mm; padding: 5mm 6mm 2mm; border: .6mm solid #15103d; border-radius: 3mm; break-inside: avoid; }
+.glance p:first-child { margin: 0; }
+.glance img.qr { float: right; width: 30mm; height: 30mm; max-height: none; margin: 0 0 2mm 5mm; }
+.glance table { clear: both; margin: 3mm 0 0; }
+.glance td:first-child { width: 32%; font-weight: 700; }
+#project-overview { break-before: page; }
+header { padding: 9mm 10mm; margin-bottom: 5mm; }
+.glance td, .glance th { padding: 1.1mm 2.5mm; }

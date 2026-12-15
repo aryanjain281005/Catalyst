@@ -5,6 +5,33 @@ subtitle: AI-powered business growth and marketing automation
 
 SVC Tech AI Buildathon 2026, Problem Statement 02
 
+::: glance
+
+![](images/live-qr.png){.qr}
+
+**Live:** [catalyst-theta-two.vercel.app](https://catalyst-theta-two.vercel.app). Choose "Open the demo" for a private copy of the sample shop, with no sign-up.\
+**Code:** [github.com/aryanjain281005/Catalyst](https://github.com/aryanjain281005/Catalyst). It also runs on a laptop with no accounts or keys.
+
+| At a glance | |
+|---|---|
+| Every required feature | Seven screens plus a Growth Copilot, sharing one set of records in one loop |
+| Lead scoring model | ROC-AUC 0.825 on 1,848 held-out leads, with the reasons for every score. The top fifth converted at 2.08 times the average rate |
+| AI that can't make things up | Code checks every AI answer for invented prices, numbers and promises and sends it back with the reason. The owner can see each refusal |
+| Reading WhatsApp chats | 97% of the facts it suggests are right, on 40 chats labelled by hand |
+| Tested | 852 automated tests, and a browser test of the tour that passes on the live site |
+| Cost to run | Nothing: every service is on a free plan |
+
+:::
+
+**Try it in three minutes** on the live site:
+
+1. **Today:** the home screen lists the money moves for today, each with its evidence and the rupees at stake. Mark one done.
+2. **Leads:** open the first lead. Its Fit score shows which facts raised or lowered it. Choose "Explain this score".
+3. **Copilot:** ask "Where am I losing money?". It reads the leak report and answers only with numbers its tools found.
+4. **Campaigns:** start a new campaign and watch five AI agents plan, research, write, review and brief the posters. Launch it.
+5. **Calendar:** the campaign's posts are on it. Drag one to another day.
+6. **Dashboard:** choose "Write this week's summary". Every number in it is checked against the records.
+
 ## 1. Project Overview
 
 Catalyst helps a small business turn enquiries into orders. It collects leads, works out which ones deserve attention today, writes the follow-ups, plans campaigns, writes the posts and shows what earned money.
@@ -107,6 +134,8 @@ Catalyst starts with a **business profile**: products, prices, audience, tone an
 
 **Campaign runs.** Each agent step is its own request, and its result is saved. A long campaign doesn't depend on one long connection, and a failed step can be retried alone.
 
+**Where it runs.** The web app is on Vercel in Mumbai, next to the Supabase database in the same region, because one page makes many small database calls. The scoring service runs on Render. Visitors who choose "Open the demo" are signed in as guests and get their own copy of the sample shop, which is deleted after two days. Without the Supabase settings, the live site refuses to start rather than show sample data by mistake.
+
 ## 5. Technologies and Tools Used
 
 | Area | Technology | Why we chose it |
@@ -141,6 +170,8 @@ We built the core loop first, then added depth. Each phase ended with a working 
 | 5. Insight | Dashboard, weekly AI summary and Growth Copilot |
 | 6. Delivery | Keyless demo, polish, README and this document |
 | 7. Improvements | After a full review: enquiry forms, real sending, a model that learns from the shop's own results, stricter AI checks, three languages, poster briefs, message tests and CSV files |
+| 8. Growth | WhatsApp chat import and the chat reader, answer once, quotes and orders, Today, after the sale, the festival radar, money leaks and the WhatsApp webhook |
+| 9. Live | Deployed on free plans, the browser test run against the live site, and four bugs fixed that only a real database showed (see Challenges) |
 
 **How we handled AI output.** A request that asks for text follows the same path each time:
 
@@ -365,14 +396,22 @@ The same screens on a phone:
 
 **Running without accounts.** Trying the project should not need several sign-ups. Demo mode keeps the sample business in memory, ships real model scores, and plays back recorded answers from real AI runs when no key is set. Those are marked as recorded output. Answers that quote the shop's numbers are recorded on several demo dates, and each saved answer still goes through the same checks when it plays, so one that no longer matches the records is not shown.
 
+**What only the live site showed.** Every test passed on our in-memory demo, yet the first run of the browser test against the live site failed 8 of 9 steps. Four real bugs were behind it, and each now has a test:
+
+- Only the first visitor could open the demo. Each guest gets a copy of the sample shop, and every copy drew the same referral codes, which must be unique across all shops.
+- Today said "Nothing waiting on you" on a guest's first visit. Next.js remembers the answer to a read for the rest of a page, so the list it read before saving the day's cards came back again after. Every database read now goes out fresh.
+- Each visit to Today saved all 98 cards again, one by one. The database returns stored JSON with its keys in a different order, so unchanged cards looked changed.
+- In the background, the app read every guest copy's sample chats with live AI: 193 requests in 35 minutes, enough to use up Groq's free 100 a day. Sample shops now use recorded answers in the background, so visitors never spend the free limits unasked.
+
 **Scores that looked too low.** Our first limit for a hot lead was 70, which almost no lead could reach, because engagement rarely passes 65. We looked at the spread and moved it to 60.
 
 ## 12. Future Enhancements
 
-1. **Sending without a click.** Connect WhatsApp Business and the social platforms, once the business is approved for their APIs.
-2. **Messages as a direct source.** Instagram chats arrive by themselves instead of being pasted. The address that would receive them is built as a stub, and `docs/INSTAGRAM.md` lists the steps left.
-3. **Watching the model.** Warn the owner when Fit stops matching which leads really buy.
-4. **Learned engagement points.** Replace our chosen points and the 60/40 balance with values learned from real outcomes.
-5. **More Indian languages.** Tamil, Marathi, Bengali and others. Each needs its own checks for numbers and promises.
-6. **Team accounts.** Several people per business, with roles and assigned leads.
-7. **Poster images.** Turn each poster brief into finished artwork inside the app.
+1. **A real WhatsApp number.** The webhook that brings in a shop's WhatsApp messages is built and tested with signed samples. It needs a Meta app and a number on Meta's Cloud API, and `docs/WHATSAPP.md` lists the steps.
+2. **Sending without a click.** Send from WhatsApp Business and post to the social platforms directly, once the business is approved for their APIs.
+3. **Messages as a direct source.** Instagram chats arrive by themselves instead of being pasted. The address that would receive them is built as a stub, and `docs/INSTAGRAM.md` lists the steps left.
+4. **Watching the model.** Warn the owner when Fit stops matching which leads really buy.
+5. **Learned engagement points.** Replace our chosen points and the 60/40 balance with values learned from real outcomes.
+6. **More Indian languages.** Tamil, Marathi, Bengali and others. Each needs its own checks for numbers and promises.
+7. **Team accounts.** Several people per business, with roles and assigned leads.
+8. **Poster images.** Turn each poster brief into finished artwork inside the app.
