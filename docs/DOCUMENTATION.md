@@ -34,18 +34,23 @@ SVC Tech AI Buildathon 2026, Problem Statement 02
 
 ## 1. Project Overview
 
-Catalyst helps a small business turn enquiries into orders. It collects leads, works out which ones deserve attention today, writes the follow-ups, plans campaigns, writes the posts and shows what earned money.
+<p class="lede">Catalyst is one place where a small shop turns enquiries into orders: it shows who to answer first, writes the messages, plans the marketing and counts what earned money. AI does the work, and the owner decides.</p>
 
 What makes it different is that these are not seven separate tools. They share one set of records and form one loop:
 
-**lead → score → follow-up → campaign → content → calendar → dashboard**
+<div class="loop"><span>Lead</span><i>→</i><span>Score</span><i>→</i><span>Follow-up</span><i>→</i><span>Campaign</span><i>→</i><span>Content</span><i>→</i><span>Calendar</span><i>→</i><span>Dashboard</span></div>
 
 On top sits the Growth Copilot, a chat that can search those same records and prepare work. Ask it to "write follow-ups for my two hottest quiet leads" and it finds the leads, reads their history, writes the messages and shows them with an approve button.
 
 The name is the idea: a catalyst speeds up a reaction without taking it over. Two rules hold everywhere:
 
-- **A person decides.** AI output is always a draft. Nothing is scheduled, launched or sent until the owner clicks.
-- **AI may not invent facts.** Code checks what the AI writes before anyone sees it, and sends it back when it contains a made-up price, number or promise.
+::: rules
+
+**A person decides.** AI output is always a draft. Nothing is scheduled, launched or sent until the owner clicks.
+
+**AI may not invent facts.** Code checks what the AI writes before anyone sees it, and sends it back when it contains a made-up price, number or promise.
+
+:::
 
 The demo business is IMPOSTER, a sample shop that prints custom posters. All its leads, orders and results are invented and labelled as demo data.
 
@@ -63,7 +68,15 @@ The demo business is IMPOSTER, a sample shop that prints custom posters. All its
 
 ## 2. Problem Statement
 
-Small businesses get enquiries from Instagram, WhatsApp, their website and friends of customers. Most owners track these in their head or in a spreadsheet. That causes four problems:
+<p class="lede">A small shop's sales happen in chats, and nothing in a chat app says which customer is worth money today.</p>
+
+::: scene
+
+**An evening at a poster shop.** *(An illustration, not data.)* Four messages arrive within an hour. A college fest wants 40 A3 posters by Friday. A regular asks about framing a birthday photo. Someone writes "price?" and nothing more. And a quote sent three days ago is still unanswered. The owner replies to whoever wrote last. The fest order, the biggest of the four, waits until morning, and by then they have asked another shop.
+
+:::
+
+That evening holds the four problems Catalyst solves:
 
 1. **No order of importance.** Every enquiry looks the same, so a serious buyer waits behind someone who was only browsing.
 2. **Forgotten follow-ups.** A lead goes quiet after a quote, and nobody writes again.
@@ -76,45 +89,78 @@ The task is to build one platform that manages leads, scores them, automates fol
 
 ## 3. Proposed Solution
 
-Catalyst starts with a **business profile**: products, prices, audience, tone and sample lines. Every AI feature works from it.
+<p class="lede">Catalyst follows a customer from the first message to the repeat order. Each step below feeds the next, and a person approves anything that leaves the shop.</p>
 
-**Capture.** Customers fill in a public enquiry form, which the owner shares as a link or a QR code. Each campaign has its own link, so its leads are credited to it. The owner can also paste a WhatsApp or Instagram chat, and AI fills in the lead form for them to check. An Instagram username is enough to save a lead, and the pasted chat is saved with them. Leads can be added by hand or imported from a CSV, with a preview, duplicate detection and errors listed by row. They appear as a table with filters and as a drag-and-drop board. Leads, follow-ups and campaign results download as CSV files.
+### Know the shop
 
-**Import WhatsApp chats.** Most of a small shop's sales history is in WhatsApp. The owner exports a chat from the phone and drops one or many files into the app. Code reads the Android and iPhone formats, 12 and 24 hour clocks, Hindi and emoji. It works out the order of day and month from the whole file, and asks when both orders are possible. A preview shows which lead each chat belongs to before anything is saved. The same file never adds a message twice. When a chat shows that a customer has replied, their waiting follow-ups stop. Each file is saved whole or not at all, and can be taken out again.
+- **Business profile.** Products, prices, audience, tone and sample lines. Every AI feature works from it.
+- **Answer once.** When a customer asks something the shop has not told the AI, such as how long delivery takes, the question waits for the owner. One answer is enough: every writer may use it from then on, with its numbers and conditions. The profile lists the saved answers and the open questions, with how many leads asked each one.
 
-**Read chats into facts.** AI reads the new messages of a chat and lists what matters: what the customer wants and by when, a price the owner gave, a yes, an advance, a delivery, an occasion, a complaint, a reason for not buying, a question still open. Each one shows the customer's exact words and links to the message. The owner accepts, edits or rejects it, and the app says beforehand what accepting will change. Nothing on the lead changes before that.
+### Catch every enquiry
 
-**Answer once.** When a customer asks something the shop has not told the AI, such as how long delivery takes, the question waits for the owner. One answer is enough: it is saved, and every writer may use it from then on, with its numbers and its conditions. The Business profile lists the saved answers and the questions still open, with how many leads asked each one.
+- **Enquiry form.** Shared as a link or a QR code. Each campaign has its own link, so its leads are credited to it.
+- **WhatsApp exports.** Most of a shop's sales history is in WhatsApp. The owner drops one or many exported chats into the app. Code reads Android and iPhone formats, 12 and 24 hour clocks, Hindi and emoji, and works out the order of day and month from the whole file, asking when both are possible. A preview shows which lead each chat belongs to before anything is saved. A message is never added twice, a reply stops the customer's waiting follow-ups, and each file is saved whole or not at all, and can be taken out again.
+- **Pasted chats.** Paste a WhatsApp or Instagram chat and AI fills in the lead form for the owner to check. An Instagram username is enough to save a lead.
+- **CSV and by hand.** Imports show a preview, catch duplicates and list errors by row. Leads appear as a filtered table and a drag-and-drop board, and download as CSV.
+- **Live WhatsApp.** Built and tested with signed sample webhooks, not yet with a real Meta app: once a shop's number is on Meta's Cloud API with coexistence, customers' messages and the owner's replies from the WhatsApp Business app arrive by themselves through the same path as an imported chat. Catalyst never sends from it.
 
-**Today.** After signing in, the owner lands on a short list of money moves: reply to the customer who wrote an hour ago, nudge the quote that was opened but not answered, collect the advance on a confirmed order, get tomorrow's order ready, ask last week's customer for a review, check in with a lead who went quiet. Rules in code make each card from the rows, at most one per lead, and the list takes turns between kinds so one busy kind can't hide the rest. Each card shows its evidence with a link, and its expected rupees: the chance times the amount. The chance is counted from the shop's own history (leads, quotes and orders still open at the same age, by source when a source has 20 cases), pulled toward a starting estimate while the history is small, with a 90% range and the number of past cases. Cards with a ready message open WhatsApp in the lead's language, with amounts and dates from the rows. The owner marks cards done or snoozes them. An order that comes within 14 days after a card for that lead was done counts as rupees recovered, which shows timing, not proof. A second tab, This week, compares the last 7 days with the 7 before: counts, three rates with their sample size and range (hidden below 10 cases), and the quotes at risk. A morning reminder at 8:30 can go to the owner's phone by web push once the site has push keys.
+### Read what customers said
 
-**Quote, order and get paid.** From any lead the owner makes a quote: lines from the product list or typed in, a discount, an advance and how long it stays valid. If AI has already read what the customer wants from the chat, the quote starts from it. Code works out every sum, and the database refuses a quote whose lines or total don't add up. Sending opens WhatsApp with a short message in the lead's language and a private link. The customer's page needs no account. It shows the lines, the total and the advance, with a UPI button and QR code that fill in the shop's UPI ID and the amount, and buttons to accept or decline. Hindi readers see it in Hindi. Accepting moves the lead to won and starts an order. The Orders board shows each order by stage, with late ones marked, and the owner records each payment as it arrives. The dashboard counts money in two ways: booked (orders) and collected (payments recorded). A card payment link through Razorpay is in the code as an option, but we have not connected a Razorpay account, so it is untested against the real service.
+AI reads a chat's new messages and lists what matters: what the customer wants and by when, a price the owner gave, a yes, an advance, a delivery, an occasion, a complaint, a reason for not buying, a question still open. Each fact shows the customer's exact words and links to the message. The owner accepts, edits or rejects it, and the app says beforehand what accepting will change. Nothing on the lead changes before that.
 
-**After the sale.** Orders sort customers into six groups by fixed rules: how recently they ordered (two weeks, six weeks), how often (once, twice, three times or more) and how much against the shop's middle customer. Champions ordered again lately and spend at least as much as most; At risk ordered more than once but is past one and a half times their usual gap. Settings shows each group with its count and spend, and a campaign can be aimed at one. Each customer gets a short referral link to the shop's enquiry form; an enquiry through it is credited to them, and their page shows what their link brought, such as 3 enquiries, 2 orders and the rupees from those orders. After delivery, Today suggests asking for a review with the shop's review link and the customer's referral link in the same message. It also suggests a message when a repeat buyer is overdue and three weeks before a customer's birthday or anniversary, but only for customers who agreed to offers on the form or told the owner so, and never after they asked to stop. Birthdays found in chats become the customer's dates when the owner accepts them.
+### Know who matters
 
-**Festival radar.** Today lists festivals three to six weeks away, with dates from the central government's holiday lists for 2026 and 2027 and a link to the source on every row. Beside each festival it counts what the shop sold ten days either side of the same festival last year: "Around Makar Sankranti last year: 6 orders, ₹7,491, from 6 customers. 4 of them agreed to offers and can be messaged." Festivals that brought fewer than 3 orders are left out; a shop without a year of orders sees every festival marked as having no history yet. "Plan a campaign" makes a group of last year's buyers who agreed to offers and opens the campaign builder with it chosen and the goal filled in.
+Each lead gets three numbers. **Fit** comes from a trained model and says how much this lead resembles ones that bought. **Engagement** adds points for recent actions and fades over time. **Priority** combines them and sorts the list. The lead's page shows which facts raised or lowered the score, and AI puts that into plain English with one next step.
 
-**Live WhatsApp.** Once a shop's number is on Meta's Cloud API with coexistence, messages customers send it, and the replies the owner sends from the WhatsApp Business app, reach Catalyst through Meta's webhook. The address refuses anything without Meta's signature, finds the shop by the number the message went to, and saves each message through the same path as an imported chat: the customer is matched by phone or added as a new lead, Meta's message id stops a repeated delivery from being saved twice, the chat reader picks it up, answers stop planned follow-ups, and a "Reply to" card appears on Today. An enquiry still inside its first hour goes first. Nothing is ever sent from Catalyst. It has been tested only with signed sample webhooks, not with a real Meta app; `docs/WHATSAPP.md` lists the onboarding steps and what is missing. The keyless demo plays a recorded webhook through the same code.
+### Start each day with money moves
 
-**Money leaks.** A report lists the five largest places the shop is losing money, each in rupees that add up from rows: quotes sent over two days ago with no message since, leads lost after a first reply that took over an hour, leads lost on price, balances due on delivered orders, open leads gone quiet, and campaign spend with no orders. Each leak shows its definition, how many cases it rests on, the leads, quotes or orders behind it and one fix that links to where it is done. Below it are three measured rates: orders by how fast the first reply came, why leads were lost (from a fixed list the owner picks on the lead), and orders by lead source. A rate from fewer than 10 cases is not shown. The reply-speed leak appears only when replies within the hour did at least 10 points better, and it says this is what happened, not proof of cause. In the sample shop on 15 Dec 2026, 15 of 31 leads answered within the hour bought, against 4 of 44 answered later; the generator builds that in by answering keener leads faster. The This week tab names the largest leak as the one thing to fix.
+**Today** is the home screen: a short list of what to do, each card with its evidence and the rupees at stake.
 
-**Score.** Each lead gets three numbers. Fit comes from a trained model and says how much this lead resembles ones that bought. Engagement adds points for recent actions and fades over time. Priority combines them and sorts the list. The lead's page shows which facts raised or lowered the score, and AI puts that into plain English with one next step.
+- Reply to the customer who wrote an hour ago, nudge the quote that was opened but not answered, collect the advance on a confirmed order, get tomorrow's order ready, ask last week's customer for a review, check in with a lead who went quiet.
+- Rules in code make each card from the rows, at most one per lead, and the list takes turns between kinds so one busy kind can't hide the rest.
+- **Expected rupees** are the chance times the amount. The chance is counted from the shop's own history (leads, quotes and orders still open at the same age, by source once a source has 20 cases), pulled toward a starting estimate while the history is small, and shown with a 90% range and the number of past cases.
+- A card with a ready message opens WhatsApp in the lead's language, with amounts and dates from the rows. An order within 14 days after a card for that lead was done counts as rupees recovered, which shows timing, not proof.
+- **This week** compares the last 7 days with the 7 before, with each rate's sample size and range, and hides rates below 10 cases. A morning reminder at 8:30 can go to the owner's phone by web push once the site has push keys.
 
-**Follow up.** The owner picks a goal. AI writes one to four messages using the lead's history and the brand voice. The owner edits, approves or discards them. A logged reply stops the remaining messages. An opt-out stops all contact. The owner can also test two versions of a message: leads are split evenly, replies are counted for each, and after 20 sends the app suggests the better one, with both reply rates and how likely it is that the gap isn't luck.
+### Follow up without forgetting
 
-**Campaign.** The owner gives a goal, a group of leads and a budget. Five agents do the work in view: a supervisor plans, a researcher reads the business's own records, a writer creates posts, an email and an ad, a reviewer approves the draft or sends it back once, and a designer writes a poster brief for each post.
+The owner picks a goal, and AI writes one to four messages from the lead's history in the brand voice. The owner edits, approves or discards them. A logged reply stops the rest, and an opt-out stops all contact. To **test two versions** of a message, leads are split evenly and replies counted; after 20 sends the app suggests the better one, with both reply rates and how likely it is that the gap isn't luck.
 
-**Content and calendar.** Single posts, emails, blog posts and ads can be written on demand. Posts land on a calendar at a suggested time, with the reason shown. They can be dragged to another day, edited beside a preview, and rewritten by AI. Each post can have a poster brief: the headline on the poster, the scene, the layout, the brand's colours and a prompt to paste into an image tool.
+### Quote, order and get paid
 
-**Three languages.** The business has a language, and each lead can have their own: English, Hindi or Hinglish. Code checks that the AI really used it, and the checks on prices, numbers and promises read Hindi too.
+- A quote takes lines from the product list, a discount, an advance and a validity. If AI has read what the customer wants from the chat, the quote starts from it. Code works out every sum, and the database refuses a quote whose total doesn't add up.
+- Sending opens WhatsApp with a short message and a private link. The customer's page needs no account: it shows the lines and the advance, a UPI button and QR code with the amount filled in, and buttons to accept or decline. Hindi readers see it in Hindi.
+- Accepting wins the lead and starts an order. The Orders board shows each order by stage with late ones marked, and the dashboard counts money booked and money collected. A Razorpay payment link is in the code as an option, untested against the real service.
 
-**Learn.** The dashboard shows this week against last week, where leads drop out, which sources and campaigns bring money, and who needs attention. On request, AI picks the three points most worth acting on this week, each linked to the fact behind it.
+### Keep customers coming back
 
-**Ask.** The Growth Copilot reaches all of this from one chat. Each tool it uses is shown with its inputs, result and time taken.
+- Orders sort customers into six groups by fixed rules on how recently, how often and how much they buy. Champions ordered again lately and spend at least as much as most; At risk ordered more than once but is past one and a half times their usual gap. A campaign can be aimed at one group.
+- Each customer gets a **referral link**; an enquiry through it is credited to them, and their page shows what it brought, such as 3 enquiries, 2 orders and the rupees from them.
+- After delivery, Today suggests asking for a review, with the customer's referral link in the same message. It also suggests a message when a repeat buyer is overdue and three weeks before a birthday or anniversary, only for customers who agreed to offers, and never after they asked to stop.
 
-**Send.** The owner opens an approved WhatsApp message with one tap, already written, and presses send. Instagram works the same way, with the text copied first. Approved emails go out by themselves at the planned time if an email service is connected, or open in the owner's own email app. Posts are copied and published by hand. Messages to the sample business's invented leads never leave the app.
+### Plan the next sale
+
+- **Festival radar.** Today lists festivals three to six weeks away, with dates from the central government's holiday lists for 2026 and 2027 and a source on every row, and counts what the shop sold around the same festival last year: "Around Makar Sankranti last year: 6 orders, ₹7,491, from 6 customers." Festivals that brought fewer than 3 orders are left out. "Plan a campaign" makes a group of last year's buyers who agreed to offers and opens the campaign builder with it chosen.
+- **Campaigns by five agents**, in view: a supervisor plans, a researcher reads the shop's own records, a writer creates posts, an email and an ad, a reviewer approves the draft or sends it back once, and a designer writes a poster brief for each post.
+- **Content and calendar.** Posts, emails, blog posts and ads on demand. Posts land on a calendar at a suggested time with the reason shown, and can be dragged, edited beside a preview and rewritten. A poster brief gives the headline, scene, layout, brand colours and a prompt for an image tool.
+- **Three languages.** English, Hindi or Hinglish, per business and per lead. Code checks that the AI really used it, and the checks on prices and promises read Hindi too.
+
+### See what earned money
+
+- **Dashboard.** This week against last, where leads drop out, which sources and campaigns bring money, and who needs attention. On request, AI picks the three points most worth acting on this week, each linked to the fact behind it.
+- **Money leaks.** The five largest places the shop is losing money, each in rupees that add up from rows: quotes with no message for two days, leads lost after a slow first reply, leads lost on price, balances due on delivered orders, open leads gone quiet, and campaign spend with no orders. Each shows its definition, how many cases it rests on, the rows behind it and one fix. In the sample shop on 15 Dec 2026, 15 of 31 leads answered within the hour bought, against 4 of 44 answered later; the generator builds that in. A rate from fewer than 10 cases is never shown.
+
+### Ask in plain words
+
+The **Growth Copilot** reaches all of this from one chat. Ask it to "write follow-ups for my two hottest quiet leads" and it finds the leads, reads their history, writes the messages and shows them with an approve button. Each tool it uses is shown with its inputs, result and time taken.
+
+### Send, by a person's hand
+
+An approved WhatsApp message opens with one tap, already written, and the owner presses send. Instagram works the same way with the text copied first. Approved emails go out by themselves at the planned time when an email service is connected. Posts are copied and published by hand. Messages to the sample business's invented leads never leave the app.
 
 ## 4. System Architecture
+
+<p class="lede">One Next.js app, one Postgres database that keeps every shop's rows apart, a small Python scoring service, and a single gate that every AI request passes through.</p>
 
 ![System architecture](images/architecture.png)
 
@@ -138,6 +184,8 @@ Catalyst starts with a **business profile**: products, prices, audience, tone an
 
 ## 5. Technologies and Tools Used
 
+<p class="lede">Widely used tools with free plans, chosen so the whole system costs nothing to run.</p>
+
 | Area | Technology | Why we chose it |
 |---|---|---|
 | Web app | Next.js 16, React 19, TypeScript | Screens and API in one project |
@@ -157,6 +205,8 @@ Every service has a free plan that is enough for this project.
 We also studied five open-source projects for ideas: Atomic CRM, its CopilotKit fork, Twenty, Postiz and Mautic. No code was copied from them. The README lists what each one inspired.
 
 ## 6. Implementation Methodology
+
+<p class="lede">We built the whole loop first, then deepened it, and every AI answer passes through the same six steps before anyone sees it.</p>
 
 We built the core loop first, then added depth. Each phase ended with a working product, passing tests and an updated progress log.
 
@@ -185,6 +235,8 @@ We built the core loop first, then added depth. Each phase ended with a working 
 **How we tested.** There are 852 automated tests: 828 for the web app and 24 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check in all three languages, the campaign steps, scheduled sending, the Copilot's limits, the business metrics (each checked against SQL written by hand on the sample data) and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the main steps of the tour against the demo or a live address (all 9 pass on the demo, and 8 on the live site at catalyst-theta-two.vercel.app, where the recorded WhatsApp sample is not offered), and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
 
 ## 7. AI/ML Model Details
+
+<p class="lede">A trained model ranks leads and explains every score. Language models do the writing, and code checks everything they write.</p>
 
 ### Lead scoring: three numbers
 
@@ -263,6 +315,8 @@ The Copilot has eight tools: search leads, read a lead, read results, find money
 
 ## 8. Dataset Information
 
+<p class="lede">The scoring model learned from 9,240 real leads in a public dataset. The app is filled with an invented print shop, labelled as demo data everywhere.</p>
+
 ### Training data
 
 | | |
@@ -289,6 +343,8 @@ The sample business is generated by our own code: 168 leads from 30 days of acti
 Every demo lead who was sent a quote has one (47), and each of the 23 won leads has an order. A quote's total equals the lead's value, so the money on the dashboard is the same whichever way it is counted. When a chat shows the customer saying yes and paying, the order's payment comes from that message.
 
 ## 9. API Integrations
+
+<p class="lede">Free AI services with fallbacks, Supabase for data and sign-in, and our own routes for every screen. Each outside service can fail without taking the app down.</p>
 
 ### Outside services
 
@@ -356,6 +412,8 @@ Keys stay on the server in environment files and are never sent to the browser. 
 
 ## 10. Screenshots of the Application
 
+<p class="lede">The seven required features and the Copilot, one screen each, in the order of the loop.</p>
+
 All screens show the IMPOSTER sample business in the keyless demo, taken on 15 Dec 2026. Its AI text was written by live models when it was recorded, is played back without a key and is marked "Recorded output". The sample posts and messages are demo data.
 
 ![1. Analytics dashboard. The next lead to call, the whole loop in numbers, this week against last, and an AI summary whose numbers are checked by code.](images/screenshots/1-dashboard.png)
@@ -379,6 +437,8 @@ The same screens on a phone:
 ![Dashboard, leads, calendar and campaigns at phone width.](images/phones.png)
 
 ## 11. Challenges Faced
+
+<p class="lede">Our hardest problems were about honesty: data that gives away the answer, AI that invents, checks that were too loose, and bugs that only a live site shows.</p>
 
 **A tempting data leak.** The dataset has columns that staff filled in while working on a lead. Using them would have raised our ROC-AUC from 0.827 to 0.958. They hint at the answer and don't exist when a lead arrives, so we measured their effect, reported it and left them out.
 
@@ -406,6 +466,8 @@ The same screens on a phone:
 **Scores that looked too low.** Our first limit for a hot lead was 70, which almost no lead could reach, because engagement rarely passes 65. We looked at the spread and moved it to 60.
 
 ## 12. Future Enhancements
+
+<p class="lede">Next is moving from built and tested to connected and automatic.</p>
 
 1. **A real WhatsApp number.** The webhook that brings in a shop's WhatsApp messages is built and tested with signed samples. It needs a Meta app and a number on Meta's Cloud API, and `docs/WHATSAPP.md` lists the steps.
 2. **Sending without a click.** Send from WhatsApp Business and post to the social platforms directly, once the business is approved for their APIs.

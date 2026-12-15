@@ -30,3 +30,12 @@ figcaption { margin-top: 1.5mm; font-size: 9.5pt; color: #5b5f7e; }
 #project-overview { break-before: page; }
 header { padding: 9mm 10mm; margin-bottom: 5mm; }
 .glance td, .glance th { padding: 1.1mm 2.5mm; }
+.lede { margin: 0 0 4mm; font-size: 12.5pt; line-height: 1.38; color: #15103d; font-weight: 500; }
+.loop { display: flex; align-items: center; justify-content: space-between; margin: 3mm 0 5mm; }
+.loop span { flex: none; white-space: nowrap; padding: 1.6mm 2.6mm; border-radius: 2mm; background: #15103d; color: #ffd400; font-weight: 700; font-size: 9.5pt; -webkit-print-color-adjust: exact; }
+.loop i { font-style: normal; color: #3520a8; font-weight: 700; }
+.scene { margin: 2mm 0 4mm; padding: 4mm 5mm; border-left: 1.6mm solid #ffd400; background: #fff8cc; border-radius: 0 2mm 2mm 0; -webkit-print-color-adjust: exact; }
+.scene p { margin: 0; }
+.rules { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin: 2mm 0 5mm; break-inside: avoid; }
+.rules p { margin: 0; padding: 3.5mm 4mm; border: .5mm solid #3520a8; border-radius: 2mm; }
+#proposed-solution ~ h3 { margin-top: 5mm; padding-bottom: 1mm; border-bottom: .5mm solid #ffd400; }
