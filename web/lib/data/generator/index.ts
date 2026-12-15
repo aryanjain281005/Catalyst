@@ -130,7 +130,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
   const start = new Date(now.getTime() - DAYS * DAY_MS);
 
   const data: DemoData = {
-    segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], chat_imports: [], leads: [], conversations: [], messages: [], extractions: [], business_facts: [], products: [], quotes: [], quote_items: [], orders: [], order_events: [], open_question_log: [], lead_scores: [], fit_models: [], ai_generations: [], scoring_rules: [], lead_activities: [],
+    segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], chat_imports: [], leads: [], conversations: [], messages: [], extractions: [], business_facts: [], products: [], quotes: [], quote_items: [], orders: [], order_events: [], actions: [], push_subscriptions: [], open_question_log: [], lead_scores: [], fit_models: [], ai_generations: [], scoring_rules: [], lead_activities: [],
     sequences: [], message_tests: [], followup_messages: [], content_items: [], social_posts: [], insights: [], copilot_messages: [],
   };
 

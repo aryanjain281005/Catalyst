@@ -30,7 +30,7 @@ export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
         : error.code === "invalid_credentials" ? "That email and password don't match." : error.message,
     };
   }
-  redirect("/dashboard");
+  redirect("/today");
 }
 
 export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
@@ -69,7 +69,7 @@ export async function startGuestDemo(): Promise<{ error: string } | void> {
     console.error("Loading the guest demo failed", error);
     return { error: "The sample business could not be loaded. Try again." };
   }
-  redirect("/dashboard");
+  redirect("/today");
 }
 
 export async function signOut() {

@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Set up your business" };
 export default async function OnboardingPage() {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (await session.store.find()) redirect("/dashboard");
+  if (await session.store.find()) redirect("/today");
   return (
     <main className="mx-auto max-w-3xl p-6 py-10 lg:py-14">
       <Logo />
@@ -24,7 +24,7 @@ export default async function OnboardingPage() {
         </p>
         <SampleButton />
       </div>
-      <ProfileForm next="/dashboard" submitLabel="Create business" />
+      <ProfileForm next="/today" submitLabel="Create business" />
     </main>
   );
 }

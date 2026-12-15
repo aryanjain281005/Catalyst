@@ -30,5 +30,5 @@ export async function loadSample(): Promise<{ error: string } | void> {
     console.error("Loading the sample business failed", error);
     return { error: "The sample business could not be loaded. Nothing was saved, so you can try again." };
   }
-  redirect("/dashboard");
+  redirect("/today");
 }

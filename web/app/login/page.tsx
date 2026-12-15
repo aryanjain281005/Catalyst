@@ -9,7 +9,7 @@ import { LoginForm } from "./form";
 export const metadata: Metadata = { title: "Sign in" };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  if (isDemoMode()) redirect("/dashboard");
+  if (isDemoMode()) redirect("/today");
   const { error } = await searchParams;
   return (
     <main className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">

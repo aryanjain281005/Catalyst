@@ -11,8 +11,9 @@ test("a visitor can go from the front page to a planned campaign", async ({ page
   await page.waitForURL(/\/(dashboard|login)/);
   if (page.url().includes("/login")) {
     await page.getByRole("button", { name: "Open the demo" }).click();
-    await page.waitForURL(/\/dashboard/, { timeout: 30_000 });
+    await page.waitForURL(/\/today/, { timeout: 30_000 });
     expect(Date.now() - started, "the guest demo should open in under 10 seconds").toBeLessThan(10_000);
+    await page.goto("/dashboard");
   }
   await expect(page.getByText("Demo data.")).toBeVisible();
 
@@ -54,7 +55,7 @@ test("a WhatsApp export becomes a lead with its conversation, once", async ({ pa
   await page.goto("/leads");
   if (page.url().includes("/login")) {
     await page.getByRole("button", { name: "Open the demo" }).click();
-    await page.waitForURL(/\/dashboard/, { timeout: 30_000 });
+    await page.waitForURL(/\/today/, { timeout: 30_000 });
     await page.goto("/leads");
   }
   const bring = async () => {
@@ -79,7 +80,7 @@ test("an answer saved once is listed, and its question stops waiting", async ({ 
   await page.goto("/profile");
   if (page.url().includes("/login")) {
     await page.getByRole("button", { name: "Open the demo" }).click();
-    await page.waitForURL(/\/dashboard/, { timeout: 30_000 });
+    await page.waitForURL(/\/today/, { timeout: 30_000 });
     await page.goto("/profile");
   }
   const answers = page.getByRole("region", { name: "What you tell customers" });
@@ -94,7 +95,7 @@ test("a quote is made, sent, accepted by the customer and its advance recorded",
   await page.goto("/leads?status=qualified");
   if (page.url().includes("/login")) {
     await page.getByRole("button", { name: "Open the demo" }).click();
-    await page.waitForURL(/\/dashboard/, { timeout: 30_000 });
+    await page.waitForURL(/\/today/, { timeout: 30_000 });
     await page.goto("/leads?status=qualified");
   }
   await page.locator('main a[href^="/leads/"]:visible').first().click();
@@ -127,4 +128,23 @@ test("a quote is made, sent, accepted by the customer and its advance recorded",
   await expect(accepted.getByLabel("Stage")).toHaveValue("advance_paid");
   await page.goto("/orders");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("in progress");
+});
+
+test("Today is the home screen, and a card can be done", async ({ page }) => {
+  await page.goto("/login");
+  if (page.url().includes("/login")) {
+    await page.getByRole("button", { name: "Open the demo" }).click();
+  }
+  await page.waitForURL(/\/today/, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/money moves? for today|Nothing waiting/);
+  const cards = page.getByRole("list", { name: "Today's cards, most important first" }).getByRole("listitem");
+  const first = cards.first();
+  const title = await first.getByRole("heading", { level: 2 }).innerText();
+  await first.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText("Marked done")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: title })).toHaveCount(0);
+  await expect(page.getByText(/^[1-9]\d* done today/)).toBeVisible();
+
+  await page.getByRole("link", { name: "This week" }).click();
+  await expect(page.getByRole("heading", { name: "Quotes at risk" })).toBeVisible();
 });

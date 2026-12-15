@@ -14,7 +14,7 @@ const GO: Record<Insight["narrative"]["points"][number]["go_to"], string> = {
 
 const art = <span className="halftone absolute right-0 bottom-0 aspect-square h-[110%] text-overprint-light/45" aria-hidden />;
 
-export function Insights({ insight, written }: { insight: Insight | null; written: string | null }) {
+export function Insights({ insight, written, reads = "the numbers on this page" }: { insight: Insight | null; written: string | null; reads?: string }) {
   const [pending, run] = useAction();
   const write = (
     <Button className={insight ? "bg-white/12 text-white hover:bg-white/25" : "bg-yellow text-key hover:bg-white"} size="lg" disabled={pending} onClick={() => run(async () => {
@@ -26,7 +26,7 @@ export function Insights({ insight, written }: { insight: Insight | null; writte
     return (
       <section aria-labelledby="insights" className="relative grid gap-8 overflow-hidden rounded-lg bg-overprint p-6 text-white sm:p-10 lg:grid-cols-[1fr_auto] lg:items-end">
         {art}
-        <div className="relative"><h2 id="insights" className="text-[clamp(2.5rem,1.8rem+2.6vw,4.5rem)] leading-[0.92]">What matters this week?</h2><p className="mt-4 max-w-md text-lg">AI reads the numbers on this page and picks three things worth acting on.</p></div>
+        <div className="relative"><h2 id="insights" className="text-[clamp(2.5rem,1.8rem+2.6vw,4.5rem)] leading-[0.92]">What matters this week?</h2><p className="mt-4 max-w-md text-lg">AI reads {reads} and picks three things worth acting on.</p></div>
         <div className="relative">{write}</div>
       </section>
     );

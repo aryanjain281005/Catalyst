@@ -120,6 +120,7 @@ Last updated: 2026-12-14
 - M2, accuracy set: 40 labelled chats in `web/tests/fixtures/extraction-gold.json` (3 sample files, 22 demo chats, 15 written with a trap). Labels were written before any AI run. `npm run eval-extraction` writes `ml/reports/extraction.json`
 - M2b, answer once. New tables `business_facts` and `open_question_log`. An open question on a draft or from a chat has a box for the answer, and the answer then goes into every writing prompt and the Copilot. The check (`lib/llm/answers.ts`) takes out only what a saved answer fully covers, with its condition, and judges the rest by the old strict rules. New refusals: payment terms, refunds and guarantees nobody saved. All 135 recorded texts still pass. Business profile lists the answers, and the open questions with how many leads asked. The demo has four saved answers
 - M3, quotes and orders. New tables `products` (the product list moved out of `businesses.products`, with ids, and the migration copies it over), `quotes`, `quote_items`, `orders`, `order_events`, and `businesses.upi_id`. The database refuses lines or totals that don't add up. Quotes start from what the chat reader found. Sending opens WhatsApp in the lead's language with a private 22-character link. The customer's page `/q/{token}` needs no account, reads through two database functions only, shows a UPI button and QR code, and lets them accept or decline (Hindi labels for Hindi leads). Accepting makes one order and moves the lead to won. Orders board with stages, late and due-soon marks, and payments recorded by the owner (once per Razorpay payment id). Dashboard shows collected money next to revenue, and lead lists show each quote's status. Razorpay payment links and the webhook are written and tested against recorded requests, but no account exists, so they are off. Tests check that the SQL functions and the demo's TypeScript give the same public view, and the smoke test makes, sends, accepts and records a quote. The AI quote draft in the plan was cut: the quote already starts from facts the chat reader found, so a second AI call added little
+- M4, Today. `/today` is the first screen after signing in. New table `actions`, made by eight rules in `lib/services/actions.ts` (new enquiry within 48 hours, quote unanswered for 48 hours, quote running out, advance due, order due tomorrow, review 2 to 7 days after delivery, open question, gone quiet), at most one per lead, refreshed when Today opens and every 15 minutes by the scheduled job. Chances come from `lib/scoring/stage-rates.ts`: Beta-binomial smoothing toward starting estimates, a 90% range, own rate by source from 20 cases, and ages binned at 0, 3 and 7 days. Hand-worked tests for the Beta functions. Today takes turns between kinds for its 7 top cards. Cards open WhatsApp with a code-written message in the lead's language and mark themselves done. Done and snooze (tomorrow 9:00, 3 days, a week). Rupees recovered on Today and the dashboard. This week tab: counts, three rates with exact 90% ranges, hidden below 10 cases, quotes at risk, the weekly summary. Web push: manifest, service worker, `push_subscriptions` table and an 8:30 send in the scheduled job, off until VAPID keys are set. The smoke test opens Today and finishes a card. Fixed in passing: a quote for a sample lead put its invented number in the WhatsApp link; now sample leads get no number, as follow-ups already did
 
 ## In progress
 - M2b: two demo drafts (Ananya Chandran, Kavya Ghosh) ask about delivery time, which now has a saved answer, so they need recording again. They are the recorded drafts that will use one. Also waiting for the free AI limit
@@ -129,13 +130,14 @@ Last updated: 2026-12-14
 - Branch `stricter-ai-checks`: 16 tests of the recorded demo fail until the old AI recordings are made again. The stricter checks refuse some of them, for good reason: wrong counts, stalling and invented hours. The free AI limits were used up on 14 Dec 2026. `npm run record-ai -- --stale` in `web` redoes only those. `main` keeps the last version where the demo plays everything
 
 ## Next
-- Growth plan M4: web push reminders (ask before making VAPID keys)
+- Growth plan M5: after the sale (reviews, referrals, reorders, occasions)
 - Deploy, then add the live link to the README and the submission form
 
 ## Not verified yet
 - Signing up on the live database, and loading the sample business into a real account. This needs a person to create an account and open the confirmation email. The screens inside the app have only been tested in demo mode for the same reason.
 - The guest demo button. It needs anonymous sign-ins switched on in Supabase.
 - Razorpay payment links and the webhook. No Razorpay account was made, so they have only been tested against recorded requests.
+- Web push. No VAPID keys were made, so the morning reminder has only been tested with a stand-in sender.
 - The M3 migration on the live database. It was tested on PGlite only.
 - Deployment. `render.yaml` and the steps in DEPLOY.md have not been run.
 
@@ -159,6 +161,8 @@ Last updated: 2026-12-14
 - The AI checks compare each number and what it counts, such as 7 days or 7 orders. They can't tell that a correct number was given to the wrong lead or campaign.
 - Hindi and Hinglish checks read common wording, not every way to say something.
 - The Instagram webhook is a stub. It saves nothing.
+- Rupees recovered shows timing, not cause: an order that came within 14 days after a card was done.
+- The Today chances use days since a lead or quote started, not days since last contact.
 - The app cannot see UPI payments. The customer sends a screenshot and the owner records the payment.
 - The model learned from an education company's leads, not a print shop's.
 - Only 58 training rows came from social media, so the Instagram effect is weakly supported.

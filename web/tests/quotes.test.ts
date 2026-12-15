@@ -58,7 +58,11 @@ describe("a quote", () => {
     await db.update("leads", lead.id, { language: "hinglish" });
     const sent = (await sendQuote(db, business, quote.id, "https://catalyst.example", now))!;
     expect(sent.text).toBe(`Hi ${lead.name.split(" ")[0]}, IMPOSTER ka quote: total ₹1,400, shuru karne ke liye ₹700 advance. Details aur payment: https://catalyst.example/q/${quote.token}`);
-    expect(sent.whatsapp).toMatch(/^https:\/\/wa\.me\/\d+\?text=/);
+    // A sample lead's number is invented, so it never goes into the link.
+    expect(sent.whatsapp).toMatch(/^https:\/\/wa\.me\/\?text=/);
+    await db.update("leads", lead.id, { is_demo: false });
+    expect((await sendQuote(db, business, quote.id, "https://catalyst.example", now))!.whatsapp).toMatch(/^https:\/\/wa\.me\/91\d{10}\?text=/);
+    await db.update("leads", lead.id, { is_demo: true });
     expect((await db.get("leads", lead.id))!).toMatchObject({ status: "proposal", est_value: 1400 });
     expect(await db.list("lead_activities", { eq: { lead_id: lead.id, body: "Sent a quote" } })).toHaveLength(1);
     // Sending again only gives the message back.

@@ -1,12 +1,13 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { CalendarDays, Ellipsis, LayoutDashboard, Megaphone, MessagesSquare, Package, PenLine, Settings2, ShieldCheck, Sparkles, Store, Users, X, type LucideIcon } from "lucide-react";
+import { CalendarDays, Ellipsis, LayoutDashboard, ListTodo, Megaphone, MessagesSquare, Package, PenLine, Settings2, ShieldCheck, Sparkles, Store, Users, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, ViewTransition } from "react";
 
 type Item = { href: string; label: string; icon: LucideIcon };
+const TODAY: Item = { href: "/today", label: "Today", icon: ListTodo };
 const HOME: Item = { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard };
 const COPILOT: Item = { href: "/copilot", label: "Copilot", icon: Sparkles };
 const LEADS: Item = { href: "/leads", label: "Leads", icon: Users };
@@ -29,7 +30,7 @@ export function Rail() {
   const path = usePathname();
   return (
     <nav aria-label="Main" className="grid gap-0.5">
-      {[HOME, COPILOT, LEADS, FOLLOWUPS, ...REST].map(({ href, label, icon: Icon }) => {
+      {[TODAY, HOME, COPILOT, LEADS, FOLLOWUPS, ...REST].map(({ href, label, icon: Icon }) => {
         const active = isActive(path, href);
         return (
           <Link
@@ -50,12 +51,12 @@ export function Rail() {
 export function TabBar({ footer }: { footer?: React.ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const more = REST.some((l) => isActive(path, l.href));
+  const more = [HOME, ...REST].some((l) => isActive(path, l.href));
   const tab = "flex h-15 flex-col items-center justify-center gap-1 text-[0.6875rem] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-key focus-visible:ring-inset";
   const pill = (active: boolean) => `flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? "bg-key text-white" : ""}`;
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 bg-sidebar pb-[env(safe-area-inset-bottom)] text-sidebar-foreground md:hidden">
-      {[HOME, LEADS, COPILOT, FOLLOWUPS].map(({ href, label, icon: Icon }) => (
+      {[TODAY, LEADS, COPILOT, FOLLOWUPS].map(({ href, label, icon: Icon }) => (
         <Link key={href} href={href} transitionTypes={["page"]} aria-current={isActive(path, href) ? "page" : undefined} className={tab}>
           <span className={pill(isActive(path, href))}><Icon className="size-[1.15rem]" aria-hidden /></span>{label}
         </Link>
@@ -70,7 +71,7 @@ export function TabBar({ footer }: { footer?: React.ReactNode }) {
               <Dialog.Close aria-label="Close" className="flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-key"><X className="size-5" /></Dialog.Close>
             </div>
             <ul className="mt-3 grid gap-2">
-              {REST.map(({ href, label, icon: Icon }) => (
+              {[HOME, ...REST].map(({ href, label, icon: Icon }) => (
                 <li key={href}><Link href={href} transitionTypes={["page"]} onClick={() => setOpen(false)} aria-current={isActive(path, href) ? "page" : undefined}
                   className="flex h-13 items-center gap-3 rounded-lg bg-white px-4 font-medium outline-none focus-visible:ring-2 focus-visible:ring-key aria-[current]:bg-key aria-[current]:text-white"><Icon className="size-5" aria-hidden />{label}</Link></li>
               ))}

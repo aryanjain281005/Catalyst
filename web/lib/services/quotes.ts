@@ -89,7 +89,8 @@ export async function sendQuote(db: Db, business: Business, id: string, origin: 
   } else if (!["sent", "viewed"].includes(quote.status)) throw new Refused(`This quote was ${quote.status}. Make a new one to send.`);
   const url = `${origin.replace(/\/$/, "")}/q/${quote.token}`;
   const text = TEXT[lead.language ?? business.language]({ name: lead.name.split(" ")[0], shop: business.name, total: money(quote.total), advance: money(advanceOf(quote.total, quote.advance_pct)), url });
-  return { url, text, whatsapp: whatsappLink(lead.phone, text) };
+  // Sample leads have invented numbers, so WhatsApp asks who to send to instead.
+  return { url, text, whatsapp: whatsappLink(lead.is_demo ? null : lead.phone ?? "", text) };
 }
 
 /**

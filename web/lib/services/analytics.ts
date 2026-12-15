@@ -9,6 +9,7 @@ import type { Provider } from "@/lib/llm/providers";
 import { isPlanned, isPosted, isSent } from "@/lib/status";
 import { addDays, DAY_MS, indiaDay } from "@/lib/time";
 import { campaignResults, checkFindings, type Fact } from "./campaigns";
+import { recovered } from "./actions";
 import { quietLeads } from "./followups";
 import { listLeads, topLeads } from "./leads";
 
@@ -26,12 +27,12 @@ function furthest(lead: Lead, moves: LeadActivity[]) {
 /** Everything on the dashboard, counted from stored rows. No figure is typed in or estimated. */
 export async function getAnalytics(db: Db, now = new Date()) {
   const ago = (days: number) => new Date(now.getTime() - days * DAY_MS).toISOString();
-  const [leads, moves, replies, latest, posts, messages, sequences, campaigns, metrics, content, orders, payments] = await Promise.all([
+  const [leads, moves, replies, latest, posts, messages, sequences, campaigns, metrics, content, orders, payments, actions] = await Promise.all([
     listLeads(db, now), db.list("lead_activities", { eq: { type: "status_changed" } }),
     db.list("lead_activities", { eq: { type: "reply_received" }, gte: { occurred_at: ago(14) } }),
     db.list("lead_activities", { order: { by: "occurred_at", ascending: false }, limit: 6 }), db.list("social_posts"),
     db.list("followup_messages"), db.list("sequences"), db.list("campaigns"), db.list("campaign_metrics"), db.list("content_items"),
-    db.list("orders"), db.list("order_events", { eq: { kind: "payment" } }),
+    db.list("orders"), db.list("order_events", { eq: { kind: "payment" } }), db.list("actions", { eq: { status: "done" } }),
   ]);
   const won = leads.filter((l) => l.status === "won");
   const lost = leads.filter((l) => l.status === "lost");
@@ -78,6 +79,8 @@ export async function getAnalytics(db: Db, now = new Date()) {
       toCollect: orders.filter((o) => o.status !== "cancelled").reduce((t, o) => t + o.total - o.paid, 0),
       orders: orders.filter((o) => o.status !== "cancelled").length,
       collectedThisWeek: compare(payments, (e) => e.at, (rows) => rows.reduce((t, e) => t + (e.amount ?? 0), 0)),
+      /** Orders that came within 14 days after a Today card for that lead was marked done. */
+      recovered: recovered(actions, orders),
     },
     week: {
       leads: compare(leads, (l) => l.created_at, count),

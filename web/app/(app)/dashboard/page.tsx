@@ -15,6 +15,7 @@ import { BandTag, ScoreBars, ScoreDiscs } from "@/components/leads/score";
 import { buttonVariants } from "@/components/ui/button";
 import { requireContext } from "@/lib/context";
 import { ago, label, money, when } from "@/lib/format";
+import { RECOVERY_DAYS } from "@/lib/services/actions";
 import { currentInsight, getAnalytics, type Analytics } from "@/lib/services/analytics";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -117,6 +118,9 @@ export default async function DashboardPage() {
           <h2 id="week" className="text-4xl">{money(data.openValue)} is still in play</h2>
           <p className="mt-3 text-muted-foreground">{data.openCount} open leads. {data.won} of {data.closed} closed leads became orders, worth {money(data.revenue)}.</p>
           {data.money.orders > 0 && <p className="mt-2 text-muted-foreground">{money(data.money.collected)} of it is collected, from payments you recorded. <Link href="/orders" className="font-semibold text-primary underline-offset-4 hover:underline">{money(data.money.toCollect)} still to collect</Link>.</p>}
+          <p className="mt-2 text-muted-foreground">{data.money.recovered.orders > 0
+            ? <>{money(data.money.recovered.rupees)} came from {data.money.recovered.orders} {data.money.recovered.orders === 1 ? "order" : "orders"} placed within {RECOVERY_DAYS} days after a <Link href="/today" className="font-semibold text-primary underline-offset-4 hover:underline">Today</Link> card for that lead was done. That shows timing, not proof the card caused it.</>
+            : <>Orders that come within {RECOVERY_DAYS} days after a <Link href="/today" className="font-semibold text-primary underline-offset-4 hover:underline">Today</Link> card for that lead is done will be counted here.</>}</p>
           {waiting.length > 0 && (
             <ul className="mt-5 grid gap-1.5 text-sm">
               {waiting.map(([n, text, href]) => <li key={text}><Link href={href} className="font-semibold text-primary underline-offset-4 hover:underline">{n} {text}</Link></li>)}

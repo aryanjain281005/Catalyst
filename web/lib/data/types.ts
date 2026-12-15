@@ -160,6 +160,27 @@ export type BusinessFact = Base & {
   status: "active" | "retired"; updated_at: string;
 };
 /** A question a lead asked that no saved answer covered. */
+export const ACTION_KINDS = ["new_enquiry", "quote_unanswered", "quote_expiring", "advance_due", "order_due", "review_ask", "reorder", "occasion", "gone_quiet", "open_question"] as const;
+export type ActionKind = (typeof ACTION_KINDS)[number];
+/** What a card on Today points to. Worked out by code from rows. */
+export type Evidence = {
+  note: string; at: string | null; href: string; words?: string;
+  /** Said after the time, as in "sent 3 days ago, opened, no reply". */
+  after?: string;
+  /** What the chance rests on: past cases counted, whether it is still the starting estimate, and the rupees it applies to. */
+  basis?: { n: number; starting: boolean; of: number };
+};
+export type Action = Base & {
+  kind: ActionKind; lead_id: string; quote_id: string | null; order_id: string | null;
+  /** Rupees this may bring in, chance times amount. Null when there is no direct money. */
+  expected_inr: number | null;
+  probability: number | null; prob_low: number | null; prob_high: number | null;
+  evidence: Evidence; due_at: string;
+  status: "open" | "done" | "snoozed" | "expired";
+  snoozed_until: string | null; done_at: string | null; dedupe_key: string;
+};
+export type PushSubscriptionRow = Base & { endpoint: string; p256dh: string; auth: string; last_sent_on: string | null };
+
 export type OpenQuestion = Base & { lead_id: string; question: string; normalized: string; answered_fact_id: string | null; asked_at: string };
 
 export type ProductRow = Base & { name: string; unit: string; unit_price: number; options: Record<string, unknown>; active: boolean; position: number };
@@ -401,6 +422,8 @@ export type Tables = {
   quote_items: QuoteItem;
   orders: Order;
   order_events: OrderEvent;
+  actions: Action;
+  push_subscriptions: PushSubscriptionRow;
   open_question_log: OpenQuestion;
   lead_scores: LeadScore;
   fit_models: FitModel;
@@ -419,7 +442,7 @@ export type TableName = keyof Tables;
 
 /** Parents before children, so rows can be inserted in this order. */
 export const INSERT_ORDER = [
-  "segments", "products", "campaigns", "campaign_runs", "campaign_metrics", "chat_imports", "leads", "conversations", "messages", "extractions", "business_facts", "open_question_log", "quotes", "quote_items", "orders", "order_events", "lead_scores", "fit_models", "scoring_rules", "lead_activities",
+  "segments", "products", "campaigns", "campaign_runs", "campaign_metrics", "chat_imports", "leads", "conversations", "messages", "extractions", "business_facts", "open_question_log", "quotes", "quote_items", "orders", "order_events", "actions", "push_subscriptions", "lead_scores", "fit_models", "scoring_rules", "lead_activities",
   "sequences", "message_tests", "followup_messages", "content_items", "social_posts", "insights", "copilot_messages", "ai_generations",
 ] as const satisfies readonly TableName[];
 

@@ -4,6 +4,8 @@ import { mailer } from "@/lib/email";
 import { finishBy } from "@/lib/llm/clock";
 import { readDue } from "./extraction";
 import { runDue } from "./followups";
+import { sendMorningPush } from "@/lib/push";
+import { refreshActions } from "./actions";
 import { postDue } from "./posts";
 
 /** Hosting stops a request at 60 seconds. What is left waits for the next minute. */
@@ -15,7 +17,7 @@ const READ_NEEDS_MS = 20_000;
 /** Runs everything that is due, one business at a time. Trouble in one never holds up the others. */
 export async function runAllDue(shops: { db: Db; business: Business }[], now = new Date(), mail = mailer()) {
   const began = Date.now();
-  const total = { businesses: 0, sent: 0, ready: 0, failed: 0, cancelled: 0, read: 0, errors: 0 };
+  const total = { businesses: 0, sent: 0, ready: 0, failed: 0, cancelled: 0, read: 0, refreshed: 0, pushed: 0, errors: 0 };
   const trouble = new Set<Db>();
   for (const { db, business } of shops) {
     if (Date.now() - began > BUDGET_MS) break;
@@ -27,6 +29,12 @@ export async function runAllDue(shops: { db: Db; business: Business }[], now = n
       total.ready += messages.ready + posts.ready;
       total.failed += messages.failed;
       total.cancelled += messages.cancelled;
+      // Today's cards follow the rows every 15 minutes, and the morning reminder goes once a day.
+      if (now.getUTCMinutes() % 15 === 0) {
+        await refreshActions(db, now);
+        total.refreshed++;
+      }
+      total.pushed += await sendMorningPush(db, business, now);
     } catch (error) {
       console.error(`Running due work failed for business ${business.id}`, error);
       trouble.add(db);

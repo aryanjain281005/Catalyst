@@ -59,6 +59,8 @@ Catalyst starts with a **business profile**: products, prices, audience, tone an
 
 **Answer once.** When a customer asks something the shop has not told the AI, such as how long delivery takes, the question waits for the owner. One answer is enough: it is saved, and every writer may use it from then on, with its numbers and its conditions. The Business profile lists the saved answers and the questions still open, with how many leads asked each one.
 
+**Today.** After signing in, the owner lands on a short list of money moves: reply to the customer who wrote an hour ago, nudge the quote that was opened but not answered, collect the advance on a confirmed order, get tomorrow's order ready, ask last week's customer for a review, check in with a lead who went quiet. Rules in code make each card from the rows, at most one per lead, and the list takes turns between kinds so one busy kind can't hide the rest. Each card shows its evidence with a link, and its expected rupees: the chance times the amount. The chance is counted from the shop's own history (leads, quotes and orders still open at the same age, by source when a source has 20 cases), pulled toward a starting estimate while the history is small, with a 90% range and the number of past cases. Cards with a ready message open WhatsApp in the lead's language, with amounts and dates from the rows. The owner marks cards done or snoozes them. An order that comes within 14 days after a card for that lead was done counts as rupees recovered, which shows timing, not proof. A second tab, This week, compares the last 7 days with the 7 before: counts, three rates with their sample size and range (hidden below 10 cases), and the quotes at risk. A morning reminder at 8:30 can go to the owner's phone by web push once the site has push keys.
+
 **Quote, order and get paid.** From any lead the owner makes a quote: lines from the product list or typed in, a discount, an advance and how long it stays valid. If AI has already read what the customer wants from the chat, the quote starts from it. Code works out every sum, and the database refuses a quote whose lines or total don't add up. Sending opens WhatsApp with a short message in the lead's language and a private link. The customer's page needs no account. It shows the lines, the total and the advance, with a UPI button and QR code that fill in the shop's UPI ID and the amount, and buttons to accept or decline. Hindi readers see it in Hindi. Accepting moves the lead to won and starts an order. The Orders board shows each order by stage, with late ones marked, and the owner records each payment as it arrives. The dashboard counts money in two ways: booked (orders) and collected (payments recorded). A card payment link through Razorpay is in the code as an option, but we have not connected a Razorpay account, so it is untested against the real service.
 
 **Score.** Each lead gets three numbers. Fit comes from a trained model and says how much this lead resembles ones that bought. Engagement adds points for recent actions and fades over time. Priority combines them and sorts the list. The lead's page shows which facts raised or lowered the score, and AI puts that into plain English with one next step.
@@ -85,7 +87,7 @@ Catalyst starts with a **business profile**: products, prices, audience, tone an
 
 **Data layer.** Services talk to a small data interface with two versions. One uses Supabase. The other keeps the sample business in memory, so anyone can run the project without creating an account.
 
-**Database.** Postgres on Supabase with 30 tables. Row level security is on for every table, so a signed-in user can only reach rows of their own business, even if application code has a mistake. Two server jobs have no signed-in user and use a secret key instead: the public form and scheduled sending. Both work on one business at a time. The customer's quote page uses neither: it can only call two database functions that find one quote by its random 22-character link, show its public fields and record a yes or no.
+**Database.** Postgres on Supabase with 32 tables. Row level security is on for every table, so a signed-in user can only reach rows of their own business, even if application code has a mistake. Two server jobs have no signed-in user and use a secret key instead: the public form and scheduled sending. Both work on one business at a time. The customer's quote page uses neither: it can only call two database functions that find one quote by its random 22-character link, show its public fields and record a yes or no.
 
 **Private by default.** Chats hold personal data, and India's Digital Personal Data Protection Act asks a business to keep only what it needs. Phone numbers, email addresses and UPI IDs are taken out of each message before it is saved. The owner can choose to keep the original text too. Either way, only the cleaned copy may ever go to an AI service.
 
@@ -141,7 +143,7 @@ We built the core loop first, then added depth. Each phase ended with a working 
 5. If anything fails, the reply goes back with the reason. After three attempts the next model takes over.
 6. The result is saved as a draft for a person to approve.
 
-**How we tested.** There are 742 automated tests: 718 for the web app and 24 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check in all three languages, the campaign steps, scheduled sending, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the main steps of the tour against the demo or a live address, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
+**How we tested.** There are 780 automated tests: 756 for the web app and 24 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check in all three languages, the campaign steps, scheduled sending, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the main steps of the tour against the demo or a live address, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
 
 ## 7. AI/ML Model Details
 
@@ -255,6 +257,7 @@ Every demo lead who was sent a quote has one (47), and each of the 23 won leads 
 | Groq API | Second and third model | The sample business plays a recorded answer, labelled as one. Otherwise a clear message and a retry button |
 | Resend, optional | Sends approved emails at their time | The message is marked as failed with the reason, and can be sent another way |
 | WhatsApp and Instagram links | Open a chat with the customer. WhatsApp also fills in the text | The text can be copied |
+| Web push, optional and not yet set up | The 8:30 reminder on the owner's phone or computer | Today works the same, without the reminder |
 | Razorpay, optional and not yet connected | A card or UPI payment link for the advance, and a signed message when it is paid | The quote page shows only the UPI button and QR code, and the owner records payments by hand |
 | Supabase | Database, sign-in, access rules, the once-a-minute job | The demo runs without it. A live site with missing settings refuses to start |
 | Our scoring service | Fit score and SHAP values | Leads are saved and can be scored later |
@@ -269,6 +272,8 @@ Every demo lead who was sent a quote has one (47), and each of the 23 won leads 
 | `POST /api/leads/{id}/read` | Have AI list the facts in a lead's new messages |
 | `PATCH /api/extractions/{id}` | Accept, edit or reject one of them |
 | `POST /api/business-facts`, `PATCH /{id}` | Save, change or stop using an answer to customers |
+| `PATCH /api/actions/{id}`, `POST /{id}/send` | Mark a Today card done or snoozed, or open its message and log it on the timeline |
+| `POST, DELETE /api/push-subscriptions` | Turn the morning reminder on or off for this browser |
 | `POST /api/leads/{id}/quotes` | Save a quote as a draft. Code works out the sums |
 | `POST /api/quotes/{id}/send`, `PATCH, DELETE /{id}` | Send a quote, mark it accepted or declined, or delete a draft |
 | `POST /api/public/quotes/{token}` | The customer accepts or declines. No sign-in, so it has its own limits |

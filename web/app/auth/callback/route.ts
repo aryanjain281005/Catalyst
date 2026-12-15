@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
   if (code) {
     const { error } = await (await createClient()).auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(new URL("/dashboard", request.url));
+    if (!error) return NextResponse.redirect(new URL("/today", request.url));
   }
   return NextResponse.redirect(new URL("/login?error=link", request.url));
 }

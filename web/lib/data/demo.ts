@@ -27,6 +27,8 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
   quotes: () => ({ status: "draft", discount: 0, advance_pct: 50, needed_by: null, notes: "", created_from_extraction: null, payment_link_id: null, payment_link_url: null, sent_at: null, viewed_at: null, decided_at: null }),
   quote_items: () => ({ product_id: null, position: 0 }),
   orders: () => ({ quote_id: null, status: "confirmed", paid: 0, due_on: null, delivered_on: null, updated_at: new Date().toISOString() }),
+  actions: () => ({ quote_id: null, order_id: null, expected_inr: null, probability: null, prob_low: null, prob_high: null, evidence: { note: "", at: null, href: "" }, status: "open", snoozed_until: null, done_at: null }),
+  push_subscriptions: () => ({ last_sent_on: null }),
   order_events: () => ({ amount: null, note: "", external_id: null, at: new Date().toISOString() }),
   business_facts: () => ({ source: "owner", evidence_message_id: null, status: "active", updated_at: new Date().toISOString() }),
   open_question_log: () => ({ answered_fact_id: null }),
@@ -98,9 +100,9 @@ export function demoBusinessStore(store: Store): BusinessStore {
 
 /** What the database does to rows that point at a removed one, see the foreign keys in supabase/schemas/01_tables.sql. */
 const ON_REMOVE: { [T in TableName]?: { gone?: TableName[]; emptied?: TableName[]; key: string } } = {
-  leads: { key: "lead_id", gone: ["lead_scores", "lead_activities", "sequences", "followup_messages", "conversations", "extractions", "open_question_log", "quotes", "orders"] },
-  quotes: { key: "quote_id", gone: ["quote_items"], emptied: ["orders"] },
-  orders: { key: "order_id", gone: ["order_events"] },
+  leads: { key: "lead_id", gone: ["lead_scores", "lead_activities", "sequences", "followup_messages", "conversations", "extractions", "open_question_log", "quotes", "orders", "actions"] },
+  quotes: { key: "quote_id", gone: ["quote_items", "actions"], emptied: ["orders"] },
+  orders: { key: "order_id", gone: ["order_events", "actions"] },
   conversations: { key: "conversation_id", gone: ["messages", "extractions"] },
   sequences: { key: "sequence_id", gone: ["followup_messages"] },
   message_tests: { key: "test_id", emptied: ["followup_messages"] },
