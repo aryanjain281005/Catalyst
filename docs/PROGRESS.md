@@ -128,12 +128,13 @@ Last updated: 2026-12-14
 
 - S0, recordings and checks (15 Dec 2026): `record-ai --stale` redid every recording our checks no longer accept, including the three new Copilot questions and the two M2b drafts, which now quote the saved delivery time. The recorder gained `--at=<time>` to record on a later demo date beside the versions already saved, and a job that records the campaign a played-back Copilot plan starts. Copilot playback now plays the first saved version that passes the answer check, as other AI tasks already did (test in `tests/copilot-playback.test.ts`). No check was relaxed. 273 recordings; all 824 web tests, 24 scoring tests, the build and 9 smoke tests pass. Chat reader accuracy committed in `ml/reports/extraction.json`: precision 0.97, recall 0.77, details right 101 of 104, on 40 invented chats
 - S0, screenshots and PDF (15 Dec 2026): the 8 screenshots were retaken from the keyless demo at 1440 px wide (2x), with recorded AI output marked as such, and `docs/Catalyst-Documentation.pdf` rebuilt: 21 pages, 5.0 MB
+- S0, push (15 Dec 2026): `main` (M1 to M8 and the S0 work, a fast-forward from `chat-import`) pushed to GitHub with the user's approval. Checked on GitHub: the README shows Catalyst and all 9 images load. The tour now includes the leak report, "Where am I losing money?" and the WhatsApp sample
 
 ## In progress
-- S0: `chat-import` merged into `main` locally (a fast-forward: it already holds `stricter-ai-checks`). Not pushed yet, waiting for the user
+- S0: deploy (ask the user before creating any account), then smoke test the live address and put the link at the top of the README
 
 ## Next
-- S0: push `main` to GitHub (ask first), check the README there, then deploy (ask first). P3 ideas after asking
+- S0: deploy following `docs/DEPLOY.md` (ask first), then the live smoke test, sign-up and guest demo. P3 ideas after asking
 - Deploy, then add the live link to the README and the submission form
 
 ## Not verified yet

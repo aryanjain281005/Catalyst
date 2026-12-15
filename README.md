@@ -21,15 +21,18 @@ Open http://localhost:3000 and choose "Open the dashboard". You are running IMPO
 
 Without an AI key, the AI features play back answers recorded from real runs on this sample data, marked "Recorded output". To write new ones, copy `web/.env.example` to `web/.env.local`, add a free [Gemini](https://aistudio.google.com/apikey) or [Groq](https://console.groq.com/keys) key, and start again.
 
-**A three-minute tour**
+**A short tour**
 
 1. **Dashboard:** choose "Write this week's summary".
 2. **Campaigns:** open a running campaign and find its link and QR code. Open the link as a customer would, and send an enquiry.
 3. **Leads:** your enquiry is there, scored, and credited to that campaign. Open the first lead in the list and choose "Explain this score".
 4. **Copilot:** choose "Write follow-ups for my two hottest quiet leads", then approve one.
-5. **Follow-ups:** see the plan, and open "Compare two versions of a message" for a test with reply rates.
-6. **Campaigns:** start a new one with the recorded example, and watch five agents build it.
-7. **Calendar:** drag a post to another day, or open one to see its poster brief.
+5. **Money leaks:** see the five largest places the shop loses money, in rupees counted from its records. Open one to see the leads, quotes or orders behind it.
+6. **Copilot:** start a new chat and choose "Where am I losing money?". The answer uses only the numbers its tool found.
+7. **Follow-ups:** see the plan, and open "Compare two versions of a message" for a test with reply rates.
+8. **Campaigns:** start a new one with the recorded example, and watch five agents build it.
+9. **Calendar:** drag a post to another day, or open one to see its poster brief.
+10. **Today:** choose "Play a sample WhatsApp message". A recorded webhook brings in a new customer's chat, and their card joins Today.
 
 Without a key, start with the summary. It is recorded for the untouched sample data, so once your own changes move the numbers the app says it has no recording instead of showing wrong ones. Restarting the demo resets the data.
 
