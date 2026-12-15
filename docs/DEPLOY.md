@@ -19,7 +19,7 @@ This lets visitors open the sample business without an account. Each one gets a 
 1. In the SQL editor, run each file in [supabase/migrations](../supabase/migrations) that your project doesn't have yet, in order.
 2. In Authentication, open Sign In / Providers and allow anonymous sign-ins.
 3. In Authentication, open Rate Limits and check the limit for anonymous users. The app signs guests in from its own server, so many visitors can share one address.
-4. In Authentication, open URL Configuration and set the Site URL to your Vercel address.
+4. In Authentication, open URL Configuration, set the Site URL to your Vercel address, and add `https://your-site.vercel.app/**` to the Redirect URLs, so the link in the sign-up email comes back to your site.
 
 ## 3. Web app on Vercel
 
@@ -40,6 +40,24 @@ This lets visitors open the sample business without an account. Each one gets a 
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional. Sends approved emails for real. Never used for the sample business |
 
 3. Deploy, open the address, and choose "Open the demo".
+
+You can do the same from a terminal instead of the Vercel website. This is how the live site was set up:
+
+```bash
+npm i -g vercel
+vercel login
+cd web
+vercel link --yes --project catalyst
+```
+
+Put the settings above in `web/.env.production.local`, one `NAME=value` per line. Git ignores the file. Then send them to Vercel and deploy:
+
+```bash
+sh scripts/vercel-env.sh
+vercel deploy --prod --yes
+```
+
+The script refuses if any value is empty, and prints only the names it set. `web/vercel.json` runs the app in Mumbai (`bom1`), beside a Supabase project in `ap-south-1`. Pick the region nearest your database, because a page makes many small database calls. `web/.vercelignore` keeps build folders and `.env` files out of the upload.
 4. Test the whole tour on the live site. Run this in `web`, with your address:
 
 ```bash
@@ -63,3 +81,5 @@ Approved emails then go out by themselves if Resend is set up. WhatsApp messages
 - One network can open 10 guest demos an hour, and one business can make 30 AI calls a minute. Both limits are in `web/lib/limits.ts`.
 - Supabase pauses a free project that nobody uses for about a week. Open its dashboard the day before judging.
 - Guest accounts and their data are deleted after 48 hours by a job in the database.
+- Groq's free plan allows 100 requests a day for the model the app uses, and Gemini's free model sometimes answers "high demand". A full live smoke test with live AI uses a good share of that. Run it once, not on a loop.
+- Sample businesses read their chats in the background from recordings only, so guest copies never spend the free AI limits unasked.

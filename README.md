@@ -4,6 +4,8 @@ AI-powered business growth and marketing automation for small businesses. Built 
 
 One connected loop: a lead comes in, gets scored, gets a follow-up, joins a campaign, and the results show up on the dashboard. A **Growth Copilot** works across all of it from one chat. AI prepares the work, and a person approves it.
 
+**Live: [catalyst-theta-two.vercel.app](https://catalyst-theta-two.vercel.app).** Choose "Open the demo" for your own copy of the sample shop, with no sign-up. Guest copies are deleted after two days. The AI runs on free plans, so a busy hour can slow it down or make a step ask you to try again.
+
 ![Front page, with a lead score you can try](docs/images/front-page.png)
 
 ## Try it

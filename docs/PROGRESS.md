@@ -130,21 +130,21 @@ Last updated: 2026-12-14
 - S0, screenshots and PDF (15 Dec 2026): the 8 screenshots were retaken from the keyless demo at 1440 px wide (2x), with recorded AI output marked as such, and `docs/Catalyst-Documentation.pdf` rebuilt: 21 pages, 5.0 MB
 - S0, push (15 Dec 2026): `main` (M1 to M8 and the S0 work, a fast-forward from `chat-import`) pushed to GitHub with the user's approval. Checked on GitHub: the README shows Catalyst and all 9 images load. The tour now includes the leak report, "Where am I losing money?" and the WhatsApp sample
 
+- S0, deploy (15 Dec 2026, with the user's approval; the user made the Render service and copied the secret keys): live at https://catalyst-theta-two.vercel.app. Vercel project `catalyst` set up from the terminal (`vercel link`, `web/scripts/vercel-env.sh` for the ten settings, region `bom1` beside the database in `ap-south-1`, `web/.vercelignore`). Render runs `catalyst-scoring` from `render.yaml`: `/health` answers, a call without the key gets 401, and a call with it returns a Fit score with SHAP contributions. Supabase project `growthloop`: the 20 missing migrations applied, and the live schema matched a PGlite run of every migration file (392 columns, 38 policies, same fingerprint); Vault holds `app_url` and `cron_secret` (checked equal to the Vercel value by hash, never printed), and the once-a-minute job calls the app. Live testing found and fixed four bugs, each with a test: (1) every guest after the first got "The sample business could not be loaded", because referral codes are unique across all shops and every copy drew the same ones; (2) Today showed "Nothing waiting on you" on a guest's first visit, because Next.js remembers GET responses for the rest of a render, so the card list read before saving came back again after it; every server Supabase request now has its own abort signal; (3) every Today visit, and the scheduled job every 15 minutes, rewrote all 98 cards one by one, because Postgres returns JSON keys in its own order; (4) the scheduled job read every guest copy's sample chats with live AI, 193 calls in 35 minutes, which used up Groq's free 100 a day; sample shops are now read in the background from recordings only. The smoke test now picks the Save answer button inside its own question, takes a past customer from the won leads, waits 15 s for a live import, and skips the keyless-only WhatsApp sample on a live site. Live smoke: all 8 live steps passed (the tour with live Gemini answers and one labelled recorded campaign step, the chat import, answers, quotes, Today, referrals, the festival radar, money leaks); the demo smoke passes 9 of 9; 828 web tests pass
+
 ## In progress
-- S0: deploy (ask the user before creating any account), then smoke test the live address and put the link at the top of the README
+- None
 
 ## Next
-- S0: deploy following `docs/DEPLOY.md` (ask first), then the live smoke test, sign-up and guest demo. P3 ideas after asking
-- Deploy, then add the live link to the README and the submission form
+- The user: sign up once on the live site with a real email and open the confirmation link, then add the live link to the submission form
+- P3 ideas, after asking the user
 
 ## Not verified yet
 - The WhatsApp webhook with a real Meta app, number and coexistence onboarding; and migration `20261215040000_whatsapp_sync.sql` on a live database
-- Signing up on the live database, and loading the sample business into a real account. This needs a person to create an account and open the confirmation email. The screens inside the app have only been tested in demo mode for the same reason.
-- The guest demo button. It needs anonymous sign-ins switched on in Supabase.
+- Signing up on the live database with a real email, and loading the sample business into a real account. This needs a person to open the confirmation email. The screens inside the app have been tested live as a guest, which uses the same database code.
 - Razorpay payment links and the webhook. No Razorpay account was made, so they have only been tested against recorded requests.
 - Web push. No VAPID keys were made, so the morning reminder has only been tested with a stand-in sender.
-- The M3 and M5 migrations on the live database. They were tested on PGlite only.
-- Deployment. `render.yaml` and the steps in DEPLOY.md have not been run.
+- Approved emails going out through Resend. No Resend key is set on the live site, so approved emails wait as "due now" like WhatsApp messages.
 
 ## Needed from the team
 - Days left, hours per day, team size
