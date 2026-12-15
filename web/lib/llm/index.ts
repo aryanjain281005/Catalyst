@@ -53,7 +53,11 @@ export type Playback = "never" | "fallback" | "first";
 
 /** One turn of a chat that may use tools. Falls back to the next provider in the middle of a chat if needed. */
 export async function converse(
-  db: Db, { about, playback = "never", ...request }: { system: string; messages: ChatMessage[]; tools: ToolSpec[]; about: (string | number)[]; playback?: Playback },
+  db: Db, { about, playback = "never", accept = () => true, ...request }: {
+    system: string; messages: ChatMessage[]; tools: ToolSpec[]; about: (string | number)[]; playback?: Playback;
+    /** Which saved replies may be played here: one day's numbers can be wrong on another day. */
+    accept?: (reply: Pick<ChatReply, "text" | "calls">) => boolean;
+  },
   providers: ChatProvider[] = PROVIDERS,
 ): Promise<ChatReply & { recorded: boolean; reject: (reason: string) => Promise<void> }> {
   const input_hash = createHash("sha256").update(JSON.stringify(request)).digest("hex");
@@ -65,7 +69,7 @@ export async function converse(
     await db.update("ai_generations", id, { rejections, caught: 1 });
   };
   const play = async () => {
-    const [played] = playback === "never" ? [] : findRecordings(key);
+    const played = playback === "never" ? undefined : findRecordings(key).find((r) => accept(r.output as ChatReply));
     if (!played) return null;
     const { text, calls } = played.output as ChatReply;
     const rejections = played.rejections ?? [];

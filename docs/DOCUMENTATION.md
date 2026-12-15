@@ -151,7 +151,7 @@ We built the core loop first, then added depth. Each phase ended with a working 
 5. If anything fails, the reply goes back with the reason. After three attempts the next model takes over.
 6. The result is saved as a draft for a person to approve.
 
-**How we tested.** There are 846 automated tests: 822 for the web app and 24 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check in all three languages, the campaign steps, scheduled sending, the Copilot's limits, the business metrics (each checked against SQL written by hand on the sample data) and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the main steps of the tour against the demo or a live address, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
+**How we tested.** There are 848 automated tests: 824 for the web app and 24 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check in all three languages, the campaign steps, scheduled sending, the Copilot's limits, the business metrics (each checked against SQL written by hand on the sample data) and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the main steps of the tour against the demo or a live address, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
 
 ## 7. AI/ML Model Details
 
@@ -224,7 +224,9 @@ The app tests this model with 5-fold cross-validation and shows the result in pl
 
 Numbers are compared with what they count, so "7 days" in a fact doesn't prove "7 orders" in an answer. Every refusal is saved with its reason, and the **AI checks** screen shows them to the owner: what was caught, and the last 50 AI answers with model, tries and time.
 
-Quick tasks go to Gemini 3.5 Flash-Lite first, then gpt-oss-120b and gpt-oss-20b on Groq. Across the 97 live answers we recorded for the keyless demo, the middle response time was 1.5 seconds and nine in ten took 4 seconds or less. That includes corrections by the model that answered, but not time lost on a model that failed first.
+Quick tasks go to Gemini 3.5 Flash-Lite first, then gpt-oss-120b and gpt-oss-20b on Groq. Across the 273 live answers recorded for the keyless demo (15 Dec 2026), the middle response time was 1.5 seconds and nine in ten took 4.3 seconds or less. That includes corrections by the model that answered, but not time lost on a model that failed first.
+
+**How well the chat reader reads.** We labelled 40 invented chats by hand before the AI read any of them: the 3 sample files, 22 demo chats and 15 written with a trap (`web/tests/fixtures/extraction-gold.json`). On 15 Dec 2026 (`npm run eval-extraction`, saved in `ml/reports/extraction.json`), 98 of the facts it kept were right and 3 were wrong, a precision of 0.97. It found 98 of the 127 labelled facts, a recall of 0.77, and our checks refused 26 suggestions along the way. When it found the right fact, the amount, quantity or date was right 101 times out of 104. It misses most often what the owner told the customer (recall 0.68) and what the customer needs (0.71). The chats are invented and many follow the demo's own scripts, so real chats are likely harder.
 
 The Copilot has eight tools: search leads, read a lead, read results, find money leaks, read one measured rate, draft follow-ups, prepare drafts for approval and prepare a campaign. The two measuring tools give no rate from fewer than 10 cases, so the model has nothing to quote, and any number in an answer that is not in a tool result is sent back. None of them can send, schedule or launch. The tools leave out surnames, phone numbers and email addresses before anything goes to a language model.
 
@@ -361,7 +363,7 @@ The same screens on a phone:
 
 **Keeping people in control.** The Copilot is given no tool that schedules or launches. It shows a card, and the same button as on the normal screen does the work.
 
-**Running without accounts.** Trying the project should not need several sign-ups. Demo mode keeps the sample business in memory, ships real model scores, and plays back recorded answers from real AI runs when no key is set. Those are marked as recorded output.
+**Running without accounts.** Trying the project should not need several sign-ups. Demo mode keeps the sample business in memory, ships real model scores, and plays back recorded answers from real AI runs when no key is set. Those are marked as recorded output. Answers that quote the shop's numbers are recorded on several demo dates, and each saved answer still goes through the same checks when it plays, so one that no longer matches the records is not shown.
 
 **Scores that looked too low.** Our first limit for a hot lead was 70, which almost no lead could reach, because engagement rarely passes 65. We looked at the spread and moved it to 60.
 

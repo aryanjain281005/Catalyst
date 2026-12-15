@@ -162,6 +162,7 @@ export async function* askCopilot(
       }
       const reply = await finishBy(began + LONGEST_MS, () => converse(db, {
         system, messages, tools: TOOL_SPECS, about: [message, lead?.name ?? "", round],
+        accept: (r) => r.calls.length > 0 || checkAnswer(plain(r.text), [base, said, ...messages.flatMap((m) => (m.role === "tool" ? [m.result] : []))], answers) === null,
         // A recording may only take over a whole chat, never finish one that began live.
         playback: !business.is_demo ? "never" : recorded ? "first" : round === 0 ? "fallback" : "never",
       }, chat));

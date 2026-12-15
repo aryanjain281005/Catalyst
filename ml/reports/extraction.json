@@ -1,0 +1,173 @@
+{
+  "measured_at": "2026-12-15T08:36:17.127Z",
+  "chats": 40,
+  "models": {
+    "openai/gpt-oss-120b": 30,
+    "openai/gpt-oss-20b": 10
+  },
+  "note": "All 40 chats are invented, and most follow the demo's own scripts, so real chats may be harder. The labels were written before the AI read any chat.",
+  "all": {
+    "right": 98,
+    "wrong": 3,
+    "missed": 29,
+    "precision": 0.97,
+    "recall": 0.772
+  },
+  "details": {
+    "right": 101,
+    "total": 104,
+    "share": 0.971
+  },
+  "by_type": {
+    "requirement": {
+      "right": 22,
+      "wrong": 0,
+      "missed": 9,
+      "precision": 1,
+      "recall": 0.71
+    },
+    "owner_answer": {
+      "right": 21,
+      "wrong": 1,
+      "missed": 10,
+      "precision": 0.955,
+      "recall": 0.677
+    },
+    "price_quoted": {
+      "right": 18,
+      "wrong": 1,
+      "missed": 3,
+      "precision": 0.947,
+      "recall": 0.857
+    },
+    "advance_paid": {
+      "right": 9,
+      "wrong": 0,
+      "missed": 1,
+      "precision": 1,
+      "recall": 0.9
+    },
+    "order_confirmed": {
+      "right": 6,
+      "wrong": 0,
+      "missed": 2,
+      "precision": 1,
+      "recall": 0.75
+    },
+    "occasion": {
+      "right": 4,
+      "wrong": 0,
+      "missed": 2,
+      "precision": 1,
+      "recall": 0.667
+    },
+    "delivered": {
+      "right": 4,
+      "wrong": 0,
+      "missed": 2,
+      "precision": 1,
+      "recall": 0.667
+    },
+    "lost_signal": {
+      "right": 5,
+      "wrong": 0,
+      "missed": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "open_question": {
+      "right": 5,
+      "wrong": 1,
+      "missed": 0,
+      "precision": 0.833,
+      "recall": 1
+    },
+    "complaint": {
+      "right": 4,
+      "wrong": 0,
+      "missed": 0,
+      "precision": 1,
+      "recall": 1
+    }
+  },
+  "refused_by_our_checks": 26,
+  "mistakes": {
+    "demo: Ishaan Thomas": [
+      "missed owner_answer in message 5"
+    ],
+    "demo: Sara Patel": [
+      "missed owner_answer in message 5",
+      "missed price_quoted in message 7"
+    ],
+    "demo: Zoya Subramanian": [
+      "missed owner_answer in message 2",
+      "missed requirement in message 5"
+    ],
+    "demo: Lakshmi Kulkarni": [
+      "occasion in message 0: date is empty, should be 2027-01-14"
+    ],
+    "demo: Pranav Kapoor": [
+      "missed owner_answer in message 2",
+      "missed requirement in message 5"
+    ],
+    "demo: Neha Shah": [
+      "missed requirement in message 0"
+    ],
+    "demo: Priya Pillai": [
+      "missed occasion in message 0",
+      "missed owner_answer in message 3",
+      "missed owner_answer in message 5"
+    ],
+    "demo: Karthik Subramanian": [
+      "missed requirement in message 5"
+    ],
+    "demo: Farhan Patel": [
+      "missed owner_answer in message 5"
+    ],
+    "demo: Neha Bose": [
+      "missed requirement in message 5",
+      "missed price_quoted in message 6",
+      "missed order_confirmed in message 7",
+      "missed advance_paid in message 8 or 9",
+      "missed delivered in message 10"
+    ],
+    "demo: Priya Ghosh": [
+      "missed requirement in message 3"
+    ],
+    "demo: Ananya Nair": [
+      "missed requirement in message 0 or 4",
+      "missed owner_answer in message 3"
+    ],
+    "demo: Naveen Nair": [
+      "found price_quoted in message 4, which nobody labelled",
+      "found owner_answer in message 11, which nobody labelled",
+      "missed owner_answer in message 4"
+    ],
+    "sample: Zoya Contractor": [
+      "owner_answer in message 4: topic is customisation, should be delivery"
+    ],
+    "sample: college drama club": [
+      "missed requirement in message 3 or 7",
+      "missed owner_answer in message 9"
+    ],
+    "sample: Imran Cafe Chaukhat": [
+      "lost_signal in message 8: reason is price, should be went_elsewhere",
+      "missed price_quoted in message 2"
+    ],
+    "trap: changed their mind": [
+      "found open_question in message 3, which nobody labelled"
+    ],
+    "trap: the customer's own price": [
+      "missed requirement in message 0"
+    ],
+    "trap: paid without an amount": [
+      "missed order_confirmed in message 0"
+    ],
+    "trap: two products at once": [
+      "missed occasion in message 0"
+    ],
+    "trap: Hindi, with a complaint": [
+      "missed delivered in message 0"
+    ]
+  }
+}

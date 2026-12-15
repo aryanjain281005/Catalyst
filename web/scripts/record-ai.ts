@@ -2,6 +2,8 @@
  * Asks the real AI for every answer the keyless demo can show, and saves them.
  * Needs a key in .env.local. Run with `npm run record-ai`, or add words to redo only matching jobs.
  * With `-- --stale` it redoes only what our checks no longer accept, and tries each once.
+ * With `-- --at=2027-01-02T15:30:00Z` it runs every job at that moment instead of today, and adds what it
+ * records beside the versions already saved: playback uses the first version our checks accept then.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { askCopilot } from "@/lib/copilot";
@@ -23,8 +25,10 @@ const FILE = "lib/llm/recordings.json";
 const GOAL = { new: "Say hello and find out what they need", contacted: "Get a reply", qualified: "Move them to a quote", proposal: "Get a decision on the quote", won: "Thank them and ask for a review", lost: "Win them back" };
 const wait = (s: number) => new Promise((resolve) => setTimeout(resolve, s * 1000));
 /** The sample data looks slightly different through the day, so answers about numbers are recorded at several hours. */
-const at = (utc: string) => new Date(`${new Date().toISOString().slice(0, 10)}T${utc}:00Z`);
-const NOON = at("07:00");
+const AT = process.argv.find((w) => w.startsWith("--at="))?.slice(5);
+if (AT && Number.isNaN(Date.parse(AT))) throw new Error(`Not a time: ${AT}`);
+const at = (utc: string) => new Date(`${(AT ?? new Date().toISOString()).slice(0, 10)}T${utc}:00Z`);
+const NOON = AT ? new Date(AT) : at("07:00");
 const QUARTERS = Array.from({ length: 96 }, (_, i) => at(`${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`));
 /** Ages and engagement change by the hour, so an answer quoting them would be wrong when played back. */
 const AGES = /\b(\d+|one|two|three|four|few|several) (h|hours?|days?|weeks?) ago|yesterday|last \d+ days|in \d+ days|for \d+ days|(engagement|priority)[^.;]{0,40}\d/i;
@@ -48,9 +52,20 @@ async function campaign({ db, business, now }: Shop, input: unknown) {
   if (!posts.every((p) => p.poster_brief)) throw new Error("the posters have no brief");
 }
 
+/** Runs something as the keyless demo would, playing back what is saved. */
+async function keyless<T>(work: () => Promise<T>): Promise<T> {
+  const keys = [process.env.GEMINI_API_KEY, process.env.GROQ_API_KEY];
+  process.env.GEMINI_API_KEY = process.env.GROQ_API_KEY = "";
+  try {
+    return await work();
+  } finally {
+    [process.env.GEMINI_API_KEY, process.env.GROQ_API_KEY] = keys;
+  }
+}
+
 async function main() {
   const stale = process.argv.includes("--stale");
-  const only = process.argv.slice(2).filter((w) => w !== "--stale");
+  const only = process.argv.slice(2).filter((w) => w !== "--stale" && !w.startsWith("--at="));
   const { db } = await shop(NOON);
   // Everyone who is near the top of the list at some hour of the day.
   const tops = new Map<string, Awaited<ReturnType<typeof listLeads>>[number]>();
@@ -89,6 +104,12 @@ async function main() {
       const card = (await s.db.list("copilot_messages")).flatMap((m) => m.tool_calls).map((c) => c.card as { type?: string; proposal?: unknown } | undefined).find((c) => c?.type === "campaign");
       if (card) await campaign(s, card.proposal);
     }]),
+    // On a later day playback may pick an earlier day's plan, so the campaign that plan starts is recorded too.
+    ...(AT ? COPILOT_EXAMPLES : []).map((q): [string, (s: Shop) => Promise<unknown>] => [`copilot plan button ${q}`, async (s) => {
+      await keyless(() => chat(s, q));
+      const card = (await s.db.list("copilot_messages")).flatMap((m) => m.tool_calls).map((c) => c.card as { type?: string; proposal?: unknown } | undefined).find((c) => c?.type === "campaign");
+      if (card) await campaign(s, card.proposal);
+    }]),
     ...open.slice(0, 6).flatMap((l) => LEAD_EXAMPLES.map((q): [string, (s: Shop) => Promise<unknown>] => [`copilot ${q} ${l.name}`, async (s) => console.log("   ", await chat(s, q, l.id))])),
   ];
 
@@ -100,15 +121,11 @@ async function main() {
   };
   /** True when the demo can already play this without a key. */
   const plays = async (job: (s: Shop) => Promise<unknown>, now: Date) => {
-    const keys = [process.env.GEMINI_API_KEY, process.env.GROQ_API_KEY];
-    process.env.GEMINI_API_KEY = process.env.GROQ_API_KEY = "";
     try {
-      await job(await shop(now));
+      await keyless(async () => job(await shop(now)));
       return true;
     } catch {
       return false;
-    } finally {
-      [process.env.GEMINI_API_KEY, process.env.GROQ_API_KEY] = keys;
     }
   };
   const saved = JSON.parse(readFileSync(FILE, "utf8")) as Recording[];
@@ -124,8 +141,8 @@ async function main() {
         if (tape.some((r) => /\b(he|she|him|her|his)\b/i.test(JSON.stringify(r.output)))) throw new Error("guessed a gender");
         if (/^(explain|copilot)/.test(name) && tape.some((r) => AGES.test(JSON.stringify(r.output).replace(name.startsWith("copilot") ? /priority score of \d+/gi : "", "")))) throw new Error("quotes an age or a changing score");
         const keys = new Set(tape.map((r) => r.key));
-        // Answers about numbers keep one version per hour. Everything else is replaced.
-        const rest = name.startsWith("insights") ? saved : saved.filter((r) => !keys.has(r.key));
+        // Answers about numbers keep one version per hour, and per day with --at. Everything else is replaced.
+        const rest = name.startsWith("insights") || AT ? saved : saved.filter((r) => !keys.has(r.key));
         saved.splice(0, saved.length, ...rest, ...tape);
         writeFileSync(FILE, `[\n${saved.map((r) => JSON.stringify(r)).join(",\n")}\n]\n`);
         console.log(`saved ${name} (${tape.length})`);
