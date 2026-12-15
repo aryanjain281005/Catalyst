@@ -140,18 +140,24 @@ describe("database schema", () => {
     expect(plan).toContain("Index");
   });
 
-  it("accepts the whole demo data set, inserted as the owner", async () => {
-    const [{ id }] = await as<{ id: string }>("authenticated", A, "select id from businesses");
-    const data = generateDemoData({ businessId: id, now: new Date(), uniqueIds: true });
-    for (const table of INSERT_ORDER) {
-      if (data[table].length === 0) continue;
-      const columns = Object.keys(data[table][0]).join(", ");
-      const rows = JSON.stringify(data[table]).replaceAll("'", "''");
-      await as("authenticated", A, `insert into ${table} (${columns}) select ${columns} from jsonb_populate_recordset(null::${table}, '${rows}')`);
-      const [{ n }] = await as<{ n: number }>("authenticated", A, `select count(*)::int as n from ${table}`);
-      expect(n).toBeGreaterThanOrEqual(data[table].length);
-      expect(await as("authenticated", B, `select 1 from ${table} where business_id = '${id}'`)).toEqual([]);
+  // Every guest gets their own copy, so a second one must fit beside the first: nothing in it may clash
+  // with a column that is unique across all businesses, such as quote tokens or referral codes.
+  it("accepts the whole demo data set, inserted as the owner, and a second copy for another owner", async () => {
+    for (const [owner, other] of [[A, B], [B, A]]) {
+      const [{ id }] = await as<{ id: string }>("authenticated", owner, "select id from businesses");
+      const data = generateDemoData({ businessId: id, now: new Date(), uniqueIds: true });
+      for (const table of INSERT_ORDER) {
+        if (data[table].length === 0) continue;
+        const columns = Object.keys(data[table][0]).join(", ");
+        const rows = JSON.stringify(data[table]).replaceAll("'", "''");
+        await as("authenticated", owner, `insert into ${table} (${columns}) select ${columns} from jsonb_populate_recordset(null::${table}, '${rows}')`);
+        const [{ n }] = await as<{ n: number }>("authenticated", owner, `select count(*)::int as n from ${table}`);
+        expect(n).toBeGreaterThanOrEqual(data[table].length);
+        expect(await as("authenticated", other, `select 1 from ${table} where business_id = '${id}'`)).toEqual([]);
+      }
     }
+    // Later tests expect B to own nothing yet.
+    for (const table of [...INSERT_ORDER].reverse()) await as("authenticated", B, `delete from ${table}`);
   });
 
   it("adds up engagement exactly like the app does, and shows each owner only their own", async () => {

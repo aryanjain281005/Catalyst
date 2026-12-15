@@ -489,7 +489,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
   }
 
   lastYearsCustomers(data, now, base, seeded(SEED + 9), products, token);
-  afterTheSale(data, now, base, seeded(SEED + 8));
+  afterTheSale(data, now, base, seeded(SEED + 8), uniqueIds);
   return data;
 }
 
@@ -565,7 +565,7 @@ function lastYearsCustomers(
  * so every group in Settings and every after-sale card on Today has something to show.
  * Lead rows keep their values, so recorded AI answers stay valid; only the two new columns are set.
  */
-function afterTheSale(data: DemoData, now: Date, base: (at: Date) => { id: string; business_id: string; created_at: string }, random: () => number) {
+function afterTheSale(data: DemoData, now: Date, base: (at: Date) => { id: string; business_id: string; created_at: string }, random: () => number, uniqueIds: boolean) {
   const named = (name: string) => data.leads.find((l) => l.name === name);
   const hours = (iso: string, h: number) => new Date(Date.parse(iso) + h * 3_600_000).toISOString();
   const nowIso = now.toISOString();
@@ -604,7 +604,10 @@ function afterTheSale(data: DemoData, now: Date, base: (at: Date) => { id: strin
   const codes = new Map<string, string>();
   const code = (leadId: string) => {
     if (!codes.has(leadId)) {
-      const c = Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(random() * 32)]).join("");
+      const drawn = Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(random() * 32)]).join("");
+      // Codes are unique across every business, so a real account's copy gets its own. The draw above still
+      // happens, so the rest of the sample comes out the same.
+      const c = uniqueIds ? Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join("") : drawn;
       const lead = data.leads.find((l) => l.id === leadId)!;
       data.referral_codes.push({ ...base(new Date(lead.created_at)), lead_id: leadId, code: c });
       codes.set(leadId, c);
