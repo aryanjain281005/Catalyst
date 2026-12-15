@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { EnquiryForm } from "@/components/public/enquiry-form";
 import { publicShop } from "@/lib/public-shop";
+import { REFERRAL_CODE } from "@/lib/services/after-sale";
 import { FOUND, OTHER_PRODUCT } from "@/lib/services/enquiry";
 import { indiaDay } from "@/lib/time";
 
@@ -21,11 +22,12 @@ export async function generateMetadata({ params }: PageProps<"/f/[slug]">): Prom
 export default async function FormPage({ params, searchParams }: PageProps<"/f/[slug]">) {
   await connection();
   const { slug } = await params;
-  const { c } = await searchParams;
+  const { c, r } = await searchParams;
   const shop = await publicShop(slug);
   if (!shop) notFound();
   const { business } = shop;
   const code = typeof c === "string" && /^[a-z0-9]{2,12}$/i.test(c) ? c.toUpperCase() : undefined;
+  const referral = typeof r === "string" && REFERRAL_CODE.test(r.toUpperCase()) ? r.toUpperCase() : undefined;
   return (
     <main className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
       <header className="relative isolate overflow-hidden bg-yellow px-5 py-8 text-key sm:px-10 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:justify-between lg:p-14">
@@ -36,7 +38,7 @@ export default async function FormPage({ params, searchParams }: PageProps<"/f/[
       </header>
       <div className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-10 lg:py-14">
         {business.is_demo && <p className="mb-6 rounded-lg bg-accent px-4 py-3 text-sm text-accent-foreground"><strong>This is a sample shop.</strong> Please don&rsquo;t enter real contact details.</p>}
-        <EnquiryForm slug={slug} code={code} shop={business.name} products={business.products} today={indiaDay(new Date())} found={FOUND} buyers={BUYERS} other={OTHER_PRODUCT} />
+        <EnquiryForm slug={slug} code={code} referral={referral} shop={business.name} products={business.products} today={indiaDay(new Date())} found={FOUND} buyers={BUYERS} other={OTHER_PRODUCT} />
       </div>
     </main>
   );

@@ -7,6 +7,7 @@ import type { Provider } from "@/lib/llm/providers";
 import { ENQUIRIES_PER_TEN_MINUTES } from "@/lib/limits";
 import { getCampaign, logResults, resultsSchema } from "@/lib/services/campaigns";
 import { chatSchema, checkChat, hideContacts, readChat } from "@/lib/services/chat-intake";
+import { referralCode, referralStats } from "@/lib/services/after-sale";
 import { ENQUIRIES_PER_HOUR, enquirySchema, takeEnquiry } from "@/lib/services/enquiry";
 import { createLead, importLeads, newLeadSchema } from "@/lib/services/leads";
 import { campaignCode, isSlug, newSlug } from "@/lib/slug";
@@ -57,6 +58,27 @@ describe("the public enquiry form", () => {
     await post(form({ name: "Ravi", phone: "9000012346" }));
     const leads = await db.list("leads", { in: { name: ["Nila Varma", "Ravi"] } });
     expect(leads.map((l) => l.campaign_id)).toEqual([null, null]);
+  });
+
+  it("credits the customer whose referral link brought the lead, and keeps whether they agreed to reminders", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ model_version: "t", scores: [{ fit: 60, basis: "source_only", factors: [] }] }));
+    const [friend] = await db.list("leads", { eq: { status: "won" } });
+    const ref = await referralCode(db, friend.id);
+    const before = (await referralStats(db, friend.id)).enquiries;
+    expect(await post(form({ ref: ref.toLowerCase(), marketing_ok: true }))).toEqual([200, { ok: true }]);
+    const [lead] = await db.list("leads", { eq: { name: "Nila Varma" } });
+    expect(lead).toMatchObject({ referred_by: friend.id, marketing_ok: true });
+    const [activity] = await db.list("lead_activities", { eq: { lead_id: lead.id } });
+    expect(activity.body).toContain(`sent by ${friend.name}`);
+    expect((await referralStats(db, friend.id)).enquiries).toBe(before + 1);
+  });
+
+  it("ignores a referral code that matches nobody or isn't a code, and reminders are off unless ticked", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ model_version: "t", scores: [{ fit: 60, basis: "source_only", factors: [] }] }));
+    expect((await post(form({ ref: "ZZZZZZ" })))[0]).toBe(200);
+    expect((await post(form({ name: "Ravi", phone: "9000012346", ref: "<script>", marketing_ok: "yes" })))[0]).toBe(200);
+    const leads = await db.list("leads", { in: { name: ["Nila Varma", "Ravi"] } });
+    expect(leads.map((l) => [l.referred_by, l.marketing_ok])).toEqual([[null, false], [null, false]]);
   });
 
   it("adds to the timeline of someone we know, changes nothing else, and doesn't tell the visitor", async () => {

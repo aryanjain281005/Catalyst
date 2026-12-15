@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { addOccasion } from "./after-sale";
 import { dateFrom } from "@/lib/chat-import/dates";
 import type { GoldChat } from "@/lib/chat-import/score";
 import type { Db } from "@/lib/data/provider";
@@ -283,6 +284,10 @@ async function apply(db: Db, business: Business, lead: Lead, e: Extraction) {
   }
   const at = new Date(e.said_at);
   await db.insert("lead_activities", [{ lead_id: lead.id, type: "note", channel: "whatsapp", body: `${factText(fact)}. From the chat: "${e.quote}"`, detail: { extraction_id: e.id } }]);
+  // An occasion with a day goes on the lead's dates, open or closed: a birthday comes back next year.
+  if (fact.type === "occasion" && fact.date && !(await db.list("occasions", { eq: { created_from_extraction: e.id } })).length) {
+    await addOccasion(db, lead.id, { name: fact.what, date: fact.date }, { source: "chat", created_from_extraction: e.id });
+  }
   if (!open) return;
   if (fact.type === "requirement") {
     const value = fact.product && fact.quantity ? listValue(business, fact.product, fact.quantity) : 0;

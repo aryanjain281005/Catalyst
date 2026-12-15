@@ -73,9 +73,11 @@ export async function getAnalytics(db: Db, now = new Date()) {
     },
     openCount: open.length, openValue: sum(open),
     won: won.length, closed: won.length + lost.length, revenue: sum(won),
-    /** Money in hand, from recorded payments, beside what won leads are worth. */
+    /** Money in hand, from recorded payments, beside what the orders add up to. Repeat orders have no lead of their own. */
     money: {
-      booked: sum(won), collected: orders.reduce((t, o) => t + o.paid, 0),
+      booked: orders.filter((o) => o.status !== "cancelled").reduce((t, o) => t + o.total, 0),
+      repeats: orders.filter((o) => o.status !== "cancelled" && !o.quote_id).length,
+      collected: orders.reduce((t, o) => t + o.paid, 0),
       toCollect: orders.filter((o) => o.status !== "cancelled").reduce((t, o) => t + o.total - o.paid, 0),
       orders: orders.filter((o) => o.status !== "cancelled").length,
       collectedThisWeek: compare(payments, (e) => e.at, (rows) => rows.reduce((t, e) => t + (e.amount ?? 0), 0)),

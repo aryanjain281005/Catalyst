@@ -17,7 +17,7 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
   leads: () => ({
     campaign_id: null, email: null, phone: null, instagram: null, source: "website", origin: "form", status: "new",
     interest: "", est_value: 0, buyer_type: null, language: null, visits: null, time_on_site: null, pages_per_visit: null, do_not_email: false,
-    last_contacted_at: null, converted_at: null, is_demo: false,
+    last_contacted_at: null, converted_at: null, is_demo: false, referred_by: null, marketing_ok: false,
   }),
   chat_imports: () => ({ chats: 1, messages: 0, date_from: null, date_to: null, errors: [] }),
   conversations: () => ({ channel: "whatsapp", first_at: null, last_at: null, last_in_at: null, unread_since: null, read_until: null }),
@@ -29,6 +29,9 @@ const DEFAULTS: { [T in TableName]: () => Partial<Tables[T]> } = {
   orders: () => ({ quote_id: null, status: "confirmed", paid: 0, due_on: null, delivered_on: null, updated_at: new Date().toISOString() }),
   actions: () => ({ quote_id: null, order_id: null, expected_inr: null, probability: null, prob_low: null, prob_high: null, evidence: { note: "", at: null, href: "" }, status: "open", snoozed_until: null, done_at: null }),
   push_subscriptions: () => ({ last_sent_on: null }),
+  review_requests: () => ({ asked_at: new Date().toISOString(), said_done_at: null }),
+  referral_codes: () => ({}),
+  occasions: () => ({ lead_id: null, recurring: false, source: "owner", created_from_extraction: null }),
   order_events: () => ({ amount: null, note: "", external_id: null, at: new Date().toISOString() }),
   business_facts: () => ({ source: "owner", evidence_message_id: null, status: "active", updated_at: new Date().toISOString() }),
   open_question_log: () => ({ answered_fact_id: null }),
@@ -100,9 +103,9 @@ export function demoBusinessStore(store: Store): BusinessStore {
 
 /** What the database does to rows that point at a removed one, see the foreign keys in supabase/schemas/01_tables.sql. */
 const ON_REMOVE: { [T in TableName]?: { gone?: TableName[]; emptied?: TableName[]; key: string } } = {
-  leads: { key: "lead_id", gone: ["lead_scores", "lead_activities", "sequences", "followup_messages", "conversations", "extractions", "open_question_log", "quotes", "orders", "actions"] },
+  leads: { key: "lead_id", gone: ["lead_scores", "lead_activities", "sequences", "followup_messages", "conversations", "extractions", "open_question_log", "quotes", "orders", "actions", "review_requests", "referral_codes", "occasions"] },
   quotes: { key: "quote_id", gone: ["quote_items", "actions"], emptied: ["orders"] },
-  orders: { key: "order_id", gone: ["order_events", "actions"] },
+  orders: { key: "order_id", gone: ["order_events", "actions", "review_requests"] },
   conversations: { key: "conversation_id", gone: ["messages", "extractions"] },
   sequences: { key: "sequence_id", gone: ["followup_messages"] },
   message_tests: { key: "test_id", emptied: ["followup_messages"] },
@@ -189,6 +192,8 @@ function demoDb({ business, data }: Store): Db {
       const pointing = (t: TableName) => (rowsOf(t) as unknown as Record<string, unknown>[]).filter((r) => r[key] === id);
       for (const t of gone) for (const row of pointing(t)) await this.remove(t, row.id as string);
       for (const t of emptied) for (const row of pointing(t)) row[key] = null;
+      // A removed customer no longer credits the leads they referred.
+      if (table === "leads") for (const lead of data.leads) if (lead.referred_by === id) lead.referred_by = null;
     },
     // These two do the same as import_chat and remove_chat_import in supabase/schemas/02_functions.sql.
     // Nothing here can fail halfway, so it needs no transaction.

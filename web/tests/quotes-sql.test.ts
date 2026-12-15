@@ -103,6 +103,15 @@ describe("quotes", () => {
     expect(status).toBeNull();
   });
 
+  it("let a customer who already bought order again, keeping the value of their first sale", async () => {
+    await as("authenticated", A, `update leads set est_value = 999 where id = '${leadA}'`);
+    const id = await sentQuote("Re0000000000000000000a");
+    expect(await as("anon", null, "select decide_quote('Re0000000000000000000a', true) as status")).toEqual([{ status: "accepted" }]);
+    expect(await as("authenticated", A, `select total from orders where quote_id = '${id}'`)).toEqual([{ total: 1400 }]);
+    expect(await as("authenticated", A, "select status, est_value::int as value from leads")).toEqual([{ status: "won", value: 999 }]);
+    expect(await as("authenticated", A, `select count(*)::int as n from lead_activities where body like 'Moved from%'`)).toEqual([{ n: 1 }]);
+  });
+
   it("count a Razorpay payment once", async () => {
     const [{ id }] = await as<{ id: string }>("authenticated", A, "select id from orders");
     await as("authenticated", A, `insert into order_events (business_id, order_id, kind, amount, external_id) values ('${shopA}', '${id}', 'payment', 700, 'pay_1')`);

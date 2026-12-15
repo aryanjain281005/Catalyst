@@ -23,7 +23,7 @@ const order = (id: string, lead_id: string, extra: Partial<Order> = {}): Order =
   id, business_id: "b", created_at: ago(24), lead_id, quote_id: null, status: "confirmed", total: 4000, paid: 0, due_on: "2026-12-20", delivered_on: null, updated_at: ago(24), ...extra,
 });
 const state = (extra: Partial<ActionState>): ActionState => ({
-  now, leads: [], quotes: [], orders: [], events: [], sequences: [], lastIn: new Map(), lastOut: new Map(), firstIn: new Map(), questions: [], closedAt: new Map(), ...extra,
+  now, leads: [], quotes: [], orders: [], events: [], sequences: [], lastIn: new Map(), lastOut: new Map(), firstIn: new Map(), questions: [], closedAt: new Map(), occasions: [], reviewed: new Set(), ...extra,
 });
 const run = (s: ActionState, rule: (s: ActionState, c: ReturnType<typeof chances>) => unknown[]) => rule(s, chances(s));
 

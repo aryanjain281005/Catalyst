@@ -85,6 +85,16 @@ describe("a quote", () => {
     expect((await db.list("lead_activities", { eq: { lead_id: lead.id } })).filter((a) => a.occurred_at === now.toISOString()).map((a) => a.body)).toEqual(["Sent a quote", "Moved from qualified to proposal", "Accepted the quote", "Moved from proposal to won"]);
   });
 
+  it("lets a customer who already bought order again, keeping the value of their first sale, as the database does", async () => {
+    await db.update("leads", lead.id, { status: "won", est_value: 999 });
+    const quote = (await draft())!;
+    await sendQuote(db, business, quote.id, "https://x.example", now);
+    expect((await db.get("leads", lead.id))!.est_value).toBe(999);
+    const order = await acceptQuote(db, (await db.get("quotes", quote.id))!, "owner", now);
+    expect(order.total).toBe(1400);
+    expect((await db.get("leads", lead.id))!).toMatchObject({ status: "won", est_value: 999 });
+  });
+
   it("can be declined, and expires when nobody answers in time", async () => {
     const one = (await draft())!;
     await sendQuote(db, business, one.id, "https://x.example", now);
@@ -132,9 +142,13 @@ describe("the demo", () => {
       expect(q.subtotal, q.id).toBe(lines.reduce((t, i) => t + i.qty * i.unit_price, 0));
       expect(q.total).toBe(leads.find((l) => l.id === q.lead_id)!.est_value);
     }
-    // Booked money is what the won leads were worth, so earlier numbers still hold.
+    // Orders from quotes are what the won leads were worth, so earlier numbers still hold.
+    // Repeat orders, with no quote, come only from customers who already bought.
     const won = leads.filter((l) => l.status === "won");
-    expect(orders.reduce((t, o) => t + o.total, 0)).toBe(won.reduce((t, l) => t + l.est_value, 0));
+    expect(orders.filter((o) => o.quote_id).reduce((t, o) => t + o.total, 0)).toBe(won.reduce((t, l) => t + l.est_value, 0));
+    const repeats = orders.filter((o) => !o.quote_id);
+    expect(repeats.length).toBeGreaterThan(0);
+    for (const o of repeats) expect(won.map((l) => l.id)).toContain(o.lead_id);
     expect(new Set(orders.map((o) => o.status)).size).toBeGreaterThan(1);
     const board = await ordersBoard(db, now);
     expect(board.columns.flatMap((c) => c.orders)).toHaveLength(orders.length);

@@ -23,5 +23,7 @@ export const IMPOSTER: BusinessInput = {
   keep_chat_text: false,
   // Not a real UPI handle, so no payment app will send money to it.
   upi_id: "imposter.demo@example",
+  // Deliberately on example.com: the sample shop has no real review page.
+  review_url: "https://example.com/imposter/review",
   is_demo: true,
 };

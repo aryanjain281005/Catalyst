@@ -148,6 +148,7 @@ export const newLeadSchema = z
     time_on_site: measured(10_000_000).transform((v) => (v === null ? null : Math.round(v))),
     pages_per_visit: measured(1000),
     do_not_email: z.boolean().default(false),
+    marketing_ok: z.boolean().default(false),
   })
   .refine((l) => l.email || l.phone || l.instagram, { path: ["email"], message: "Add an email, a phone number or an Instagram name" });
 export type NewLead = z.output<typeof newLeadSchema>;
@@ -231,7 +232,7 @@ export async function importLeads(db: Db, rows: unknown[]) {
   return { added: good.length, duplicates: valid.length - good.length, problems, scored: result.scored };
 }
 
-export const EDITABLE = ["name", "email", "phone", "instagram", "source", "interest", "est_value", "buyer_type", "language", "campaign_id", "visits", "time_on_site", "pages_per_visit", "do_not_email"] as const satisfies (keyof NewLead)[];
+export const EDITABLE = ["name", "email", "phone", "instagram", "source", "interest", "est_value", "buyer_type", "language", "campaign_id", "visits", "time_on_site", "pages_per_visit", "do_not_email", "marketing_ok"] as const satisfies (keyof NewLead)[];
 export const leadEditSchema = z.strictObject({
   ...Object.fromEntries(EDITABLE.map((k) => [k, z.unknown().optional()])) as Record<(typeof EDITABLE)[number], z.ZodOptional<z.ZodUnknown>>,
   status: z.enum(LEAD_STATUSES, "Choose a valid stage").optional(),

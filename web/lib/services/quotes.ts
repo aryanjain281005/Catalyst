@@ -82,8 +82,9 @@ export async function sendQuote(db: Db, business: Business, id: string, origin: 
     const sent = await db.claim("quotes", id, { status: "draft" }, { status: "sent", sent_at: now.toISOString() });
     if (sent) {
       await db.insert("lead_activities", [{ lead_id: lead.id, type: "message_sent", channel: "whatsapp", body: "Sent a quote", detail: { quote_id: id }, occurred_at: now.toISOString() }]);
-      // A quote replaces the estimate: from now on the lead is worth what it says.
-      await db.update("leads", lead.id, { last_contacted_at: now.toISOString(), est_value: quote.total });
+      // A quote replaces the estimate: from now on the lead is worth what it says. A customer who
+      // already bought keeps the value of that sale; the repeat order counts on its own.
+      await db.update("leads", lead.id, { last_contacted_at: now.toISOString(), ...(lead.status !== "won" && { est_value: quote.total }) });
       if (["new", "contacted", "qualified"].includes(lead.status)) await moveLead(db, lead.id, "proposal", now);
     }
   } else if (!["sent", "viewed"].includes(quote.status)) throw new Refused(`This quote was ${quote.status}. Make a new one to send.`);
@@ -108,7 +109,8 @@ export async function acceptQuote(db: Db, quote: Quote, by: "owner" | "customer"
   if (!claimed) throw new Refused("This quote just changed. Reload the page.");
   try {
     await db.insert("lead_activities", [{ lead_id: quote.lead_id, type: "note", channel: by === "customer" ? "website" : null, body: by === "customer" ? "Accepted the quote" : "Quote accepted", occurred_at: now.toISOString() }]);
-    await db.update("leads", quote.lead_id, { est_value: quote.total });
+    const lead = await db.get("leads", quote.lead_id);
+    if (lead && lead.status !== "won") await db.update("leads", quote.lead_id, { est_value: quote.total });
     const [order] = await db.insert("orders", [{ lead_id: quote.lead_id, quote_id: quote.id, total: quote.total, due_on: quote.needed_by, updated_at: now.toISOString() }]);
     await db.insert("order_events", [{ order_id: order.id, kind: "created", note: by === "customer" ? "Accepted on the quote page" : "Accepted by the owner", at: now.toISOString() }]);
     await moveLead(db, quote.lead_id, "won", now);

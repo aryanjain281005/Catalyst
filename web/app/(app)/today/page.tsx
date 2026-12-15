@@ -46,7 +46,7 @@ function Rupees({ c }: { c: TodayCard }) {
       <p className="figure text-4xl" title="Expected rupees: the chance times the amount">{money(c.expected_inr)}</p>
       <p className="text-sm">{pct(c.probability)} chance of {money(basis?.of ?? 0)}</p>
       <p className="text-sm text-muted-foreground">
-        {basis?.starting ? <>Starting estimate ({basis.n} past {basis.n === 1 ? "case" : "cases"})</> : <>{pct(c.prob_low!)} to {pct(c.prob_high!)}, from {basis?.n} past cases</>}
+        {basis?.starting ? <>Starting estimate ({basis.n === 0 ? "none of your own yet" : `${basis.n} past ${basis.n === 1 ? "case" : "cases"}`})</> : <>{pct(c.prob_low!)} to {pct(c.prob_high!)}, from {basis?.n} past cases</>}
       </p>
     </>
   );

@@ -267,7 +267,10 @@ begin
   insert into public.lead_activities (business_id, lead_id, type, channel, body)
   values (q.business_id, q.lead_id, 'note', 'website', case when accept then 'Accepted the quote' else 'Declined the quote' end);
   if accept then
-    update public.leads set est_value = q.total where business_id = q.business_id and id = q.lead_id;
+    -- A customer who already bought keeps the value of that first sale. This order counts on its own.
+    if person.status <> 'won' then
+      update public.leads set est_value = q.total where business_id = q.business_id and id = q.lead_id;
+    end if;
     insert into public.orders (business_id, lead_id, quote_id, total, due_on)
     values (q.business_id, q.lead_id, q.id, q.total, q.needed_by) returning id into made;
     insert into public.order_events (business_id, order_id, kind, note) values (q.business_id, made, 'created', 'Accepted on the quote page');

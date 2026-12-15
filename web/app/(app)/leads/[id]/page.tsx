@@ -25,6 +25,8 @@ import { leadSuggestions, lostReason } from "@/lib/services/extraction";
 import { leadFollowups } from "@/lib/services/followups";
 import { getLead } from "@/lib/services/leads";
 import { leadQuotes, quoteStart } from "@/lib/services/quotes";
+import { afterSale, GROUPS } from "@/lib/services/after-sale";
+import { AfterSale } from "@/components/leads/after-sale";
 import { razorpayReady } from "@/lib/payments/razorpay";
 import { QuoteBuilder } from "@/components/quotes/quote-builder";
 import { QuoteCard } from "@/components/quotes/quote-card";
@@ -41,7 +43,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const detail = await getLead(db, (await params).id);
   if (!detail) notFound();
   const { lead, score, own, engaged, activities } = detail;
-  const [sequences, campaigns, chats, read, quotes, start] = await Promise.all([leadFollowups(db, business, lead), campaignChoices(db), leadChats(db, lead.id), leadSuggestions(db, business, lead.id), leadQuotes(db, lead.id), quoteStart(db, business, lead)]);
+  const [sequences, campaigns, chats, read, quotes, start, after] = await Promise.all([leadFollowups(db, business, lead), campaignChoices(db), leadChats(db, lead.id), leadSuggestions(db, business, lead.id), leadQuotes(db, lead.id), quoteStart(db, business, lead), afterSale(db, lead)]);
   const current = sequences.find((s) => s.status === "active") ?? sequences.find((s) => s.status === "draft");
   const explainable = canAnswer("lead_explanation", null, lead.name);
   const strongest = Math.max(1, ...[...(score?.contributions ?? []), ...(own?.contributions ?? [])].map((c) => Math.abs(c.impact)));
@@ -99,6 +101,10 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
       <div className="grid grid-cols-1 gap-12 xl:grid-cols-[1.35fr_1fr]">
         <div className="grid grid-cols-1 content-start gap-12">
           <FromChat leadId={lead.id} open={lead.status !== "won" && lead.status !== "lost"} products={business.products.map((p) => p.name)} {...read} />
+          {(after.orders.length > 0 || lead.status === "won" || after.referral.enquiries > 0 || after.occasions.length > 0) && (
+            <AfterSale leadId={lead.id} marketingOk={Boolean(lead.marketing_ok)} block={after.block} group={after.customer && GROUPS[after.customer.group]}
+              orders={after.orders} spend={after.customer?.spend ?? 0} reviews={after.reviews} referral={after.referral} referrer={after.referrer} hasCode={Boolean(after.code)} occasions={after.occasions} />
+          )}
           <section aria-labelledby="quotes" className="grid grid-cols-1 gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="quotes">Quotes</h2>

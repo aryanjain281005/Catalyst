@@ -48,13 +48,17 @@ export type Business = {
   keep_chat_text: boolean;
   /** Where customers pay an advance, like shop@okbank. */
   upi_id: string | null;
+  /** Where customers leave a review, such as the Google review link. */
+  review_url: string | null;
   is_demo: boolean;
   /** The address of its public enquiry form: /f/<public_slug>. */
   public_slug: string;
   created_at: string;
 };
 
-export type Segment = Base & { name: string; filter: { status?: LeadStatus[]; source?: LeadSource[]; interest?: string } };
+export const CUSTOMER_GROUPS = ["champions", "loyal", "promising", "at_risk", "one_time", "lost"] as const;
+export type CustomerGroup = (typeof CUSTOMER_GROUPS)[number];
+export type Segment = Base & { name: string; filter: { status?: LeadStatus[]; source?: LeadSource[]; interest?: string; group?: CustomerGroup[] } };
 
 export type Campaign = Base & {
   segment_id: string | null;
@@ -118,6 +122,10 @@ export type Lead = Base & {
   /** The chat file that added this lead, if one did. */
   chat_import_id?: string | null;
   lost_reason?: LostReason | null;
+  /** The customer whose referral link brought this lead. */
+  referred_by?: string | null;
+  /** Agreed to offers and reminders. Reorder and occasion reminders need it. */
+  marketing_ok?: boolean;
 };
 
 export const LOST_REASONS = ["price", "timing", "went_elsewhere", "no_reply", "spec_mismatch", "other"] as const;
@@ -178,6 +186,13 @@ export type Action = Base & {
   evidence: Evidence; due_at: string;
   status: "open" | "done" | "snoozed" | "expired";
   snoozed_until: string | null; done_at: string | null; dedupe_key: string;
+};
+export type ReviewRequest = Base & { lead_id: string; order_id: string; asked_at: string; said_done_at: string | null };
+export type ReferralCode = Base & { lead_id: string; code: string };
+export type Occasion = Omit<Base, "business_id"> & {
+  /** Null for the shared calendar. */
+  business_id: string | null;
+  lead_id: string | null; name: string; date: string; recurring: boolean; source: "owner" | "chat" | "calendar"; created_from_extraction: string | null;
 };
 export type PushSubscriptionRow = Base & { endpoint: string; p256dh: string; auth: string; last_sent_on: string | null };
 
@@ -424,6 +439,9 @@ export type Tables = {
   order_events: OrderEvent;
   actions: Action;
   push_subscriptions: PushSubscriptionRow;
+  review_requests: ReviewRequest;
+  referral_codes: ReferralCode;
+  occasions: Occasion;
   open_question_log: OpenQuestion;
   lead_scores: LeadScore;
   fit_models: FitModel;
@@ -442,7 +460,7 @@ export type TableName = keyof Tables;
 
 /** Parents before children, so rows can be inserted in this order. */
 export const INSERT_ORDER = [
-  "segments", "products", "campaigns", "campaign_runs", "campaign_metrics", "chat_imports", "leads", "conversations", "messages", "extractions", "business_facts", "open_question_log", "quotes", "quote_items", "orders", "order_events", "actions", "push_subscriptions", "lead_scores", "fit_models", "scoring_rules", "lead_activities",
+  "segments", "products", "campaigns", "campaign_runs", "campaign_metrics", "chat_imports", "leads", "conversations", "messages", "extractions", "business_facts", "open_question_log", "quotes", "quote_items", "orders", "order_events", "review_requests", "referral_codes", "occasions", "actions", "push_subscriptions", "lead_scores", "fit_models", "scoring_rules", "lead_activities",
   "sequences", "message_tests", "followup_messages", "content_items", "social_posts", "insights", "copilot_messages", "ai_generations",
 ] as const satisfies readonly TableName[];
 

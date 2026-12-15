@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { leadGroups } from "./after-sale";
 import { DEFAULT_SCORING_RULES } from "@/lib/data/generator";
 import type { Db } from "@/lib/data/provider";
-import { LEAD_SOURCES, LEAD_STATUSES, type Business, type Segment } from "@/lib/data/types";
+import { CUSTOMER_GROUPS, LEAD_SOURCES, LEAD_STATUSES, type Business, type Segment } from "@/lib/data/types";
 import { Refused } from "@/lib/errors";
 import { forgetExplanations, listLeads } from "./leads";
 
@@ -55,12 +56,13 @@ export const segmentSchema = z.object({
     status: z.array(z.enum(LEAD_STATUSES)).default([]),
     source: z.array(z.enum(LEAD_SOURCES)).default([]),
     interest: z.string().trim().max(200).nullable().default(null),
+    group: z.array(z.enum(CUSTOMER_GROUPS)).default([]),
   }),
 });
 
-const toRow = ({ name, filter: { status, source, interest } }: z.output<typeof segmentSchema>): Pick<Segment, "name" | "filter"> => ({
-  // Every stage ticked means the same as none: anyone.
-  name, filter: { ...(status.length > 0 && status.length < LEAD_STATUSES.length && { status }), ...(source.length > 0 && source.length < LEAD_SOURCES.length && { source }), ...(interest && { interest }) },
+const toRow = ({ name, filter: { status, source, interest, group } }: z.output<typeof segmentSchema>): Pick<Segment, "name" | "filter"> => ({
+  // Every stage ticked means the same as none: anyone. Every customer group ticked still means customers only.
+  name, filter: { ...(status.length > 0 && status.length < LEAD_STATUSES.length && { status }), ...(source.length > 0 && source.length < LEAD_SOURCES.length && { source }), ...(interest && { interest }), ...(group.length > 0 && { group }) },
 });
 
 async function unused(db: Db, name: string, id?: string) {
@@ -87,9 +89,11 @@ export async function deleteSegment(db: Db, id: string) {
 }
 
 /** How many leads share each mix of stage, source and product, so the page can count a group while it is being edited. */
-export async function leadMix(db: Db, business: Business) {
-  const leads = await db.list("leads");
-  const mix = [...Map.groupBy(leads, (l) => [l.status, l.source, l.interest].join("\n")).values()].map((same) => ({ status: same[0].status, source: same[0].source, interest: same[0].interest, count: same.length }));
+export async function leadMix(db: Db, business: Business, now = new Date()) {
+  const [leads, groups] = await Promise.all([db.list("leads"), leadGroups(db, now)]);
+  const mix = [...Map.groupBy(leads, (l) => [l.status, l.source, l.interest, groups.get(l.id) ?? ""].join("\n")).values()].map((same) => ({
+    status: same[0].status, source: same[0].source, interest: same[0].interest, group: groups.get(same[0].id) ?? null, count: same.length,
+  }));
   const products = [...new Set([...business.products.map((p) => p.name), ...leads.map((l) => l.interest).filter(Boolean)])].slice(0, 40);
   return { mix, products };
 }

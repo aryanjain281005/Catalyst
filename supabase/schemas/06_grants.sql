@@ -4,7 +4,7 @@ revoke all on all tables in schema public from anon, authenticated;
 grant select on public.profiles, public.latest_lead_scores, public.lead_engagement to authenticated;
 grant select, insert, update, delete on
   public.businesses, public.segments, public.campaigns, public.campaign_runs,
-  public.campaign_metrics, public.chat_imports, public.leads, public.conversations, public.messages, public.extractions, public.business_facts, public.open_question_log, public.products, public.quotes, public.quote_items, public.orders, public.order_events, public.actions, public.push_subscriptions, public.lead_scores, public.fit_models, public.scoring_rules,
+  public.campaign_metrics, public.chat_imports, public.leads, public.conversations, public.messages, public.extractions, public.business_facts, public.open_question_log, public.products, public.quotes, public.quote_items, public.orders, public.order_events, public.actions, public.push_subscriptions, public.review_requests, public.referral_codes, public.occasions, public.lead_scores, public.fit_models, public.scoring_rules,
   public.lead_activities, public.sequences, public.message_tests, public.followup_messages, public.content_items,
   public.social_posts, public.insights, public.copilot_messages, public.ai_generations
 to authenticated;
@@ -13,7 +13,7 @@ to authenticated;
 grant select on public.latest_lead_scores, public.lead_engagement to service_role;
 grant select, insert, update, delete on
   public.businesses, public.segments, public.campaigns, public.campaign_runs,
-  public.campaign_metrics, public.chat_imports, public.leads, public.conversations, public.messages, public.extractions, public.business_facts, public.open_question_log, public.products, public.quotes, public.quote_items, public.orders, public.order_events, public.actions, public.push_subscriptions, public.lead_scores, public.fit_models, public.scoring_rules,
+  public.campaign_metrics, public.chat_imports, public.leads, public.conversations, public.messages, public.extractions, public.business_facts, public.open_question_log, public.products, public.quotes, public.quote_items, public.orders, public.order_events, public.actions, public.push_subscriptions, public.review_requests, public.referral_codes, public.occasions, public.lead_scores, public.fit_models, public.scoring_rules,
   public.lead_activities, public.sequences, public.message_tests, public.followup_messages, public.content_items,
   public.social_posts, public.insights, public.copilot_messages, public.ai_generations
 to service_role;

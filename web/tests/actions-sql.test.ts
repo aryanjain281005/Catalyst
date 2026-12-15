@@ -75,3 +75,66 @@ describe("push subscriptions", () => {
     await expect(as("authenticated", A, sub("http://push.example.test/2"))).rejects.toThrow(/check constraint/);
   });
 });
+
+describe("after the sale", () => {
+  let orderA: string;
+  beforeAll(async () => {
+    // A repeat order: no quote.
+    [{ id: orderA }] = await as<{ id: string }>("authenticated", A, `insert into orders (business_id, lead_id, total) values ('${shopA}', '${leadA}', 1000) returning id`);
+  });
+
+  it("ask for a review once per order, and stay private", async () => {
+    const ask = `insert into review_requests (business_id, lead_id, order_id) values ('${shopA}', '${leadA}', '${orderA}')`;
+    await as("authenticated", A, ask);
+    await expect(as("authenticated", A, ask)).rejects.toThrow(/duplicate key/);
+    await expect(as("authenticated", B, `insert into review_requests (business_id, lead_id, order_id) select id, '${leadA}', '${orderA}' from businesses`)).rejects.toThrow(/foreign key/);
+    for (const table of ["review_requests", "referral_codes", "occasions"]) {
+      expect(await as("authenticated", B, `select * from ${table} where business_id = '${shopA}'`)).toEqual([]);
+      await expect(as("anon", null, `select * from ${table}`)).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it("give referral codes of six clear letters, unique across every shop", async () => {
+    const code = (business: string, lead: string, c: string) => `insert into referral_codes (business_id, lead_id, code) values ('${business}', '${lead}', '${c}')`;
+    await as("authenticated", A, code(shopA, leadA, "ABC234"));
+    await expect(as("authenticated", A, code(shopA, leadA, "XYZ234"))).rejects.toThrow(/duplicate key/);
+    const [{ id: shopB }] = await as<{ id: string }>("authenticated", B, "select id from businesses");
+    const [{ id: leadB }] = await as<{ id: string }>("authenticated", B, "select id from leads");
+    await expect(as("authenticated", B, code(shopB, leadB, "ABC234"))).rejects.toThrow(/duplicate key/);
+    for (const bad of ["abc234", "ABC10O", "ABCD"]) await expect(as("authenticated", B, code(shopB, leadB, bad))).rejects.toThrow(/check constraint/);
+  });
+
+  it("credit a referrer of the same shop only, never the lead itself, and forget it when the referrer goes", async () => {
+    const [{ id: friend }] = await as<{ id: string }>("authenticated", A, `insert into leads (business_id, name) values ('${shopA}', 'Friend') returning id`);
+    await as("authenticated", A, `update leads set referred_by = '${friend}', marketing_ok = true where id = '${leadA}'`);
+    await expect(as("authenticated", A, `update leads set referred_by = id where id = '${leadA}'`)).rejects.toThrow(/check constraint/);
+    await expect(as("authenticated", B, `update leads set referred_by = '${leadA}'`)).rejects.toThrow(/foreign key/);
+    await as("authenticated", A, `delete from leads where id = '${friend}'`);
+    expect(await as("authenticated", A, `select referred_by, marketing_ok from leads where id = '${leadA}'`)).toEqual([{ referred_by: null, marketing_ok: true }]);
+  });
+
+  it("let every owner read the shared calendar but change only their own dates", async () => {
+    await db.exec(`insert into occasions (business_id, name, date, source) values (null, 'Diwali', '2027-10-29', 'calendar')`);
+    expect(await as("authenticated", B, "select name from occasions where business_id is null")).toEqual([{ name: "Diwali" }]);
+    expect(await as("authenticated", B, "update occasions set name = 'x' where business_id is null returning id")).toEqual([]);
+    expect(await as("authenticated", B, "delete from occasions where business_id is null returning id")).toEqual([]);
+    await expect(as("authenticated", B, `insert into occasions (business_id, name, date) values (null, 'Mine', '2027-01-01')`)).rejects.toThrow(/row-level security/);
+    await as("authenticated", A, `insert into occasions (business_id, lead_id, name, date, recurring) values ('${shopA}', '${leadA}', 'Birthday', '2001-03-04', true)`);
+    await expect(as("authenticated", A, `insert into occasions (business_id, name, date) values ('${shopA}', '', '2027-01-01')`)).rejects.toThrow(/check constraint/);
+    await expect(as("authenticated", A, `insert into occasions (business_id, name, date, source) values ('${shopA}', 'x', '2027-01-01', 'guess')`)).rejects.toThrow(/check constraint/);
+  });
+
+  it("take a review link only when it is https", async () => {
+    await as("authenticated", A, `update businesses set review_url = 'https://g.page/r/abc/review'`);
+    await expect(as("authenticated", A, `update businesses set review_url = 'javascript:alert(1)'`)).rejects.toThrow(/check constraint/);
+  });
+
+  it("accept every after-sale row the demo makes", async () => {
+    const store = demoBusinessStore(createDemoStore(new Date()));
+    const demo = store.db((await store.find())!.id);
+    const occasions = await demo.list("occasions");
+    expect(occasions.length).toBeGreaterThan(0);
+    await as("authenticated", A, `insert into occasions (business_id, lead_id, name, date, recurring, source) values ${occasions.map((o) => `('${shopA}', '${leadA}', '${o.name.replaceAll("'", "''")}', '${o.date}', ${o.recurring}, '${o.source}')`).join(", ")}`);
+    for (const r of await demo.list("referral_codes")) expect(r.code).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
+  });
+});

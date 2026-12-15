@@ -10,9 +10,9 @@ import { api, messageOf } from "@/lib/client-api";
 import type { Product } from "@/lib/data/types";
 import { money } from "@/lib/format";
 
-type Props = { slug: string; code?: string; shop: string; products: Product[]; today: string; found: Record<string, string>; buyers: { value: string; text: string }[]; other: string };
+type Props = { slug: string; code?: string; referral?: string; shop: string; products: Product[]; today: string; found: Record<string, string>; buyers: { value: string; text: string }[]; other: string };
 
-export function EnquiryForm({ slug, code, shop, products, today, found, buyers, other }: Props) {
+export function EnquiryForm({ slug, code, referral, shop, products, today, found, buyers, other }: Props) {
   const [sent, setSent] = useState("");
   const [error, setError] = useState("");
   const [product, setProduct] = useState("");
@@ -35,7 +35,7 @@ export function EnquiryForm({ slug, code, shop, products, today, found, buyers, 
       start(async () => {
         setError("");
         try {
-          await api("/api/public/leads", "POST", { ...values, slug, code });
+          await api("/api/public/leads", "POST", { ...values, slug, code, ref: referral, marketing_ok: values.marketing_ok === "on" });
           setSent(String(values.name).trim().split(" ")[0]);
           window.scrollTo({ top: 0 });
         } catch (e) {
@@ -75,6 +75,10 @@ export function EnquiryForm({ slug, code, shop, products, today, found, buyers, 
           <NativeSelect id="q-found" name="found" required defaultValue="" className={big}><option value="" disabled>Choose one</option>{Object.entries(found).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</NativeSelect>
         </div>
       </div>
+      <label className="flex items-start gap-3 text-base">
+        <input type="checkbox" name="marketing_ok" className="mt-1 size-5 shrink-0 accent-primary" />
+        <span>{shop} may send me offers and reminders on WhatsApp. <span className="text-muted-foreground">Optional. You can say stop at any time.</span></span>
+      </label>
       <div className="absolute -left-[999rem]" aria-hidden><label>Leave this empty<input name="fax_number" tabIndex={-1} autoComplete="off" /></label></div>
       {error && <p role="alert" className="font-medium text-destructive">{error}</p>}
       <Button type="submit" size="lg" disabled={pending} className="h-14 text-lg font-bold">{pending ? "Sending…" : "Send enquiry"}</Button>

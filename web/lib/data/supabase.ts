@@ -8,7 +8,7 @@ const PAGE = 1000; // Supabase returns at most this many rows per request.
 type Listed<S> = S extends `${infer First}, ${infer Rest}` ? First | Listed<Rest> : S;
 /** A column of Business that is missing from the list doesn't compile. */
 const every = <S extends string>(columns: S & ([Exclude<keyof Business, Listed<S>>] extends [never] ? S : never)): S => columns;
-const BUSINESS_COLUMNS = every("id, name, website, city, products, audience, tone, voice_examples, language, brand_colours, keep_chat_text, upi_id, is_demo, public_slug, created_at");
+const BUSINESS_COLUMNS = every("id, name, website, city, products, audience, tone, voice_examples, language, brand_colours, keep_chat_text, upi_id, review_url, is_demo, public_slug, created_at");
 /** Products live in their own table. They come along in the same request. */
 const BUSINESS_SELECT = BUSINESS_COLUMNS.replace("products", "products(id, name, unit, unit_price, active, position)");
 type Row = Omit<Business, "products"> & { products: ProductRow[] };

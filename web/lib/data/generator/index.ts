@@ -130,7 +130,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
   const start = new Date(now.getTime() - DAYS * DAY_MS);
 
   const data: DemoData = {
-    segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], chat_imports: [], leads: [], conversations: [], messages: [], extractions: [], business_facts: [], products: [], quotes: [], quote_items: [], orders: [], order_events: [], actions: [], push_subscriptions: [], open_question_log: [], lead_scores: [], fit_models: [], ai_generations: [], scoring_rules: [], lead_activities: [],
+    segments: [], campaigns: [], campaign_runs: [], campaign_metrics: [], chat_imports: [], leads: [], conversations: [], messages: [], extractions: [], business_facts: [], products: [], quotes: [], quote_items: [], orders: [], order_events: [], review_requests: [], referral_codes: [], occasions: [], actions: [], push_subscriptions: [], open_question_log: [], lead_scores: [], fit_models: [], ai_generations: [], scoring_rules: [], lead_activities: [],
     sequences: [], message_tests: [], followup_messages: [], content_items: [], social_posts: [], insights: [], copilot_messages: [],
   };
 
@@ -476,5 +476,83 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
     data.orders.push(order);
   }
 
+  afterTheSale(data, now, base, seeded(SEED + 8));
   return data;
 }
+
+/**
+ * Sample customers who came back, a referral chain, review requests and dates to remember,
+ * so every group in Settings and every after-sale card on Today has something to show.
+ * Lead rows keep their values, so recorded AI answers stay valid; only the two new columns are set.
+ */
+function afterTheSale(data: DemoData, now: Date, base: (at: Date) => { id: string; business_id: string; created_at: string }, random: () => number) {
+  const named = (name: string) => data.leads.find((l) => l.name === name);
+  const hours = (iso: string, h: number) => new Date(Date.parse(iso) + h * 3_600_000).toISOString();
+  const nowIso = now.toISOString();
+
+  // Same again, by WhatsApp, at these ages in days. Two buyers ordered twice in a week and then went quiet.
+  const REPEATS: [string, number[]][] = [["Shreya Nair", [13.2, 3.1]], ["Akash Menon", [5.4]], ["Farhan Patel", [8.2]], ["Naveen Nair", [20.1]], ["Sanjana Ghosh", [17.6]]];
+  for (const [name, ages] of REPEATS) {
+    const lead = named(name);
+    const first = lead && data.orders.find((o) => o.lead_id === lead.id);
+    if (!lead || !first) continue;
+    for (const age of ages) {
+      const at = new Date(now.getTime() - age * DAY_MS).toISOString();
+      const order = {
+        ...base(new Date(at)), lead_id: lead.id, quote_id: null, total: first.total, status: "confirmed" as OrderStatus, paid: 0,
+        due_on: indiaDay(new Date(Date.parse(at) + 3 * DAY_MS)), delivered_on: null as string | null, updated_at: at,
+      };
+      const event = (kind: "created" | "payment" | "status", when: string, note: string, amount: number | null = null) =>
+        data.order_events.push({ ...base(new Date(when)), order_id: order.id, kind, amount, note, external_id: null, at: when });
+      event("created", at, "Ordered the same again on WhatsApp");
+      const paid = hours(at, 1), made = hours(at, 20), got = hours(at, 50);
+      Object.assign(order, { paid: order.total, status: "advance_paid", updated_at: paid });
+      event("payment", paid, "Paid in full by UPI", order.total);
+      event("status", paid, "advance_paid");
+      if (made <= nowIso) { Object.assign(order, { status: "in_production", updated_at: made }); event("status", made, "in_production"); }
+      if (got <= nowIso) { Object.assign(order, { status: "delivered", delivered_on: indiaDay(new Date(got)), updated_at: got }); event("status", got, "delivered"); }
+      data.orders.push(order);
+    }
+  }
+
+  // Who agreed to offers and reminders: the repeat buyers, and about a third of the rest who filled in the form.
+  const agreed = new Set(["Shreya Nair", "Naveen Nair", "Sanjana Ghosh", "Farhan Patel"]);
+  for (const lead of data.leads) lead.marketing_ok = agreed.has(lead.name) || (lead.origin === "landing_page" && random() < 0.35);
+
+  // A referral chain: Shreya sent three people, and one of them sent another.
+  const codes = new Map<string, string>();
+  const code = (leadId: string) => {
+    if (!codes.has(leadId)) {
+      const c = Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(random() * 32)]).join("");
+      const lead = data.leads.find((l) => l.id === leadId)!;
+      data.referral_codes.push({ ...base(new Date(lead.created_at)), lead_id: leadId, code: c });
+      codes.set(leadId, c);
+    }
+    return codes.get(leadId)!;
+  };
+  for (const [from, to] of [["Shreya Nair", "Dev Iyer"], ["Shreya Nair", "Bhavna Shah"], ["Shreya Nair", "Divya Singh"], ["Dev Iyer", "Pooja Verma"]]) {
+    const a = named(from), b = named(to);
+    if (!a || !b || b.created_at < a.created_at) continue;
+    code(a.id);
+    b.referred_by = a.id;
+  }
+
+  // Reviews: older deliveries were asked for one, and about half said they left it. Recent ones are still to ask.
+  const today = indiaDay(now);
+  for (const order of data.orders.filter((o) => o.status === "delivered" && o.delivered_on && o.delivered_on <= addDay(today, -8))) {
+    if (random() < 0.4) continue;
+    const asked = hours(`${order.delivered_on!}T05:00:00.000Z`, 24 * 2 + 6);
+    data.review_requests.push({ ...base(new Date(asked)), lead_id: order.lead_id, order_id: order.id, asked_at: asked, said_done_at: random() < 0.5 ? hours(asked, 30) : null });
+  }
+
+  // Dates to remember. Each falls a set number of days ahead, so Today always has one inside three weeks.
+  const DATES: [string, string, number][] = [["Shreya Nair", "Daughter's birthday", 12], ["Akash Menon", "Wedding anniversary", 17], ["Naveen Nair", "Shop anniversary", 34]];
+  for (const [name, what, ahead] of DATES) {
+    const lead = named(name);
+    if (!lead) continue;
+    const next = addDay(today, ahead);
+    data.occasions.push({ ...base(new Date(lead.created_at)), lead_id: lead.id, name: what, date: `${Number(next.slice(0, 4)) - 8}${next.slice(4)}`, recurring: true, source: "owner", created_from_extraction: null });
+  }
+}
+
+const addDay = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00.000Z`) + n * DAY_MS).toISOString().slice(0, 10);

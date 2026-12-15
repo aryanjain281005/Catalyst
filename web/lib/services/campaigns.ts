@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Db } from "@/lib/data/provider";
 import {
   LEAD_SOURCES, LEAD_STATUSES, PLATFORMS,
-  type Agent, type AiGeneration, type Business, type Campaign, type CampaignMetric, type CampaignRun, type Lead, type PosterBrief, type Segment,
+  type Agent, type AiGeneration, type Business, type Campaign, type CampaignMetric, type CampaignRun, type CustomerGroup, type Lead, type PosterBrief, type Segment,
 } from "@/lib/data/types";
 import { Refused } from "@/lib/errors";
 import { label, money } from "@/lib/format";
@@ -12,6 +12,7 @@ import { brandVoice, proseProblem, proseRules, type Shop } from "@/lib/llm/prose
 import type { Provider } from "@/lib/llm/providers";
 import { campaignCode } from "@/lib/slug";
 import { addDays, catchUp, DAY_MS, indiaDay } from "@/lib/time";
+import { leadGroups } from "./after-sale";
 import { listLeads, type ScoredLead } from "./leads";
 import { briefsSchema, briefTask, toPosterBriefs } from "./posters";
 import { bestTime, PLATFORM_GUIDE, planPosts, variantProblem, variantSchema } from "./posts";
@@ -19,12 +20,14 @@ import { withAnswers } from "./business-facts";
 
 // --- Segments and results -------------------------------------------------
 
-export const inSegment = (l: Lead, { status, source, interest }: Segment["filter"]) =>
-  (!status?.length || status.includes(l.status)) && (!source?.length || source.includes(l.source)) && (!interest || l.interest === interest);
+/** Customer groups come from orders, so a filter on them needs each lead's group. A lead with no order is in none. */
+export const inSegment = (l: Lead, { status, source, interest, group }: Segment["filter"], groups: Map<string, CustomerGroup> = new Map()) =>
+  (!status?.length || status.includes(l.status)) && (!source?.length || source.includes(l.source)) && (!interest || l.interest === interest)
+  && (!group?.length || group.includes(groups.get(l.id)!));
 
-export async function listSegments(db: Db) {
-  const [segments, leads] = await Promise.all([db.list("segments", { order: { by: "created_at" } }), db.list("leads")]);
-  return segments.map((s) => ({ ...s, count: leads.filter((l) => inSegment(l, s.filter)).length }));
+export async function listSegments(db: Db, now = new Date()) {
+  const [segments, leads, groups] = await Promise.all([db.list("segments", { order: { by: "created_at" } }), db.list("leads"), leadGroups(db, now)]);
+  return segments.map((s) => ({ ...s, count: leads.filter((l) => inSegment(l, s.filter, groups)).length }));
 }
 
 export type Results = { impressions: number; clicks: number; spend: number; leads: number; orders: number; revenue: number; roi: number | null };
@@ -225,7 +228,8 @@ export async function startRun(db: Db, input: z.output<typeof startRunSchema>) {
     ...(input.new_segment!.source && { source: [input.new_segment!.source] }),
     ...(input.new_segment!.interest && { interest: input.new_segment!.interest }),
   };
-  if (!(await db.list("leads")).some((l) => inSegment(l, filter))) throw new Refused("No leads match this segment. Choose a wider one.");
+  const [everyone, groups] = await Promise.all([db.list("leads"), leadGroups(db)]);
+  if (!everyone.some((l) => inSegment(l, filter, groups))) throw new Refused("No leads match this segment. Choose a wider one.");
   segment ??= (await db.insert("segments", [{ name: input.new_segment!.name, filter }]))[0];
   const { goal, budget, days, platforms } = input;
   const [run] = await db.insert("campaign_runs", [{ segment_id: segment.id, input: { goal, budget, days, platforms: [...new Set(platforms)] } }]);
@@ -273,7 +277,8 @@ export async function nextStep(db: Db, profile: Business, id: string, now = new 
     (await db.claim("campaign_runs", id, { current_step: step, revision_count: run.revision_count }, patch)) ?? db.get("campaign_runs", id);
 
   const assignment = { goal, budget: money(budget), length_in_days: days, platforms, segment: segment.name };
-  const leads = (await listLeads(db, now)).filter((l) => inSegment(l, segment.filter));
+  const groups = await leadGroups(db, now);
+  const leads = (await listLeads(db, now)).filter((l) => inSegment(l, segment.filter, groups));
   const plan = latest(steps, "supervisor");
   const research = latest(steps, "researcher");
   const draft = latest(steps, "writer");

@@ -25,6 +25,8 @@ create table public.businesses (
   keep_chat_text boolean not null default false,
   -- Where customers pay an advance. A UPI app opens with it; nothing here can confirm a payment.
   upi_id text check (upi_id ~ '^[A-Za-z0-9._-]{2,255}@[A-Za-z][A-Za-z0-9.]{1,63}$'),
+  -- Where customers leave a review, such as the shop's Google review link.
+  review_url text check (review_url ~ '^https://[^\s]+$' and char_length(review_url) <= 500),
   is_demo boolean not null default false,
   -- The address of the public enquiry form. The app writes a readable one.
   public_slug text not null unique default 'shop-' || substr(md5(random()::text), 1, 10) check (public_slug ~ '^[a-z0-9][a-z0-9-]{1,59}$'),
@@ -132,12 +134,18 @@ create table public.leads (
   is_demo boolean not null default false,
   -- The chat file that added this lead, if one did.
   chat_import_id uuid,
+  -- The customer whose referral link brought this lead.
+  referred_by uuid,
+  -- Agreed to offers and reminders. Reorder and occasion reminders need it.
+  marketing_ok boolean not null default false,
   created_at timestamptz not null default now(),
   -- The last ten digits, so the same person is found however the number was typed.
   phone_key text generated always as (nullif(right(regexp_replace(phone, '[^0-9]', '', 'g'), 10), '')) stored,
   unique (business_id, id),
   foreign key (business_id, campaign_id) references public.campaigns (business_id, id) on delete set null (campaign_id),
-  foreign key (business_id, chat_import_id) references public.chat_imports (business_id, id) on delete set null (chat_import_id)
+  foreign key (business_id, chat_import_id) references public.chat_imports (business_id, id) on delete set null (chat_import_id),
+  foreign key (business_id, referred_by) references public.leads (business_id, id) on delete set null (referred_by),
+  check (referred_by is null or referred_by <> id)
 );
 
 -- One chat with one lead on one channel.
@@ -571,6 +579,48 @@ create table public.push_subscriptions (
   created_at timestamptz not null default now()
 );
 
+
+-- A review the owner asked for after delivery. "They reviewed" is the owner's word; there is no Google API.
+create table public.review_requests (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  lead_id uuid not null,
+  order_id uuid not null,
+  asked_at timestamptz not null default now(),
+  said_done_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (business_id, order_id),
+  foreign key (business_id, lead_id) references public.leads (business_id, id) on delete cascade,
+  foreign key (business_id, order_id) references public.orders (business_id, id) on delete cascade
+);
+
+-- One code per customer, for the link they can pass on. Enquiries through it are credited to them.
+create table public.referral_codes (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  lead_id uuid not null,
+  code text not null unique check (code ~ '^[A-HJ-NP-Z2-9]{6}$'),
+  created_at timestamptz not null default now(),
+  unique (business_id, lead_id),
+  foreign key (business_id, lead_id) references public.leads (business_id, id) on delete cascade
+);
+
+-- A day worth remembering: a customer's birthday or anniversary, or (with no business) a date on the shared calendar.
+create table public.occasions (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references public.businesses (id) on delete cascade,
+  lead_id uuid,
+  name text not null check (char_length(name) between 1 and 160),
+  date date not null,
+  recurring boolean not null default false,
+  source text not null default 'owner' check (source in ('owner', 'chat', 'calendar')),
+  created_from_extraction uuid,
+  created_at timestamptz not null default now(),
+  check (lead_id is null or business_id is not null),
+  foreign key (business_id, lead_id) references public.leads (business_id, id) on delete cascade,
+  foreign key (business_id, created_from_extraction) references public.extractions (business_id, id) on delete set null (created_from_extraction)
+);
+
 create index on public.segments (business_id);
 create index on public.campaigns (business_id, segment_id);
 create index on public.campaign_runs (business_id, segment_id);
@@ -609,6 +659,12 @@ create index on public.actions (business_id, lead_id);
 create index on public.actions (business_id, quote_id);
 create index on public.actions (business_id, order_id);
 create index on public.push_subscriptions (business_id);
+create index on public.review_requests (business_id, lead_id);
+create index on public.referral_codes (business_id, lead_id);
+create index on public.occasions (business_id, lead_id);
+create index on public.occasions (business_id, created_from_extraction);
+create index on public.occasions (date) where business_id is null;
+create index on public.leads (business_id, referred_by);
 create index on public.lead_scores (business_id, lead_id, created_at desc);
 create index on public.lead_activities (business_id, lead_id, occurred_at desc);
 create index on public.lead_activities (business_id, occurred_at desc);

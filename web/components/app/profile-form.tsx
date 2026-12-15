@@ -15,7 +15,7 @@ import { LANGUAGES, type Business, type Language } from "@/lib/data/types";
 import { label } from "@/lib/format";
 
 type Values = {
-  name: string; website: string; city: string; audience: string; tone: string; voice_examples: string; language: Language; brand_colours: string[]; keep_chat_text: boolean; upi_id: string;
+  name: string; website: string; city: string; audience: string; tone: string; voice_examples: string; language: Language; brand_colours: string[]; keep_chat_text: boolean; upi_id: string; review_url: string;
   products: { id?: string; name: string; price: string; unit: string }[];
 };
 type TextField = Exclude<keyof Values, "products" | "language" | "brand_colours" | "keep_chat_text">;
@@ -27,7 +27,7 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [values, setValues] = useState<Values>({
     name: business?.name ?? "", website: business?.website ?? "", city: business?.city ?? "",
-    audience: business?.audience ?? "", tone: business?.tone ?? "", voice_examples: business?.voice_examples ?? "", language: business?.language ?? "english", brand_colours: business?.brand_colours ?? [], keep_chat_text: business?.keep_chat_text ?? false, upi_id: business?.upi_id ?? "",
+    audience: business?.audience ?? "", tone: business?.tone ?? "", voice_examples: business?.voice_examples ?? "", language: business?.language ?? "english", brand_colours: business?.brand_colours ?? [], keep_chat_text: business?.keep_chat_text ?? false, upi_id: business?.upi_id ?? "", review_url: business?.review_url ?? "",
     products: business?.products.map((p) => ({ ...p, price: String(p.price) })) ?? [EMPTY_PRODUCT],
   });
   const set = (patch: Partial<Values>) => setValues((v) => ({ ...v, ...patch }));
@@ -88,6 +88,12 @@ export function ProfileForm({ business, next, submitLabel }: { business?: Busine
         <Input {...field("upi_id")} placeholder="yourshop@okbank" autoComplete="off" spellCheck={false} className="sm:w-80" aria-describedby={"upi_id" in errors ? "upi_id-error" : "upi-help"} />
         <p id="upi-help" className="text-sm text-muted-foreground">Quote pages show a button and a QR code to pay the advance to it. You confirm each payment yourself.</p>
         {error("upi_id")}
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="review_url">Review link <span className="font-normal text-muted-foreground">(optional)</span></Label>
+        <Input {...field("review_url")} type="url" placeholder="https://g.page/r/…/review" autoComplete="off" spellCheck={false} aria-describedby={"review_url" in errors ? "review_url-error" : "review-help"} />
+        <p id="review-help" className="text-sm text-muted-foreground">Your Google review link, or any page where customers can leave a review. Review requests after delivery include it.</p>
+        {error("review_url")}
       </div>
 
       <fieldset className="grid gap-3">

@@ -45,6 +45,7 @@ Without a key, start with the summary. It is recorded for the untouched sample d
 | Campaign generator | Supervisor, researcher, writer, reviewer and designer agents, each step shown live |
 | Today | The day's money moves from rules in code: who is waiting, which quote is going cold, which advance is due. Each card shows its evidence and expected rupees from the shop's own history, with the range and sample size |
 | Quotes and orders | Quotes from the product list, sent on WhatsApp with a private page to accept and pay the advance by UPI, then an Orders board and recorded payments |
+| After the sale | Customer groups from orders (Champions, At risk and four more), referral links that credit the customer who sent a lead, review requests, and reorder and birthday reminders for customers who agreed to them |
 | Analytics dashboard | Week on week results, funnel, sources, campaign profit, money booked and collected, weekly AI summary |
 | Growth Copilot | A chat with six tools over your own records, a visible tool log and approval cards |
 | AI checks | What code refused in AI answers, and why |

@@ -5,11 +5,12 @@
  */
 import { z } from "zod";
 import type { Db } from "@/lib/data/provider";
-import type { Action, ActionKind, Business, Evidence, Language, Lead, LeadActivity, Order, OrderEvent, Quote, Sequence } from "@/lib/data/types";
+import type { Action, ActionKind, Business, Evidence, Language, Lead, Occasion, LeadActivity, Order, OrderEvent, Quote, Sequence } from "@/lib/data/types";
 import { day, label, money } from "@/lib/format";
 import { ORDER_LABEL } from "@/lib/quote-view";
 import { advanceOf } from "@/lib/quote-math";
-import { binOf, median, PRIORS, rateFor, type Outcome, type Rate } from "@/lib/scoring/stage-rates";
+import { binOf, median, PRIORS, rateFor, smoothedRate, type Outcome, type Rate } from "@/lib/scoring/stage-rates";
+import { askReview, customerStats, daysUntil, isOverdue, nextOn, OCCASION_LEAD_DAYS, referralCode, referralLink, reminderBlock } from "./after-sale";
 import { addDays, DAY_MS, indiaDay, indiaTime } from "@/lib/time";
 import { Refused } from "@/lib/errors";
 import { cardMessage } from "./action-messages";
@@ -35,6 +36,10 @@ export type ActionState = {
   questions: { lead_id: string; question: string; asked_at: string }[];
   /** Closed leads and their outcome, for the chance of a sale. */
   closedAt: Map<string, string>;
+  /** Personal occasions of leads. */
+  occasions: Occasion[];
+  /** Orders the owner already asked a review for. */
+  reviewed: Set<string>;
 };
 
 export type ActionDraft = Pick<Action, "kind" | "lead_id" | "quote_id" | "order_id" | "expected_inr" | "probability" | "prob_low" | "prob_high" | "evidence" | "due_at" | "dedupe_key">;
@@ -46,9 +51,11 @@ export type Chances = {
   advance: Rate;
   /** The middle order value, for leads with no value of their own. */
   typicalOrder: number;
+  /** How often a customer orders again. */
+  repeat: Rate;
 };
 
-export function chances(state: Pick<ActionState, "leads" | "quotes" | "orders" | "events" | "closedAt">): Chances {
+export function chances(state: Pick<ActionState, "leads" | "quotes" | "orders" | "events" | "closedAt" | "now">): Chances {
   const leadOutcomes: Outcome[] = state.leads.map((l) => ({
     start: l.created_at, source: l.source,
     end: l.status === "won" || l.status === "lost" ? state.closedAt.get(l.id) ?? l.converted_at ?? null : null,
@@ -71,6 +78,11 @@ export function chances(state: Pick<ActionState, "leads" | "quotes" | "orders" |
     enquiry: (lead, now) => rateFor(leadOutcomes, binOf(days(lead.created_at, now)), PRIORS.enquiry, lead.source),
     quote: (quote, lead, now) => rateFor(quoteOutcomes, binOf(days(quote.sent_at ?? quote.created_at, now)), PRIORS.quote, lead.source),
     advance: rateFor(advanceOutcomes, 0, PRIORS.advance),
+    // Of customers whose first order is at least a month old, how many ordered again.
+    repeat: (() => {
+      const settled = [...customerStats(state.orders).values()].filter((c) => state.now.getTime() - Date.parse(c.first) >= 30 * DAY_MS);
+      return smoothedRate(settled.filter((c) => c.orders >= 2).length, settled.length, PRIORS.repeat);
+    })(),
     typicalOrder: median(state.orders.filter((o) => o.status !== "cancelled").map((o) => o.total)) ?? median(state.leads.filter((l) => l.status === "won").map((l) => l.est_value)) ?? 0,
   };
 }
@@ -153,11 +165,44 @@ export const orderDue: Rule = (s) => {
 /** Two to seven days after delivery, while it is fresh, ask once for a review. */
 export const reviewAsk: Rule = (s) => {
   const today = indiaDay(s.now);
-  return s.orders.filter((o) => o.status === "delivered" && o.delivered_on && addDays(o.delivered_on, 2) <= today && addDays(o.delivered_on, 7) >= today).map((o) => ({
+  return s.orders.filter((o) => o.status === "delivered" && o.delivered_on && !s.reviewed.has(o.id) && addDays(o.delivered_on, 2) <= today && addDays(o.delivered_on, 7) >= today).map((o) => ({
     kind: "review_ask" as const, lead_id: o.lead_id, quote_id: o.quote_id, order_id: o.id, ...flat(null),
-    evidence: { note: `Delivered ${day(o.delivered_on!)}`, at: null, href: `/leads/${o.lead_id}#quotes` },
+    evidence: { note: `Delivered ${day(o.delivered_on!)}`, at: null, href: `/leads/${o.lead_id}#after-sale` },
     due_at: indiaTime(new Date(`${addDays(o.delivered_on!, 2)}T06:30:00Z`), 0, 11).toISOString(), dedupe_key: `review_ask:${o.id}`,
   }));
+};
+
+/** Reorder and occasion reminders are marketing: only for customers who agreed, and never after an opt-out. */
+const mayRemind = (l: ScoredLead) => !reminderBlock(l, l.opted_out);
+
+/** A repeat buyer is past 1.5 times their usual gap between orders, with nothing open. */
+export const reorder: Rule = (s, c) => {
+  const leads = new Map(s.leads.map((l) => [l.id, l]));
+  const busy = new Set([...s.quotes.filter((q) => ["draft", "sent", "viewed"].includes(q.status)).map((q) => q.lead_id), ...s.orders.filter((o) => !["delivered", "cancelled"].includes(o.status)).map((o) => o.lead_id)]);
+  return [...customerStats(s.orders).values()].flatMap((st) => {
+    const lead = leads.get(st.lead_id);
+    if (!lead || !mayRemind(lead) || busy.has(lead.id) || !isOverdue(st, s.now)) return [];
+    const usual = Math.round(st.medianGap!);
+    const evidence: Evidence = { note: `Last order`, at: st.last, after: `, usually every ${usual} ${usual === 1 ? "day" : "days"}`, href: `/leads/${lead.id}#after-sale` };
+    return [{ kind: "reorder", lead_id: lead.id, quote_id: null, order_id: st.lastOrder, ...withOdds(c.repeat, Math.round(st.spend / st.orders), evidence), due_at: new Date(Date.parse(st.last) + 1.5 * st.medianGap! * DAY_MS).toISOString(), dedupe_key: `reorder:${lead.id}:${st.lastOrder}` }];
+  });
+};
+
+/** A customer's birthday or anniversary is three weeks away or less. */
+export const occasion: Rule = (s, c) => {
+  const today = indiaDay(s.now);
+  const leads = new Map(s.leads.map((l) => [l.id, l]));
+  const spend = customerStats(s.orders);
+  return s.occasions.flatMap((o) => {
+    const lead = o.lead_id ? leads.get(o.lead_id) : undefined;
+    const next = nextOn(o, today);
+    if (!lead || !next || !mayRemind(lead)) return [];
+    const days = daysUntil(next, today);
+    if (days < 1 || days > OCCASION_LEAD_DAYS) return [];
+    const st = spend.get(lead.id);
+    const evidence: Evidence = { note: `${o.name[0].toUpperCase()}${o.name.slice(1)} on ${day(next)}`, at: null, href: `/leads/${lead.id}#after-sale` };
+    return [{ kind: "occasion", lead_id: lead.id, quote_id: null, order_id: null, ...withOdds(c.repeat, st ? Math.round(st.spend / st.orders) : lead.est_value || c.typicalOrder, evidence), due_at: `${addDays(next, -OCCASION_LEAD_DAYS)}T03:30:00.000Z`, dedupe_key: `occasion:${o.id}:${next}` }];
+  });
 };
 
 /** A lead asked something only the owner can answer. */
@@ -183,7 +228,7 @@ export const goneQuiet: Rule = (s, c) => quietLeads(s.leads, s.sequences, s.now)
 /** When one lead has several, the first kind in this list is the one shown. */
 export const RULES: [ActionKind, Rule][] = [
   ["advance_due", advanceDue], ["order_due", orderDue], ["quote_expiring", quoteExpiring], ["quote_unanswered", quoteUnanswered],
-  ["new_enquiry", newEnquiry], ["open_question", openQuestion], ["review_ask", reviewAsk], ["gone_quiet", goneQuiet],
+  ["new_enquiry", newEnquiry], ["open_question", openQuestion], ["review_ask", reviewAsk], ["occasion", occasion], ["reorder", reorder], ["gone_quiet", goneQuiet],
 ];
 
 /** Every action the rows call for now, at most one per lead. */
@@ -195,11 +240,11 @@ export function proposeActions(state: ActionState): ActionDraft[] {
 
 /** Reads what the rules need. */
 export async function actionState(db: Db, now: Date): Promise<ActionState> {
-  const [leads, quotes, orders, events, sequences, conversations, messages, activities, questions] = await Promise.all([
+  const [leads, quotes, orders, events, sequences, conversations, messages, activities, questions, occasions, reviews] = await Promise.all([
     listLeads(db, now), db.list("quotes"), db.list("orders"), db.list("order_events", { order: { by: "at" } }), db.list("sequences"),
     db.list("conversations"), db.list("messages", { in: { direction: ["in", "out"] }, order: { by: "sent_at" } }),
     db.list("lead_activities", { in: { type: ["message_sent", "status_changed"] }, order: { by: "occurred_at" } }),
-    db.list("open_question_log", { order: { by: "asked_at", ascending: false } }),
+    db.list("open_question_log", { order: { by: "asked_at", ascending: false } }), db.list("occasions"), db.list("review_requests"),
   ]);
   const leadOf = new Map(conversations.map((c) => [c.id, c.lead_id]));
   const lastIn = new Map<string, string>(), lastOut = new Map<string, string>(), firstIn = new Map<string, { at: string; words: string; id: string }>();
@@ -218,6 +263,7 @@ export async function actionState(db: Db, now: Date): Promise<ActionState> {
   }
   return {
     now, leads, quotes, orders, events: events.filter((e) => e.at <= now.toISOString()), sequences, lastIn, lastOut, firstIn, closedAt,
+    occasions: occasions.filter((o) => o.lead_id), reviewed: new Set(reviews.map((r) => r.order_id)),
     questions: questions.filter((q) => !q.answered_fact_id && q.asked_at <= now.toISOString()),
   };
 }
@@ -285,7 +331,7 @@ export async function todayCard(db: Db, business: Business, id: string): Promise
 /** What the timeline says when a card's message was opened in WhatsApp. */
 const SENT_NOTE: Partial<Record<ActionKind, string>> = {
   new_enquiry: "Sent a first reply from Today", quote_unanswered: "Sent a reminder about the quote", quote_expiring: "Sent a reminder that the quote runs out",
-  advance_due: "Asked for the advance", review_ask: "Asked for a review",
+  advance_due: "Asked for the advance", review_ask: "Asked for a review", reorder: "Asked about a new order", occasion: "Wrote ahead of their occasion",
 };
 
 /**
@@ -295,9 +341,17 @@ const SENT_NOTE: Partial<Record<ActionKind, string>> = {
 export async function sendAction(db: Db, business: Business, id: string, origin: string, now = new Date()) {
   const card = await todayCard(db, business, id);
   if (!card) return null;
-  const message = cardMessage(card, business, origin);
+  const extras: Parameters<typeof cardMessage>[3] = {};
+  if (card.kind === "review_ask" && business.public_slug) extras.referral = referralLink(business, await referralCode(db, card.lead_id), origin);
+  if (card.kind === "occasion") {
+    const [, id, on] = card.dedupe_key.split(":");
+    const o = await db.get("occasions", id);
+    extras.occasion = o && { name: o.name, on };
+  }
+  const message = cardMessage(card, business, origin, extras);
   if (!message) throw new Refused("This card has no message of its own. Open the lead to write one.");
   if (card.status !== "done") {
+    if (card.kind === "review_ask" && card.order_id) await askReview(db, { id: card.order_id, lead_id: card.lead_id }, now);
     await db.insert("lead_activities", [{ lead_id: card.lead_id, type: "message_sent", channel: "whatsapp", body: SENT_NOTE[card.kind] ?? "Sent a message from Today", detail: { action_id: id }, occurred_at: now.toISOString() }]);
     await db.update("leads", card.lead_id, { last_contacted_at: now.toISOString() });
     await updateAction(db, id, { action: "done" }, now);

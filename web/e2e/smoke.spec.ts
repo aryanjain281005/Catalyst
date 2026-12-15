@@ -148,3 +148,35 @@ test("Today is the home screen, and a card can be done", async ({ page }) => {
   await page.getByRole("link", { name: "This week" }).click();
   await expect(page.getByRole("heading", { name: "Quotes at risk" })).toBeVisible();
 });
+
+test("a customer's referral link credits the enquiry it brings, and their groups show in Settings", async ({ page, browser }) => {
+  await page.goto("/login");
+  if (page.url().includes("/login")) {
+    await page.getByRole("button", { name: "Open the demo" }).click();
+  }
+  await page.waitForURL(/\/today/, { timeout: 30_000 });
+  await page.getByRole("link", { name: /Write to .* before their occasion/ }).first().click();
+  const panel = page.getByRole("region", { name: "After the sale" });
+  await expect(panel).toContainText(/Champions|Loyal|At risk/);
+  const lead = page.url().split("/leads/")[1].split("#")[0];
+  const before = Number((await panel.innerText()).match(/Brought (\d+) enquir/)?.[1] ?? 0);
+  const { link } = await page.evaluate(async (id) => (await fetch(`/api/leads/${id}/referral`, { method: "POST" })).json(), lead);
+
+  // A friend opens the link in their own browser, with no sign-in.
+  const friend = await (await browser.newContext()).newPage();
+  await friend.goto(new URL(link).pathname + new URL(link).search);
+  await friend.getByLabel("What do you want?").selectOption({ index: 1 });
+  await friend.getByLabel("Your name").fill("Smoke Friend");
+  await friend.getByLabel("Phone or WhatsApp").fill("9000077777");
+  await friend.getByLabel("How did you find us?").selectOption("referral");
+  await friend.getByRole("checkbox", { name: /offers and reminders/ }).check();
+  await friend.getByRole("button", { name: "Send enquiry" }).click();
+  await expect(friend.getByRole("status")).toContainText("Thanks, Smoke");
+
+  await page.reload();
+  await expect(panel).toContainText(`Brought ${before + 1} enquir`);
+  await expect(panel.getByRole("link", { name: "Smoke Friend" })).toBeVisible();
+
+  await page.goto("/settings");
+  await expect(page.getByRole("table", { name: "Customer groups with counts" })).toContainText("At risk");
+});

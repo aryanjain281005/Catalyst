@@ -13,6 +13,7 @@ export const PRIORS = {
   enquiry: { mean: 0.2, weight: 10 },
   quote: { mean: 0.4, weight: 10 },
   advance: { mean: 0.85, weight: 10 },
+  repeat: { mean: 0.25, weight: 10 },
 } satisfies Record<string, Prior>;
 
 /** Below this many past cases, a rate is labelled a starting estimate. */

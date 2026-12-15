@@ -22,7 +22,7 @@ const EFFECT: Record<Fact["type"], string> = {
   price_quoted: "Sets the order value and moves the lead to Proposal",
   order_confirmed: "Moves the lead to Won",
   lost_signal: "Moves the lead to Lost and keeps the reason",
-  advance_paid: "Adds a note", delivered: "Adds a note", occasion: "Adds a note", complaint: "Adds a note", owner_answer: "Saves it as your answer, so AI can tell other customers the same", open_question: "",
+  advance_paid: "Adds a note", delivered: "Adds a note", occasion: "Adds a note, and with a day, saves it to the lead's dates for a reminder", complaint: "Adds a note", owner_answer: "Saves it as your answer, so AI can tell other customers the same", open_question: "",
 };
 
 function Field({ text, children }: { text: string; children: (id: string) => React.ReactNode }) {
