@@ -9,7 +9,9 @@ import type { Provider, ToolSpec } from "@/lib/llm/providers";
 import { factLines, getAnalytics, TOPICS, type Analytics, type Topic } from "@/lib/services/analytics";
 import { inSegment, listSegments, startRunSchema } from "@/lib/services/campaigns";
 import { CHANNELS, draftFollowups, leadFollowups, quietLeads, type SequenceView } from "@/lib/services/followups";
+import { findLeaks, METRICS, shopRows, type MetricName } from "@/lib/services/leaks";
 import { getLead, leadFacts, listLeads, type ScoredLead } from "@/lib/services/leads";
+import { MIN_N, type Metric, type Row } from "@/lib/metrics";
 
 // --- Cards: what the person sees for a tool result ------------------------
 
@@ -84,6 +86,28 @@ function numbersCard(show: Topic, a: Analytics): StoredCard {
   }
 }
 
+const METRIC_NAMES = Object.keys(METRICS) as [MetricName, ...MetricName[]];
+const METRIC_TITLES: Record<MetricName, string> = {
+  conversion_by_source: "Orders by lead source", response_time: "Orders by first-reply time", quote_win_rate: "Quotes accepted, by price",
+  unfollowed_quotes: "Quotes not followed up", lost_reasons: "Why leads were lost", repeat_rate: "Customers who ordered again",
+  revenue_by_occasion: "Orders around festivals", cost_per_order: "Campaign spend per order",
+};
+const RUPEE_METRICS: MetricName[] = ["unfollowed_quotes", "lost_reasons", "revenue_by_occasion", "cost_per_order"];
+const pct = (r: number) => `${Math.round(r * 100)}%`;
+/** One line per row. A rate from fewer than ten cases is not given, so there is nothing to quote. */
+const rowFact = (name: MetricName, r: Row) => {
+  const key = name === "conversion_by_source" ? label(r.key) : name === "lost_reasons" ? r.key.replace("_", " ") : r.key;
+  if (name === "cost_per_order") return `${key}: ${money(r.rupees!)} spent, ${r.n} orders${r.rate === null ? "" : `, ${money(r.rate)} per order`}`;
+  if (name === "revenue_by_occasion") return `${key}: ${r.n} orders, ${money(r.rupees!)}`;
+  const share = r.rate === null ? `not enough data for a rate (fewer than ${MIN_N})` : pct(r.rate);
+  return `${key}: ${r.hits} of ${r.n}, ${share}${r.rupees !== undefined ? `, ${money(r.rupees)}` : ""}`;
+};
+const metricTell = (name: MetricName, m: Metric) => ({
+  metric: METRIC_TITLES[name], definition: m.definition, cases: m.n,
+  value: m.value === null ? "not enough data" : RUPEE_METRICS.includes(name) ? money(m.value) : pct(m.value),
+  rows: m.breakdown.map((r) => rowFact(name, r)),
+});
+
 export const TOOLS: Record<string, Tool> = {
   search_leads: tool({
     description: "Find leads by any mix of filters. Returns the total and the best matches. Only open leads, unless you name stages or search by text. needs_followup means open, quiet for 3 days and with no follow-up planned.",
@@ -137,6 +161,29 @@ export const TOOLS: Record<string, Tool> = {
     async run({ db, now }, { topic }) {
       const analytics = await getAnalytics(db, now);
       return { tell: { facts: factLines(analytics)[topic].map((f) => f.fact) }, card: numbersCard(topic, analytics) };
+    },
+  }),
+  find_leaks: tool({
+    description: "Where the business loses the most money: up to five leaks in rupees, each with its definition, how many cases it rests on, the biggest rows behind it and one fix. Use for questions about losing money or what to fix.",
+    schema: z.object({}),
+    label: () => "Looking for money being lost",
+    async run({ db, now }) {
+      const leaks = findLeaks(await shopRows(db, now));
+      return {
+        tell: leaks.length ? leaks.map((l) => ({ leak: l.title, rupees: money(l.rupees), definition: l.definition, cases: l.n, biggest: l.rows.slice(0, 3).map((r) => `${shortName(r.name)}: ${money(r.rupees)}, ${r.note}`), fix: l.fix.label }))
+          : { leaks: "None found in the records." },
+        card: { type: "numbers", title: "Where money is being lost", href: "/insights/leaks", rows: leaks.map((l) => ({ name: l.title, value: money(l.rupees), note: l.fix.label })) },
+      };
+    },
+  }),
+  get_metric: tool({
+    description: `One measured number with its definition, the cases behind it and a breakdown. Names: ${METRIC_NAMES.join(", ")}. response_time compares how often leads bought by how fast they got a first reply. Rates from fewer than ${MIN_N} cases are not given.`,
+    schema: z.object({ name: z.enum(METRIC_NAMES) }),
+    label: (a) => `Reading ${METRIC_TITLES[a.name].toLowerCase()}`,
+    async run({ db, now }, { name }) {
+      const m = METRICS[name](await shopRows(db, now));
+      const tell = metricTell(name, m);
+      return { tell, card: { type: "numbers", title: tell.metric, href: "/insights/leaks", rows: m.breakdown.slice(0, 6).map((r) => { const [k, ...rest] = rowFact(name, r).split(": "); return { name: k, value: rest.join(": ").split(", ")[0], note: rest.join(": ").split(", ").slice(1).join(", ") }; }) } };
     },
   }),
   draft_followups: tool({

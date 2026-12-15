@@ -132,6 +132,18 @@ describe("leads", () => {
     expect(await editLead(db, crypto.randomUUID(), { name: "x" })).toBeNull();
   });
 
+  it("record why a lost lead was lost, from the fixed list only", async () => {
+    const lead = (await db.list("leads", { eq: { status: "qualified" } }))[0];
+    const edit = (changes: object) => editLead(db, lead.id, leadEditSchema.parse(changes));
+    await expect(edit({ lost_reason: "price" })).rejects.toThrow(/Move it to Lost first/);
+    expect(() => leadEditSchema.parse({ lost_reason: "too pricey" })).toThrow(/Choose a reason/);
+    expect(await edit({ status: "lost", lost_reason: "price" })).toMatchObject({ status: "lost", lost_reason: "price" });
+    expect(await edit({ lost_reason: "went_elsewhere" })).toMatchObject({ lost_reason: "went_elsewhere" });
+    expect(await edit({ lost_reason: null })).toMatchObject({ lost_reason: null });
+    await edit({ lost_reason: "timing" });
+    expect(await edit({ status: "qualified" })).toMatchObject({ status: "qualified", lost_reason: null });
+  });
+
   it("take their scores, timeline and follow-ups with them when deleted", async () => {
     const [sequence] = await db.list("sequences", { limit: 1 });
     const id = sequence.lead_id;

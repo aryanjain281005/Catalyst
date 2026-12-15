@@ -196,3 +196,20 @@ test("a festival on the radar opens the campaign builder with last year's buyers
   await expect(page.getByRole("radio", { name: new RegExp(`Bought around ${festival}`) })).toBeChecked();
   await expect(page.getByLabel("What should it achieve?")).toHaveValue(new RegExp(festival));
 });
+
+test("the leak report counts money lost from records, and this week names one fix", async ({ page }) => {
+  await page.goto("/login");
+  if (page.url().includes("/login")) await page.getByRole("button", { name: "Open the demo" }).click();
+  await page.waitForURL(/\/today/, { timeout: 30_000 });
+  await page.goto("/insights/leaks");
+  await expect(page.getByRole("heading", { level: 1, name: "Money leaks" })).toBeVisible();
+  const first = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2 }) }).first();
+  await first.getByText(/behind it$/).click();
+  await expect(first.getByRole("link").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Orders by first-reply time" })).toBeVisible();
+  await expect(page.getByText("Under 1 hour")).toBeVisible();
+  await page.goto("/today?tab=week");
+  await expect(page.getByRole("heading", { name: "Fix this week" })).toBeVisible();
+  await page.getByRole("link", { name: "See every leak" }).click();
+  await page.waitForURL(/\/insights\/leaks/);
+});

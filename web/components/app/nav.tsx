@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { CalendarDays, Ellipsis, LayoutDashboard, ListTodo, Megaphone, MessagesSquare, Package, PenLine, Settings2, ShieldCheck, Sparkles, Store, Users, X, type LucideIcon } from "lucide-react";
+import { CalendarDays, Ellipsis, LayoutDashboard, ListTodo, Megaphone, MessagesSquare, Package, PenLine, Settings2, ShieldCheck, Sparkles, Store, TrendingDown, Users, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, ViewTransition } from "react";
@@ -15,6 +15,7 @@ const FOLLOWUPS: Item = { href: "/followups", label: "Follow-ups", icon: Message
 // The screens after leads follow the order of the loop.
 const REST: Item[] = [
   { href: "/orders", label: "Orders", icon: Package },
+  { href: "/insights/leaks", label: "Money leaks", icon: TrendingDown },
   { href: "/campaigns", label: "Campaigns", icon: Megaphone },
   { href: "/content", label: "Content", icon: PenLine },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },

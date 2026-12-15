@@ -8,10 +8,11 @@ import { festivalRadar, MIN_ORDERS, WINDOW_DAYS } from "@/lib/services/radar";
 import { pushReady, vapidPublicKey } from "@/lib/push";
 import type { ActionKind } from "@/lib/data/types";
 import { requireContext } from "@/lib/context";
-import { ago, day, dayYear, money } from "@/lib/format";
+import { ago, count, day, dayYear, money } from "@/lib/format";
 import { cardMessage } from "@/lib/services/action-messages";
 import { GROUPS, groupOf, RECOVERY_DAYS, todayList, type TodayCard } from "@/lib/services/actions";
 import { currentInsight } from "@/lib/services/analytics";
+import { leakReport } from "@/lib/services/leaks";
 import { MIN_RATE_N, weekView } from "@/lib/services/week";
 import { siteUrl } from "@/lib/site";
 
@@ -153,7 +154,7 @@ function Radar({ firstYear, cards }: Awaited<ReturnType<typeof festivalRadar>>) 
 
 async function Week() {
   const { db } = await requireContext();
-  const [week, insight] = await Promise.all([weekView(db), currentInsight(db)]);
+  const [week, insight, { leaks: [leak] }] = await Promise.all([weekView(db), currentInsight(db), leakReport(db)]);
   return (
     <>
       <header>
@@ -201,6 +202,13 @@ async function Week() {
           </>
         )}
       </section>
+      {leak && (
+        <section aria-labelledby="fix" className="grid gap-3">
+          <h2 id="fix">Fix this week</h2>
+          <p className="max-w-prose"><span className="font-semibold">{leak.title}: {money(leak.rupees)}</span> across {count(leak.rows.length, leak.noun)}, the largest leak in your records. {leak.definition}</p>
+          <p className="flex flex-wrap gap-x-6 gap-y-2"><Link href={leak.fix.href} className="font-semibold underline underline-offset-4">{leak.fix.label}</Link><Link href="/insights/leaks" className="underline underline-offset-4">See every leak</Link></p>
+        </section>
+      )}
       <Insights insight={insight} written={insight && ago(insight.created_at)} reads="the numbers on the dashboard" />
     </>
   );

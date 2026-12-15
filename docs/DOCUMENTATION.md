@@ -31,7 +31,7 @@ The demo business is IMPOSTER, a sample shop that prints custom posters. All its
 | Social media content planner | Calendar: month and week, drag to move, previews, best time, a poster brief for each post |
 | AI marketing campaign generator | Campaigns: five AI agents build a full campaign |
 | Business analytics dashboard | Dashboard: funnel, sources, campaign profit, weekly AI summary |
-| Extra: Growth Copilot | A chat that uses six tools on the business's own records |
+| Extra: Growth Copilot | A chat that uses eight tools on the business's own records |
 | Extra: AI checks | What code refused in AI answers, and why |
 
 ## 2. Problem Statement
@@ -66,6 +66,8 @@ Catalyst starts with a **business profile**: products, prices, audience, tone an
 **After the sale.** Orders sort customers into six groups by fixed rules: how recently they ordered (two weeks, six weeks), how often (once, twice, three times or more) and how much against the shop's middle customer. Champions ordered again lately and spend at least as much as most; At risk ordered more than once but is past one and a half times their usual gap. Settings shows each group with its count and spend, and a campaign can be aimed at one. Each customer gets a short referral link to the shop's enquiry form; an enquiry through it is credited to them, and their page shows what their link brought, such as 3 enquiries, 2 orders and the rupees from those orders. After delivery, Today suggests asking for a review with the shop's review link and the customer's referral link in the same message. It also suggests a message when a repeat buyer is overdue and three weeks before a customer's birthday or anniversary, but only for customers who agreed to offers on the form or told the owner so, and never after they asked to stop. Birthdays found in chats become the customer's dates when the owner accepts them.
 
 **Festival radar.** Today lists festivals three to six weeks away, with dates from the central government's holiday lists for 2026 and 2027 and a link to the source on every row. Beside each festival it counts what the shop sold ten days either side of the same festival last year: "Around Makar Sankranti last year: 6 orders, ₹7,491, from 6 customers. 4 of them agreed to offers and can be messaged." Festivals that brought fewer than 3 orders are left out; a shop without a year of orders sees every festival marked as having no history yet. "Plan a campaign" makes a group of last year's buyers who agreed to offers and opens the campaign builder with it chosen and the goal filled in.
+
+**Money leaks.** A report lists the five largest places the shop is losing money, each in rupees that add up from rows: quotes sent over two days ago with no message since, leads lost after a first reply that took over an hour, leads lost on price, balances due on delivered orders, open leads gone quiet, and campaign spend with no orders. Each leak shows its definition, how many cases it rests on, the leads, quotes or orders behind it and one fix that links to where it is done. Below it are three measured rates: orders by how fast the first reply came, why leads were lost (from a fixed list the owner picks on the lead), and orders by lead source. A rate from fewer than 10 cases is not shown. The reply-speed leak appears only when replies within the hour did at least 10 points better, and it says this is what happened, not proof of cause. In the sample shop on 15 Dec 2026, 15 of 31 leads answered within the hour bought, against 4 of 44 answered later; the generator builds that in by answering keener leads faster. The This week tab names the largest leak as the one thing to fix.
 
 **Score.** Each lead gets three numbers. Fit comes from a trained model and says how much this lead resembles ones that bought. Engagement adds points for recent actions and fades over time. Priority combines them and sorts the list. The lead's page shows which facts raised or lowered the score, and AI puts that into plain English with one next step.
 
@@ -147,7 +149,7 @@ We built the core loop first, then added depth. Each phase ended with a working 
 5. If anything fails, the reply goes back with the reason. After three attempts the next model takes over.
 6. The result is saved as a draft for a person to approve.
 
-**How we tested.** There are 821 automated tests: 797 for the web app and 24 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check in all three languages, the campaign steps, scheduled sending, the Copilot's limits and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the main steps of the tour against the demo or a live address, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
+**How we tested.** There are 837 automated tests: 813 for the web app and 24 for the scoring service. They cover the data access rules, the scoring points, reply parsing, every writing check in all three languages, the campaign steps, scheduled sending, the Copilot's limits, the business metrics (each checked against SQL written by hand on the sample data) and the scoring API. We also ran real AI requests against the live models and went through the screens of a production build in demo mode, on desktop and at phone width. A scripted browser check completes every feature from start to finish, a second one (`npm run smoke`) plays the main steps of the tour against the demo or a live address, and an accessibility scan (axe, WCAG 2.1 AA rules) reports no problems on the 14 pages it covers.
 
 ## 7. AI/ML Model Details
 
@@ -222,7 +224,7 @@ Numbers are compared with what they count, so "7 days" in a fact doesn't prove "
 
 Quick tasks go to Gemini 3.5 Flash-Lite first, then gpt-oss-120b and gpt-oss-20b on Groq. Across the 97 live answers we recorded for the keyless demo, the middle response time was 1.5 seconds and nine in ten took 4 seconds or less. That includes corrections by the model that answered, but not time lost on a model that failed first.
 
-The Copilot has six tools: search leads, read a lead, read results, draft follow-ups, prepare drafts for approval and prepare a campaign. None of them can send, schedule or launch. The tools leave out surnames, phone numbers and email addresses before anything goes to a language model.
+The Copilot has eight tools: search leads, read a lead, read results, find money leaks, read one measured rate, draft follow-ups, prepare drafts for approval and prepare a campaign. The two measuring tools give no rate from fewer than 10 cases, so the model has nothing to quote, and any number in an answer that is not in a tool result is sent back. None of them can send, schedule or launch. The tools leave out surnames, phone numbers and email addresses before anything goes to a language model.
 
 ## 8. Dataset Information
 

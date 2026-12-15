@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/client-api";
-import { LEAD_STATUSES, type LeadStatus } from "@/lib/data/types";
-import { label } from "@/lib/format";
+import { LEAD_STATUSES, LOST_REASONS, type LeadStatus, type LostReason } from "@/lib/data/types";
+import { label, lostReason } from "@/lib/format";
 
 export function StageSelect({ id, status }: { id: string; status: LeadStatus }) {
   const [pending, run] = useAction();
@@ -20,6 +20,23 @@ export function StageSelect({ id, status }: { id: string; status: LeadStatus }) 
         return `Moved to ${label(e.target.value)}`;
       })}>
         {LEAD_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
+      </NativeSelect>
+    </label>
+  );
+}
+
+/** Why a lost lead was lost, from a fixed list, so the reasons can be counted. */
+export function LostReasonSelect({ id, reason }: { id: string; reason: LostReason | null }) {
+  const [pending, run] = useAction();
+  return (
+    <label className="flex items-center gap-2 text-sm font-medium">
+      Why it was lost
+      <NativeSelect value={reason ?? ""} disabled={pending} onChange={(e) => run(async () => {
+        await api(`/api/leads/${id}`, "PATCH", { lost_reason: e.target.value || null });
+        return e.target.value ? `Saved: ${lostReason(e.target.value as LostReason)}` : "Reason cleared";
+      })}>
+        <option value="">Not recorded</option>
+        {LOST_REASONS.map((r) => <option key={r} value={r}>{lostReason(r)}</option>)}
       </NativeSelect>
     </label>
   );

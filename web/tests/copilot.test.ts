@@ -124,6 +124,28 @@ describe("copilot", () => {
     expect(looked.at(-1)).toMatchObject({ type: "failed", kept: true, text: expect.stringMatching(/results shown above/) });
   });
 
+  it("finds leaks and reads a metric, and may state only the numbers in them", async () => {
+    const m = model(call("find_leaks"), call("get_metric", { name: "response_time" }), say("You may be losing ₹99,999 to slow replies."), say("Slow first replies cost the most. Answer new enquiries first."));
+    const events = await ask("Where am I losing money?", m);
+    const steps = events.flatMap((e) => (e.type === "step" && e.step.ok !== null ? [e.step] : []));
+    expect(steps.map((s) => s.card)).toMatchObject([{ type: "numbers", title: "Where money is being lost", href: "/insights/leaks" }, { type: "numbers", title: "Orders by first-reply time" }]);
+    const told = JSON.stringify(m.seen[2].messages);
+    expect(told).toContain("under 1 hour: ");
+    expect(told).toContain("That is what happened here, not proof");
+    // The invented figure was sent back, and the second try was shown.
+    expect(JSON.stringify(m.seen[3].messages)).toMatch(/99,999 is not in any tool result/);
+    expect(events.at(-1)).toMatchObject({ type: "answer", text: "Slow first replies cost the most. Answer new enquiries first." });
+  });
+
+  it("gives no rate the model could quote when there are fewer than ten cases", async () => {
+    for (const lead of (await db.list("leads")).filter((l) => l.status === "won" || l.status === "lost").slice(9)) await db.update("leads", lead.id, { status: "qualified", converted_at: null, lost_reason: null });
+    const m = model(call("get_metric", { name: "conversion_by_source" }), say("There is not enough data yet."));
+    await ask("Which channel brings orders?", m);
+    const told = JSON.stringify(m.seen[1].messages);
+    expect(told).toContain("not enough data");
+    expect(told).not.toMatch(/\d+%/);
+  });
+
   it("carries on with the next provider in the middle of a chat", async () => {
     const first = model(call("get_analytics", { topic: "week" }), new Error("down"));
     const second = model(say("A good week."));

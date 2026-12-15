@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Db } from "@/lib/data/provider";
-import { BUYER_TYPES, LANGUAGES, LEAD_SOURCES, LEAD_STATUSES, type Business, type FitModel, type Lead, type LeadActivity, type LeadScore, type LeadStatus, type QuoteStatus } from "@/lib/data/types";
+import { BUYER_TYPES, LANGUAGES, LEAD_SOURCES, LEAD_STATUSES, LOST_REASONS, type Business, type FitModel, type Lead, type LeadActivity, type LeadScore, type LeadStatus, type QuoteStatus } from "@/lib/data/types";
 import { indiaDay } from "@/lib/time";
 import { Duplicate, Refused } from "@/lib/errors";
 import { fetchFitScores, ScoringUnavailable } from "@/lib/ml/client";
@@ -236,15 +236,17 @@ export const EDITABLE = ["name", "email", "phone", "instagram", "source", "inter
 export const leadEditSchema = z.strictObject({
   ...Object.fromEntries(EDITABLE.map((k) => [k, z.unknown().optional()])) as Record<(typeof EDITABLE)[number], z.ZodOptional<z.ZodUnknown>>,
   status: z.enum(LEAD_STATUSES, "Choose a valid stage").optional(),
+  lost_reason: z.enum(LOST_REASONS, "Choose a reason from the list").nullable().optional(),
 }, "Choose what to change").refine((v) => Object.keys(v).length > 0, "Choose what to change");
 
 /** What the Fit model reads. A change to any of these makes the old score wrong. */
 const SCORED_ON = ["source", "do_not_email", "visits", "time_on_site", "pages_per_visit"] as const;
 
 /** Changes the given fields. The lead as a whole must still pass the same checks as a new one. */
-export async function editLead(db: Db, id: string, { status, ...changes }: z.infer<typeof leadEditSchema>, now = new Date()) {
+export async function editLead(db: Db, id: string, { status, lost_reason, ...changes }: z.infer<typeof leadEditSchema>, now = new Date()) {
   const lead = await db.get("leads", id);
   if (!lead) return null;
+  if (lost_reason !== undefined && (status ?? lead.status) !== "lost") throw new Refused("Only a lost lead has a reason it was lost. Move it to Lost first.");
   let updated = lead;
   if (Object.keys(changes).length > 0) {
     const current = Object.fromEntries(EDITABLE.map((k) => [k, lead[k]]));
@@ -253,7 +255,8 @@ export async function editLead(db: Db, id: string, { status, ...changes }: z.inf
     updated = await db.update("leads", id, next);
     if (SCORED_ON.some((k) => updated[k] !== lead[k])) await tryScoring(db, [updated]);
   }
-  return status ? moveLead(db, id, status, now) : updated;
+  if (status) updated = (await moveLead(db, id, status, now))!;
+  return lost_reason === undefined ? updated : db.update("leads", id, { lost_reason });
 }
 
 /** Removes a lead with its scores, timeline and follow-ups. */

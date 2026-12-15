@@ -1,4 +1,5 @@
 import { TIME_ZONE } from "./time";
+import type { LostReason } from "@/lib/data/types";
 
 const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 export const money = (n: number) => rupees.format(n);
@@ -44,3 +45,8 @@ export const langOf = (text: string) => (/\p{Script=Devanagari}/u.test(text) ? "
 const LABELS: Record<string, string> = { hindi: "Hindi (हिन्दी)", whatsapp: "WhatsApp", linkedin: "LinkedIn", x: "X" };
 /** "site_visit" becomes "Site visit". */
 export const label = (key: string) => LABELS[key] ?? (key[0].toUpperCase() + key.slice(1)).replaceAll("_", " ");
+
+export const count = (n: number, noun: string) => `${n.toLocaleString("en-IN")} ${n === 1 ? noun : `${noun}s`}`;
+
+const LOST: Record<LostReason, string> = { price: "Price", timing: "Timing", went_elsewhere: "Bought elsewhere", no_reply: "No reply", spec_mismatch: "We don't make it", other: "Another reason" };
+export const lostReason = (r: LostReason) => LOST[r];

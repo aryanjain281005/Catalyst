@@ -252,8 +252,8 @@ const editSchema = z.discriminatedUnion("type", [
 ]);
 export const decisionSchema = z.object({ action: z.enum(["accept", "reject"], "Choose accept or reject"), fact: editSchema.optional() });
 
-const REASONS: Record<(typeof LOST_REASONS)[number], string> = { price: "Price", timing: "Timing", went_elsewhere: "Bought elsewhere", no_reply: "No reply", spec_mismatch: "We don't make it", other: "Another reason" };
-export const lostReason = (r: keyof typeof REASONS) => REASONS[r];
+import { lostReason } from "@/lib/format";
+export { lostReason };
 
 /** One line that says what a fact means. Built by code, so the numbers are the checked ones. */
 export function factText(f: Fact): string {

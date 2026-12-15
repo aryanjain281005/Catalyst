@@ -249,8 +249,15 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
 
     // Walk the lead forward until it stalls, closes or reaches today.
     if (age > 0.4 && random() < 0.84) {
+      const asked = clock;
       const contacted = later(1, 30);
-      if (log("message_sent", direct, contacted, "Sent a first reply with sizes and prices")) {
+      // Keen leads were answered within the hour more often, and they buy more often: the effect the leak report measures.
+      // Only the time of the first reply moves, so every lead's story, and its chat, stay as they were.
+      const draw = (contacted.getTime() - asked) / 3_600_000 / 29 - 1 / 29;
+      const firstReply = draw < 0.1 + warmth * 0.5 ? new Date(asked + (0.25 + draw * 0.75) * 3_600_000) : contacted;
+      // Why a lost lead was lost, from its own draw so the rest of the sample stays the same. Some are never recorded.
+      const why = seeded(SEED + (n + 1) * 7_919)();
+      if (contacted <= now && log("message_sent", direct, firstReply, "Sent a first reply with sizes and prices")) {
         lead.last_contacted_at = contacted.toISOString();
         move("contacted", new Date(clock + 60_000));
         if (random() < 0.35 + warmth * 0.6) log("message_opened", direct, later(0.5, 20), "Opened the first reply");
@@ -267,7 +274,10 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
                   move("proposal", new Date(clock + 60_000));
                   const closes = random();
                   if (is("proposal") && closes < 0.3 + warmth * 0.4) move("won", later(8, 72));
-                  else if (is("proposal") && closes > 0.88) move("lost", later(24, 96));
+                  else if (is("proposal") && closes > 0.88) {
+                    move("lost", later(24, 96));
+                    if (why < 0.8) lead.lost_reason = why < 0.35 ? "price" : why < 0.55 ? "went_elsewhere" : "timing";
+                  }
                 }
               }
             }
@@ -275,6 +285,7 @@ export function generateDemoData(options: { businessId: string; now: Date; uniqu
         } else if (age > 9 && random() < 0.5) {
           if (random() < 0.45 && log("opted_out", direct, later(24, 96), "Asked not to be contacted again")) lead.do_not_email = true;
           move("lost", later(24, 120));
+          if (why < 0.7) lead.lost_reason = lead.do_not_email ? "other" : "no_reply";
         }
         if (random() < 0.12) log("note", null, later(1, 10), pick(["Prefers evenings", "Wants matte finish", "Comparing with another shop", "Needs it before the weekend"]));
       }
@@ -507,7 +518,8 @@ function lastYearsCustomers(
       taken.add(name);
       // Somewhere in the ten days before the festival, or just after it.
       const day = new Date(Date.parse(`${card.last!.date}T00:00:00.000Z`) + Math.round(-8 + random() * 11) * DAY_MS);
-      const asked = new Date(day.getTime() + 4.5 * 3_600_000 - 2 * DAY_MS), quoted = new Date(asked.getTime() + 3 * 3_600_000), won = new Date(day.getTime() + 6 * 3_600_000);
+      // As across the sample, buyers had a quick answer and the rest waited.
+      const asked = new Date(day.getTime() + 4.5 * 3_600_000 - 2 * DAY_MS), quoted = new Date(asked.getTime() + (buys ? 0.5 : 7) * 3_600_000), won = new Date(day.getTime() + 6 * 3_600_000);
       const qty = product.name === "Bulk event posters" ? 1 + Math.floor(random() * 2) : 1 + Math.floor(random() * 3);
       const total = qty * product.price;
       const source = SOURCES[n % SOURCES.length];

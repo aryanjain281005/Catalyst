@@ -20,7 +20,7 @@ export const TEST_EXAMPLE = { goal: "Get a reply" as string, step: 1, channel: "
 export const COPILOT_EXAMPLES = [
   "Who should I contact first today?", "Write follow-ups for my two hottest quiet leads",
   "Which campaign made the most money?", "Plan a campaign for campus clubs before the January fests",
-  "Which lead source brings the most orders?", "Where do we lose the most leads?",
+  "Where am I losing money?", "Which channel brings orders?", "What should I fix this week?",
 ] as const;
 export const LEAD_EXAMPLES = ["Where do we stand with this lead?", "Write two follow-ups to move them forward"] as const;
 

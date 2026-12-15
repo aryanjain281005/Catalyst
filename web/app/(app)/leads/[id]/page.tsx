@@ -8,7 +8,7 @@ import { RecordedTag } from "@/components/app/recorded";
 import { ChatAndTimeline } from "@/components/leads/conversation";
 import { DraftButton } from "@/components/followups/draft-button";
 import { SequenceCard } from "@/components/followups/sequence-card";
-import { ExplainButton, NoteForm, ScoreButton, StageSelect } from "@/components/leads/lead-actions";
+import { ExplainButton, LostReasonSelect, NoteForm, ScoreButton, StageSelect } from "@/components/leads/lead-actions";
 import { FitBars, FitMix } from "@/components/leads/fit";
 import { FromChat } from "@/components/leads/from-chat";
 import { EditLead } from "@/components/leads/lead-form";
@@ -21,7 +21,7 @@ import { canAnswer } from "@/lib/llm/recorded";
 import { describeFact, describeOwn } from "@/lib/scoring/describe";
 import { campaignChoices } from "@/lib/services/campaigns";
 import { leadChats } from "@/lib/services/conversations";
-import { leadSuggestions, lostReason } from "@/lib/services/extraction";
+import { leadSuggestions } from "@/lib/services/extraction";
 import { leadFollowups } from "@/lib/services/followups";
 import { getLead } from "@/lib/services/leads";
 import { leadQuotes, quoteStart } from "@/lib/services/quotes";
@@ -52,7 +52,6 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
     ["Order value", money(lead.est_value)],
     ["Buyer", lead.buyer_type ? label(lead.buyer_type) : "Not noted"],
     ...(lead.language ? [["Write to them in", label(lead.language)] as [string, string]] : []),
-    ...(lead.lost_reason ? [["Why it was lost", lostReason(lead.lost_reason)] as [string, string]] : []),
     ["Source", label(lead.source)],
     ["Campaign", campaigns.find((c) => c.id === lead.campaign_id)?.name ?? "None"],
     ["Email", lead.email ? `${lead.email}${lead.do_not_email ? " (opted out)" : ""}` : "None"],
@@ -66,7 +65,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
       <header>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link href="/leads" className="text-sm font-semibold text-primary underline-offset-4 hover:underline">All leads</Link>
-          <div className="flex flex-wrap items-center gap-3"><EditLead lead={lead} campaigns={campaigns} /><Link href={`/copilot?lead=${lead.id}`} className={buttonVariants({ variant: "outline" })}>Ask Copilot</Link><StageSelect id={lead.id} status={lead.status} /></div>
+          <div className="flex flex-wrap items-center gap-3"><EditLead lead={lead} campaigns={campaigns} /><Link href={`/copilot?lead=${lead.id}`} className={buttonVariants({ variant: "outline" })}>Ask Copilot</Link><StageSelect id={lead.id} status={lead.status} />{lead.status === "lost" && <LostReasonSelect id={lead.id} reason={lead.lost_reason ?? null} />}</div>
         </div>
         <section aria-labelledby="scores" className="mt-6 grid grid-cols-1 items-center gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
           <div className="min-w-0">
