@@ -123,6 +123,16 @@ describe("the stored list", () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
+  // The database returns JSON with its keys reordered. That alone must not rewrite every card on each visit.
+  it("leaves a card alone when only the order of its evidence's keys changed", async () => {
+    await refreshActions(db, now);
+    for (const a of await db.list("actions")) await db.update("actions", a.id, { evidence: Object.fromEntries(Object.entries(a.evidence).reverse()) as typeof a.evidence });
+    const writes: string[] = [];
+    const watched: Db = { ...db, update: (table, id, change) => (writes.push(id), db.update(table, id, change)) };
+    await refreshActions(watched, now);
+    expect(writes).toEqual([]);
+  });
+
   it("expires an action when its reason goes, and done ones stay done", async () => {
     const [lead] = (await db.list("leads", { eq: { status: "qualified" } })).filter((l) => l.phone);
     const made = await createQuote(db, business, lead.id, quoteSchema.parse({ items: [{ product_id: business.products[0].id, description: business.products[0].name, qty: 2, unit_price: business.products[0].price }] }), new Date(now.getTime() - 3 * 86_400_000));

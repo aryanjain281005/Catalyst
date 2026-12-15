@@ -158,7 +158,9 @@ test("a customer's referral link credits the enquiry it brings, and their groups
   }
   await page.waitForURL(/\/today/, { timeout: 30_000 });
   // Occasion cards also go to people who haven't ordered yet, so look for one who has.
-  const occasions = await page.getByRole("link", { name: /Write to .* before their occasion/ }).evaluateAll((links) => links.map((l) => l.getAttribute("href")!));
+  const cards = page.getByRole("link", { name: /Write to .* before their occasion/ });
+  await expect(cards.first()).toBeAttached();
+  const occasions = await cards.evaluateAll((links) => links.map((l) => l.getAttribute("href")!));
   const panel = page.getByRole("region", { name: "After the sale" });
   for (const href of occasions) {
     await page.goto(href);
@@ -224,6 +226,7 @@ test("the leak report counts money lost from records, and this week names one fi
 });
 
 test("a recorded WhatsApp webhook brings a new customer's chat, with their card on Today", async ({ page }) => {
+  test.skip(Boolean(process.env.SMOKE_URL), "The sample message plays in the keyless demo only");
   await page.goto("/login");
   if (page.url().includes("/login")) await page.getByRole("button", { name: "Open the demo" }).click();
   await page.waitForURL(/\/today/, { timeout: 30_000 });

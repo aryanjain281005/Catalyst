@@ -268,6 +268,11 @@ export async function actionState(db: Db, now: Date): Promise<ActionState> {
   };
 }
 
+/** The database hands JSON back with its keys in its own order, so compare without regard to order. */
+const sorted = (v: unknown): unknown =>
+  Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sorted(x)])) : v;
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+
 /**
  * Brings the stored list in line with the rows: adds what is new, updates the
  * numbers on open ones, and expires those whose reason has gone.
@@ -289,7 +294,7 @@ export async function refreshActions(db: Db, now = new Date()) {
         if (!(await db.list("actions", { eq: { dedupe_key: d.dedupe_key } })).length) throw error;
       }
     } else if (had.status === "open" || had.status === "snoozed" || had.status === "expired") {
-      const changed = had.expected_inr !== d.expected_inr || had.probability !== d.probability || JSON.stringify(had.evidence) !== JSON.stringify(d.evidence) || had.status === "expired";
+      const changed = had.expected_inr !== d.expected_inr || had.probability !== d.probability || !sameJson(had.evidence, d.evidence) || had.status === "expired";
       if (changed) await db.update("actions", had.id, { expected_inr: d.expected_inr, probability: d.probability, prob_low: d.prob_low, prob_high: d.prob_high, evidence: d.evidence, ...(had.status === "expired" && { status: "open" }) });
     }
   }
